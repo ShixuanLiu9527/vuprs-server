@@ -243,6 +243,8 @@ namespace vuprs
         double MaxSamplingFrequency() const;
         uint32_t SignalPoints() const;
         uint32_t FIRLength() const;
+        uint32_t FIRMinimumLength() const;
+        uint32_t FIRMaximumLength() const;
         double InferenceFrameTimeMs() const;
         uint32_t InferenceFrameSamples(double fs) const;
         uint32_t InferenceTensorLength() const;

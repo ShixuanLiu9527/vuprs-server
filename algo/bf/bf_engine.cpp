@@ -29,6 +29,16 @@ uint32_t vuprs::BeamFormingEngine::FIRLength() const
     return this->fir_.FIRLength();
 }
 
+uint32_t vuprs::BeamFormingEngine::FIRMinimumLength() const
+{
+    return this->fir_.FIRMinimumLength();
+}
+
+uint32_t vuprs::BeamFormingEngine::FIRMaximumLength() const
+{
+    return this->fir_.FIRMaximumLength();
+}
+
 void vuprs::BeamFormingEngine::SetFIRFrequencyRange(double lo, double hi)
 {
     this->fir_.SetFrequencyRange(lo, hi);

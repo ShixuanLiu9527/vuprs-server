@@ -1,3 +1,6 @@
 {
-    "length": "256"
+    "length": "256",
+    "minimum-length": "16",
+    "maximum-length": "512",
+    "description": "length: FIR filter taps; minimum-length / maximum-length: supported range of the vfir IP core"
 }

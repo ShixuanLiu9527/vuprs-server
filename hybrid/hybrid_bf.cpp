@@ -112,6 +112,16 @@ uint32_t vuprs::HybridBeamformer::FIRLength() const
     return this->bf->FIRLength();
 }
 
+uint32_t vuprs::HybridBeamformer::FIRMinimumLength() const
+{
+    return this->bf->FIRMinimumLength();
+}
+
+uint32_t vuprs::HybridBeamformer::FIRMaximumLength() const
+{
+    return this->bf->FIRMaximumLength();
+}
+
 double vuprs::HybridBeamformer::InferenceFrameTimeMs() const
 {
     return this->fault_detector->FrameTimeMs();
@@ -378,6 +388,8 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
         this->bf->GetZeroFIRCoefficients(&fir_coefficients);
         fir_len = this->bf->FIRLength();
     }
+    PARAM_CHECK(fir_len >= this->bf->FIRMinimumLength() && fir_len <= this->bf->FIRMaximumLength(),
+                "hybrid_bf", " FIR length out of the configured range.");
 #if ENABLE_INFERENCE
     /* Step 4.5: Check whether one DMA buffer can provide at least one inference frame */
     {

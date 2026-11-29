@@ -17,6 +17,8 @@ namespace vuprs
         bool config_done;
         std::mutex mtx;
         uint32_t fir_length;
+        uint32_t fir_minimum_length;
+        uint32_t fir_maximum_length;
         uint32_t last_signal_points; /* last N */
         double freq_range_l, freq_range_u;
         std::vector<vuprs::FFTWManagerComplex> fft_managers; /* FFT manager */
@@ -75,6 +77,12 @@ namespace vuprs
 
         /** @brief Get FIR filter length. */
         uint32_t FIRLength() const;
+
+        /** @brief Get the minimum supported FIR filter length. */
+        uint32_t FIRMinimumLength() const;
+
+        /** @brief Get the maximum supported FIR filter length. */
+        uint32_t FIRMaximumLength() const;
 
         /** @brief Get maximum absolute coefficient of FIR filter bank. */
         double MaxAbsoluteFIRCoefficient() const;
