@@ -128,6 +128,12 @@ namespace vuprs
         /** @brief FIR filter length. */
         uint32_t FIRLength() const;
 
+        /** @brief Minimum FIR filter length. */
+        uint32_t FIRMinimumLength() const;
+
+        /** @brief Maximum FIR filter length. */
+        uint32_t FIRMaximumLength() const;
+
         /** @brief Set the FIR bandpass frequency range. */
         void SetFIRFrequencyRange(double lo, double hi);
 

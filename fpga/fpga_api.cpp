@@ -1,10 +1,9 @@
+#include <algorithm>
 #include "config.h"
+#include "algo/utils/math_utils.h"
 #include "fpga/fpga_api.h"
 #include "fpga/fpga_data_type.h"
 #include "logger/check.h"
-
-/* Minimum FIR length supported by the vfir IP core. */
-constexpr uint32_t FIR_MINIMUM_LENGTH = 16;
 
 /* ----------------------------------------------------------------------------- */
 /* ----------------------------- ADC Controller -------------------------------- */
@@ -97,9 +96,7 @@ bool vuprs::FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
     PARAM_CHECK(controller->dev__predelay_unit.ReadSingleRegister(vuprs::PreDelay_Unit__Registers::PREDLY_MAX_DLY, &max_predelay),
                 "fpga", " Failed to read maximum predelay.");
     max_predelay &= 0xFFFF;
-    for (uint32_t i = 0; i < ADC_CHANNEL_NUMBER; i++)
-        PARAM_CHECK(channel_predelay[i] >= 0 && static_cast<uint32_t>(channel_predelay[i]) <= max_predelay,
-                    "fpga", " Invalid predelay [" + std::to_string(channel_predelay[i]) + "], valid: 0 .. " + std::to_string(max_predelay) + ".");
+    const int max_predelay_int = static_cast<int>(max_predelay);
     std::vector<uint32_t> predelay_to_write(ADC_CHANNEL_NUMBER / 2);
     const std::vector<vuprs::PreDelay_Unit__Registers> registers_to_write = {
         vuprs::PreDelay_Unit__Registers::PREDLY_CH1_CH2,
@@ -111,10 +108,14 @@ bool vuprs::FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
         vuprs::PreDelay_Unit__Registers::PREDLY_CH13_CH14,
         vuprs::PreDelay_Unit__Registers::PREDLY_CH15_CH16,
     };
-    /* channel_predelay is already in ADC channel order (A1..A8, B1..B8). */
+    /* channel_predelay is already in ADC channel order (A1..A8, B1..B8); clamp to the hardware range. */
     for (uint32_t i = 0; i < ADC_CHANNEL_NUMBER / 2; i++)
-        predelay_to_write[i] = UINT16_SPLI_TO_UINT32(static_cast<uint16_t>(channel_predelay[2 * i]),
-                                                     static_cast<uint16_t>(channel_predelay[2 * i + 1]));
+    {
+        const int delay_lo = vuprs::Clamp(channel_predelay[2 * i], 0, max_predelay_int);
+        const int delay_hi = vuprs::Clamp(channel_predelay[2 * i + 1], 0, max_predelay_int);
+        predelay_to_write[i] = UINT16_SPLI_TO_UINT32(static_cast<uint16_t>(delay_lo),
+                                                     static_cast<uint16_t>(delay_hi));
+    }
     return controller->dev__predelay_unit.WriteMultipleRegister(registers_to_write, predelay_to_write);
 }
 
@@ -152,7 +153,6 @@ bool vuprs::FPGA_API__FIR__SetCoefficients(vuprs::FPGAController *controller,
     /* Read FIR length */
     operate_status &= controller->dev__fir_filter_bank.ReadSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_LEN, &r_val);
     PARAM_CHECK(r_val == static_cast<uint32_t>(check_coefficients_count), "fpga", " len(FIR) != len(coef[0])");
-    PARAM_CHECK(r_val >= FIR_MINIMUM_LENGTH, "fpga", " Invalid FIR length (valid: >= " + std::to_string(FIR_MINIMUM_LENGTH) + ").");
     vuprs::AlignedBufferDMA buffer;
     /* Clear buffer */
     std::vector<uint32_t> coefficients_to_write, one_bank_coefficients;
@@ -210,7 +210,6 @@ bool vuprs::FPGA_API__FIR__SetLengthAndCoefficients(vuprs::FPGAController *contr
     uint32_t r_val;
     bool operate_status = true;
     operate_status &= controller->dev__fir_filter_bank.ReadSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_MAX_LEN, &r_val);
-    PARAM_CHECK(len >= FIR_MINIMUM_LENGTH, "fpga", " Invalid FIR length (valid: >= " + std::to_string(FIR_MINIMUM_LENGTH) + ").");
     PARAM_CHECK(len <= r_val, "fpga", " Invalid FIR length (valid: <= " + std::to_string(r_val) + ").");
     /* Clear buffer */
     vuprs::AlignedBufferDMA buffer;

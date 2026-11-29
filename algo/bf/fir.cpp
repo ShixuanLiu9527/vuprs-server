@@ -7,6 +7,8 @@
 vuprs::FIRCalculator::FIRCalculator()
 {
     this->fir_length = 0;
+    this->fir_minimum_length = 0;
+    this->fir_maximum_length = 0;
     this->freq_range_l = 0.0;
     this->freq_range_u = 1000000.0;
     this->last_signal_points = 0;
@@ -29,6 +31,16 @@ uint32_t vuprs::FIRCalculator::FIRLength() const
     return this->fir_length;
 }
 
+uint32_t vuprs::FIRCalculator::FIRMinimumLength() const
+{
+    return this->fir_minimum_length;
+}
+
+uint32_t vuprs::FIRCalculator::FIRMaximumLength() const
+{
+    return this->fir_maximum_length;
+}
+
 bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filename)
 {
     std::ifstream f;
@@ -44,6 +56,11 @@ bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filenam
         RUNTIME_CHECK(false, "bf", " Failed to load array data from: " + json_filename);
     }
     vuprs::__JsonStringParseINT<uint32_t>(&this->fir_length, json_data, "length", true);
+    vuprs::__JsonStringParseINT<uint32_t>(&this->fir_minimum_length, json_data, "minimum-length", true);
+    vuprs::__JsonStringParseINT<uint32_t>(&this->fir_maximum_length, json_data, "maximum-length", true);
+    RUNTIME_CHECK(this->fir_minimum_length <= this->fir_maximum_length, "bf", " Invalid FIR length range.");
+    RUNTIME_CHECK(this->fir_length >= this->fir_minimum_length && this->fir_length <= this->fir_maximum_length,
+                  "bf", " FIR length out of range.");
     this->config_done = true;
     return true;
 }
@@ -106,7 +123,7 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 h_cut.array() -= h_cut.mean(); /* Delete DC gain */
                 /* convert to std::vector */
                 vuprs::eigenVector2stdVector<double>(h_cut, &h_real_vec);
-                /* vfir multiplies c[k] by x[n-k]; keep the natural (non-reversed) order. */
+                /* Note: FIR multiplies c[k] by x[n-k]; keep the natural (non-reversed) order. */
                 /* dump */
                 double channel_max = h_cut.array().abs().maxCoeff();
                 {
