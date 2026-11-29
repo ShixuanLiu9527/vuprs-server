@@ -106,8 +106,7 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 h_cut.array() -= h_cut.mean(); /* Delete DC gain */
                 /* convert to std::vector */
                 vuprs::eigenVector2stdVector<double>(h_cut, &h_real_vec);
-                /* reverse FIR coef */
-                std::reverse(h_real_vec.begin(), h_real_vec.end());
+                /* vfir multiplies c[k] by x[n-k]; keep the natural (non-reversed) order. */
                 /* dump */
                 double channel_max = h_cut.array().abs().maxCoeff();
                 {

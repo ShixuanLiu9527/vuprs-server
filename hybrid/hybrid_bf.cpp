@@ -397,7 +397,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     retval &= vuprs::FPGA_API__DMA__StartScatterGatherDMA_S2MM(this->controller.get(),
                                                                _dma_descriptors,
                                                                true,
-                                                               true);
+                                                               false); /* IOC interrupt is not used; completion is polled. */
     /* - FPGA config step 2 - Config Pre-delay Unit */
     retval &= vuprs::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
     /* - FPGA config step 3 - Enable FIR */
