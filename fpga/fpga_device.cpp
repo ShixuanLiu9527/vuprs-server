@@ -150,13 +150,20 @@ uint32_t vuprs::FPGA_Device__ADCController::GetSCIValueForSamplingFrequency(doub
     double f_SCI = this->SCI2FS(SCI);
     double f_SCI_u = this->SCI2FS(SCI_u);
     double f_SCI_l = this->SCI2FS(SCI_l);
+    uint32_t result;
     if (std::abs(f_SCI - fs) <= std::abs(f_SCI_u - fs) && std::abs(f_SCI - fs) <= std::abs(f_SCI_l - fs))
-        return SCI;
+        result = SCI;
     else if (std::abs(f_SCI_u - fs) <= std::abs(f_SCI - fs) && std::abs(f_SCI_u - fs) <= std::abs(f_SCI_l - fs))
-        return SCI_u;
+        result = SCI_u;
     else if (std::abs(f_SCI_l - fs) <= std::abs(f_SCI - fs) && std::abs(f_SCI_l - fs) <= std::abs(f_SCI_u - fs))
-        return SCI_l;
-    return SCI;
+        result = SCI_l;
+    else
+        result = SCI;
+    /* Keep the same minimum as the vadc RTL: SCI_min = ceil(f_clk / (2 * f_max)).
+       Writing a smaller SCI is silently ignored by the hardware. */
+    const uint32_t sci_min = static_cast<uint32_t>(
+        std::ceil(this->work_clock_frequency / (2.0 * this->max_fs)));
+    return std::max(result, sci_min);
 }
 
 double vuprs::FPGA_Device__ADCController::SCI2FS(uint32_t SCI) const
