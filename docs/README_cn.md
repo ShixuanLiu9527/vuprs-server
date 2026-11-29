@@ -1,4 +1,6 @@
-# VUPRS Server: Acoustic Fault Localization and Recognition System
+# VUPRS 板端服务器
+
+**Vehicle Underbody Positioning and Recognition System**
 
 <p align="center">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
@@ -8,12 +10,14 @@
   <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 </p>
 
-VUPRS Server 是车下故障声学定位与识别系统的 Linux 服务器端. 程序运行于 **RK3568 (ARM64)** 平台, 通过 **XDMA** 与板载 **XC7A100T (Artix-7) FPGA** 进行数据交互, 完成多通道声学信号采集, 宽带波束形成与 FIR 滤波, 并运行 **RKNN NPU** 故障推理, 通过单端口 TCP 服务对外提供控制与数据接口.
+VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 运行于 **RK3568 (ARM64)** 平台, 通过 **XDMA** 与板载 **XC7A100T (Artix-7) FPGA** 交互:
 
-FPGA 负责确定性数据通路(采集, 预延迟, FIR 滤波, DMA); RK3568 负责估计空间协方差, 计算波束形成权重与 FIR 系数并写回 FPGA, 同时通过 TCP 向网络客户端发布波束形成, 扫描与推理数据.
+- **FPGA 数据通路** - 采集, 预延迟, FIR 滤波与 DMA.
+- **RK3568 处理** - 空间协方差估计, 波束形成权重与 FIR 系数计算, 以及 **RKNN NPU** 故障推理.
+- **网络服务** - 单端口 TCP 提供控制消息与波束形成, 扫描, 推理数据.
 
 <div align="center">
-  <img src="server_structure.png" alt="VUPRS 服务器架构" style="width:800px; height:auto;" />
+  <img src="server_structure.png" alt="VUPRS 板端服务器架构" style="width:800px; height:auto;" />
 </div>
 
 相关仓库: [vuprs-support](https://github.com/ShixuanLiu9527/vuprs-support.git)
@@ -38,7 +42,7 @@ FPGA 负责确定性数据通路(采集, 预延迟, FIR 滤波, DMA); RK3568 负
 | :--- | :--- |
 | FPGA (`XC7A100T`) | ADC 采集, 预延迟, FIR 滤波器组, DMA 缓冲 |
 | XDMA 驱动 | PCIe 枚举, AXI-Lite/Stream 访问, 中断投递 |
-| VUPRS 服务器 (`RK3568`) | 信号处理, 波束形成, 推理, TCP 服务 |
+| VUPRS 板端服务器 (`RK3568`) | 信号处理, 波束形成, 推理, TCP 服务 |
 | 网络客户端 | 控制命令与二进制遥测消费者 |
 
 处理流程:

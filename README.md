@@ -1,4 +1,6 @@
-# VUPRS Server: Acoustic Fault Localization and Recognition System Linux Server
+# VUPRS Board-side Server
+
+**Vehicle Underbody Positioning and Recognition System**
 
 <p align="center">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
@@ -8,12 +10,14 @@
   <b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
 </p>
 
-VUPRS Server is the Linux server component of an under-vehicle acoustic fault localization and recognition system. It runs on an **RK3568 (ARM64)** SoC, exchanges data with an on-board **XC7A100T (Artix-7) FPGA** over **XDMA**, performs multi-channel acoustic acquisition, broadband beamforming and FIR filtering, runs **RKNN NPU** fault inference, and exposes a single-port TCP command/data service.
+VUPRS Board-side Server is the Linux server component of an under-vehicle acoustic fault localization and recognition system, running on an **RK3568 (ARM64)** SoC with an on-board **XC7A100T (Artix-7) FPGA**:
 
-The FPGA handles the deterministic data path (acquisition, pre-delay, FIR filtering, DMA); the RK3568 estimates the spatial covariance, computes beamforming weights and FIR coefficients, writes them back to the FPGA, and publishes beamforming, scan and inference data to network clients.
+- **FPGA data path** - acquisition, pre-delay, FIR filtering and DMA over **XDMA**.
+- **RK3568 processing** - spatial covariance estimation, beamforming weights and FIR coefficients, and **RKNN NPU** fault inference.
+- **Network service** - a single TCP port for control messages and beamforming, scan and inference data.
 
 <div align="center">
-  <img src="./docs/server_structure.png" alt="VUPRS server architecture" style="width:700px; height:auto;" />
+  <img src="./docs/server_structure.png" alt="VUPRS board-side server architecture" style="width:700px; height:auto;" />
 </div>
 
 Related project: [vuprs-support](https://github.com/ShixuanLiu9527/vuprs-support.git)
@@ -38,7 +42,7 @@ Related project: [vuprs-support](https://github.com/ShixuanLiu9527/vuprs-support
 | :--- | :--- |
 | FPGA (`XC7A100T`) | ADC acquisition, pre-delay, FIR filter bank, DMA buffers |
 | XDMA driver | PCIe enumeration, AXI-Lite/stream access, interrupt delivery |
-| VUPRS server (`RK3568`) | Signal processing, beamforming, inference, TCP service |
+| VUPRS board-side server (`RK3568`) | Signal processing, beamforming, inference, TCP service |
 | Network clients | Control commands and binary telemetry consumers |
 
 Processing pipeline:
