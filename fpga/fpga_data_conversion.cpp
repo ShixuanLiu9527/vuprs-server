@@ -75,10 +75,9 @@ bool vuprs::FPGACircularBuffer2Frames(vuprs::AlignedBufferDMA *buffer, vuprs::Si
             /* Receive Data */
             for (uint32_t ch = 0; ch < ADC_CHANNEL_NUMBER; ch++)
             {
-                adc_data->_channel_data[ch].emplace_back(
-                    std::complex<double>(
-                        vuprs::Q15__ADC_UINT16_TO_DOUBLE(raw_buffer_data[header_ptr + ch + 2], v_scale),
-                        0.0));
+                adc_data->_channel_data[ch].emplace_back(std::complex<double>(
+                    vuprs::q15_adc_u16_to_real(raw_buffer_data[header_ptr + ch + 2], v_scale),
+                    0.0));
             }
             frame_parsed_size++;
         }

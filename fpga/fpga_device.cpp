@@ -85,48 +85,6 @@ void vuprs::CreateDMAScatterGatherDescriptorChain(std::vector<vuprs::ScatterGath
     }
 }
 
-bool vuprs::MatchDescriptor(const std::vector<vuprs::ScatterGatherDescriptor> &descriptor_list, uint32_t currentDescriptorAddr,
-                            vuprs::ScatterGatherDescriptor *cur_desc,
-                            vuprs::ScatterGatherDescriptor *next_desc,
-                            vuprs::ScatterGatherDescriptor *prev_desc)
-{
-    uint32_t next_addr = 0, previous_addr = 0;
-    bool find_cur = false, find_next = false, find_prev = false;
-    PARAM_CHECK(cur_desc != nullptr && next_desc != nullptr && prev_desc != nullptr, "fpga", " target descriptor is NULL.");
-    for (auto &desc : descriptor_list)
-    {
-        if (desc.ALIGNMENT_0_CURRENT_ADDR == currentDescriptorAddr)
-        {
-            next_addr = desc.NXTDESC;
-            previous_addr = desc.ALIGNMENT_1_PREVIOUS_ADDR;
-            *cur_desc = desc;
-            find_cur = true;
-            break;
-        }
-    }
-    if (!find_cur)
-        return false;
-    for (auto &desc : descriptor_list)
-    {
-        if (desc.ALIGNMENT_0_CURRENT_ADDR == next_addr)
-        {
-            *next_desc = desc;
-            find_next = true;
-            if (find_prev)
-                break;
-        }
-        if (desc.ALIGNMENT_0_CURRENT_ADDR == previous_addr)
-        {
-            *prev_desc = desc;
-            find_prev = true;
-            if (find_next)
-                break;
-        }
-    }
-
-    return find_cur && find_next && find_prev;
-}
-
 /* ---------------------------------------------------------------------- */
 /* ---------------------------- ADC Controller -------------------------- */
 /* ---------------------------------------------------------------------- */

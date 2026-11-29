@@ -12,9 +12,7 @@ namespace vuprs
     /* -------------------------------- AXI DMA ----------------------------- */
     /* ---------------------------------------------------------------------- */
 #pragma pack(push, 1)
-    /**
-     * @brief AXI DMA Scatter/Gather Descriptor.
-     */
+    /** @brief AXI DMA Scatter/Gather Descriptor. */
     struct ScatterGatherDescriptor
     {
         uint32_t NXTDESC;                   /* 00h: Next Descriptor Pointer (16-word aligned), for S2MM, [5:0]: Reserved (should be 0), [31:6]: Indicates the lower order pointer pointing to the first word of the next descriptor. */
@@ -53,9 +51,7 @@ namespace vuprs
 
     static_assert(sizeof(ScatterGatherDescriptor) == 64, "AXI DMA Descriptor must be 64 bytes");
 
-    /**
-     * @brief Set AXI DMA Scatter/Gather Descriptor to default value (0).
-     */
+    /** @brief Set AXI DMA Scatter/Gather Descriptor to default value (0). */
     void AXI_DMA_ScatterGatherDescriptor_ToDefault(vuprs::ScatterGatherDescriptor *descriptor);
 
     /**
@@ -70,23 +66,6 @@ namespace vuprs
      */
     void CreateDMAScatterGatherDescriptorChain(std::vector<vuprs::ScatterGatherDescriptor> *descriptor_list,
                                                const vuprs::SGDescriptorConfig &config);
-
-    /**
-     * @brief Match AXI DMA Scatter/Gather Descriptor in the descriptor list by current descriptor address.
-     *
-     * @param descriptor_list The descriptor list to be matched.
-     * @param currentDescriptorAddr The current descriptor address to be matched.
-     * @param cur_desc Output parameter, the matched current descriptor.
-     * @param next_desc Output parameter, the matched next descriptor.
-     * @param prev_desc Output parameter, the matched previous descriptor.
-     *
-     * @return true if match successfully, false if no matched descriptor found.
-     * @throw std::runtime_error
-     */
-    bool MatchDescriptor(const std::vector<vuprs::ScatterGatherDescriptor> &descriptor_list, uint32_t currentDescriptorAddr,
-                         vuprs::ScatterGatherDescriptor *cur_desc,
-                         vuprs::ScatterGatherDescriptor *next_desc,
-                         vuprs::ScatterGatherDescriptor *prev_desc);
 
     enum class AXI_DMA__Registers
     {
@@ -174,24 +153,16 @@ namespace vuprs
          */
         uint32_t GetSCIValueForSamplingFrequency(double fs) const;
 
-        /**
-         * @brief Maximum sampling frequency.
-         */
+        /** @brief Maximum sampling frequency. */
         double MaxSamplingFrequency() const;
 
-        /**
-         * @brief ADC work voltage (5.0 V or 10.0 V for AD7606)
-         */
+        /** @brief ADC work voltage (5.0 V or 10.0 V for AD7606) */
         double VoltageRangeRadius() const;
 
-        /**
-         * @brief Work frequency (e.g. 50000000 Hz)
-         */
+        /** @brief Work frequency (e.g. 50000000 Hz) */
         double WorkFrequency() const;
 
-        /**
-         * @brief Convert SCI value to sampling frequency.
-         */
+        /** @brief Convert SCI value to sampling frequency. */
         double SCI2FS(uint32_t SCI) const;
     };
 

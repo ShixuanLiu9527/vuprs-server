@@ -40,7 +40,7 @@ namespace vuprs
      * @note Range: [Q15_MIN, Q15_MAX] = [-1.0, 0.999969482421875]
      * @note Scale: 2^15 = 32768.0
      */
-    double inline Q15__UINT16_TO_DOUBLE(uint16_t CODE)
+    double inline q15_u16_to_real(uint16_t CODE)
     {
         return static_cast<double>(static_cast<int16_t>(CODE)) / vuprs::Q15_FIXED_SCALE_16BIT;
     }
@@ -51,9 +51,9 @@ namespace vuprs
      * @param CODE uint16_t ADC code
      * @param V_SCALE Reference voltage (e.g., 5.0 or 10.0 V for AD7606)
      */
-    double inline Q15__ADC_UINT16_TO_DOUBLE(uint16_t CODE, double V_SCALE)
+    double inline q15_adc_u16_to_real(uint16_t CODE, double V_SCALE)
     {
-        return Q15__UINT16_TO_DOUBLE(CODE) * V_SCALE;
+        return q15_u16_to_real(CODE) * V_SCALE;
     }
 
     /* ------------------------------------ Q31 ----------------------------------- */
@@ -65,7 +65,7 @@ namespace vuprs
      * @note Range: [Q31_MIN, Q31_MAX] = [-1.0, 0.9999999995343387]
      * @note Scale: 2^31 = 2147483648.0
      */
-    uint32_t inline Q31__DOUBLE_TO_UINT32(double VAL)
+    uint32_t inline q31_real_to_u32(double VAL)
     {
         PARAM_CHECK(std::isfinite(VAL), "fpga", " Q31 conversion: input is NaN or Inf");
         if ((VAL + FPGA_TYPE_EPS) >= FPGA_Q31_MAX)
@@ -80,10 +80,8 @@ namespace vuprs
         return static_cast<uint32_t>(static_cast<int32_t>(_val));
     }
 
-    /**
-     * @brief Convert uint32_t to double (Q31)
-     */
-    double inline Q31__UINT32_TO_DOUBLE(uint32_t CODE)
+    /** @brief Convert uint32_t to double (Q31) */
+    double inline q31_u32_to_real(uint32_t CODE)
     {
         return static_cast<double>(static_cast<int32_t>(CODE)) / vuprs::Q31_FIXED_SCALE_32BIT;
     }
@@ -99,15 +97,13 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    void inline Q31__DOUBLE_TO_UINT32(const std::vector<double> &input_scaled, std::vector<uint32_t> *output)
+    void inline q31_real_to_u32(const std::vector<double> &input_scaled, std::vector<uint32_t> *output)
     {
         uint64_t coefficient_size = input_scaled.size();
         PARAM_CHECK(coefficient_size > 0, "fpga", " Input FIR coefficient is empty.");
         output->resize(coefficient_size);
         for (uint64_t i = 0; i < coefficient_size; i++)
-        {
-            (*output)[i] = Q31__DOUBLE_TO_UINT32(input_scaled[i]);
-        }
+            (*output)[i] = q31_real_to_u32(input_scaled[i]);
     }
 
     /**
@@ -120,9 +116,9 @@ namespace vuprs
      * @throw std::runtime_error
      */
     template <typename T_INPUT>
-    void inline Q31__DOUBLE_TO_UINT32(const T_INPUT &input,
-                                      std::vector<uint32_t> *output,
-                                      double max_abs)
+    void inline q31_real_to_u32(const T_INPUT &input,
+                                std::vector<uint32_t> *output,
+                                double max_abs)
     {
         static_assert(std::is_same_v<T_INPUT, Eigen::Matrix<double, -1, 1>> ||
                           std::is_same_v<T_INPUT, Eigen::Matrix<float, -1, 1>> ||
@@ -142,13 +138,13 @@ namespace vuprs
                       std::is_same_v<T_INPUT, Eigen::Matrix<float, -1, 1>>)
         {
             for (uint64_t i = 0; i < data_number; i++)
-                (*output)[i] = Q31__DOUBLE_TO_UINT32((double)input(i) / max_abs);
+                (*output)[i] = q31_real_to_u32((double)input(i) / max_abs);
         }
         else if constexpr (std::is_same_v<T_INPUT, std::vector<double>> ||
                            std::is_same_v<T_INPUT, std::vector<float>>)
         {
             for (uint64_t i = 0; i < data_number; i++)
-                (*output)[i] = Q31__DOUBLE_TO_UINT32((double)input[i] / max_abs);
+                (*output)[i] = q31_real_to_u32((double)input[i] / max_abs);
         }
     }
 
@@ -161,7 +157,7 @@ namespace vuprs
      * @note Range: [Q16_MIN, Q16_MAX] = [-32768.0, 32767.9999847412109375]
      * @note Scale: 2^16 = 65536.0
      */
-    uint32_t inline Q16__DOUBLE_TO_UINT32(double VAL)
+    uint32_t inline q16_real_to_u32(double VAL)
     {
         PARAM_CHECK(std::isfinite(VAL), "fpga", " Q16 conversion: input is NaN or Inf");
         if ((VAL + FPGA_TYPE_EPS) >= FPGA_Q16_MAX)
@@ -176,23 +172,19 @@ namespace vuprs
         return static_cast<uint32_t>(static_cast<int32_t>(_val));
     }
 
-    /**
-     * @brief Convert uint32_t to double (Q16.16)
-     */
-    double inline Q16__UINT32_TO_DOUBLE(uint32_t CODE)
+    /** @brief Convert uint32_t to double (Q16.16) */
+    double inline q16_u32_to_real(uint32_t CODE)
     {
         return static_cast<double>(static_cast<int32_t>(CODE)) / vuprs::Q16_FIXED_SCALE_32BIT;
     }
 
-    void inline Q16__UINT32_TO_DOUBLE(const std::vector<uint32_t> &input, std::vector<double> *output)
+    void inline q16_u32_to_real(const std::vector<uint32_t> &input, std::vector<double> *output)
     {
         uint64_t _size = input.size();
         PARAM_CHECK(_size > 0, "fpga", " Input FIR result is empty.");
         output->resize(_size);
         for (uint64_t i = 0; i < _size; i++)
-        {
-            (*output)[i] = Q16__UINT32_TO_DOUBLE(input[i]);
-        }
+            (*output)[i] = q16_u32_to_real(input[i]);
     }
 }
 

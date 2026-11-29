@@ -10,10 +10,8 @@
 bool vuprs::FPGA_API__ADC__StartADC(vuprs::FPGAController *controller, double fs)
 {
     PARAM_CHECK(controller->ConfigDone(), "fpga", "FPGA Controller not configured in advance.");
-
     uint32_t w_val;
     bool operate_status = true;
-
     /* STEP 1: Reset ADC */
     operate_status &= controller->dev__adc_controller.WriteSingleRegister(vuprs::ADC_Controller__Registers::ADC_RST, 0);
     /* STEP 2: Wait for stop */
@@ -34,7 +32,6 @@ bool vuprs::FPGA_API__ADC__StartADC(vuprs::FPGAController *controller, double fs
 bool vuprs::FPGA_API__ADC__ResetADC(vuprs::FPGAController *controller)
 {
     PARAM_CHECK(controller->ConfigDone(), "fpga", "FPGA Controller not configured in advance.");
-
     bool operate_status = true;
     /* STEP 1: Reset ADC */
     operate_status &= controller->dev__adc_controller.WriteSingleRegister(vuprs::ADC_Controller__Registers::ADC_RST, 0);
@@ -91,7 +88,6 @@ bool vuprs::FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
 {
     PARAM_CHECK(controller->ConfigDone(), "fpga", " FPGA Controller not configured in advance.");
     PARAM_CHECK(channel_predelay.size() == ADC_CHANNEL_NUMBER, "fpga", " Invalid channel predelay size.");
-
     std::vector<uint32_t> predelay_to_write(ADC_CHANNEL_NUMBER / 2);
     const std::vector<vuprs::PreDelay_Unit__Registers> registers_to_write = {
         vuprs::PreDelay_Unit__Registers::PREDLY_CH1_CH2,
@@ -105,10 +101,8 @@ bool vuprs::FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
     };
     /* channel_predelay is already in ADC channel order (A1..A8, B1..B8). */
     for (uint32_t i = 0; i < ADC_CHANNEL_NUMBER / 2; i++)
-    {
         predelay_to_write[i] = UINT16_SPLI_TO_UINT32(static_cast<uint16_t>(channel_predelay[2 * i]),
                                                      static_cast<uint16_t>(channel_predelay[2 * i + 1]));
-    }
     return controller->dev__predelay_unit.WriteMultipleRegister(registers_to_write, predelay_to_write);
 }
 
@@ -137,13 +131,9 @@ bool vuprs::FPGA_API__FIR__SetCoefficients(vuprs::FPGAController *controller,
     {
         PARAM_CHECK(!(*coefficients)[i].empty(), "fpga", " Coefficients bank [" + std::to_string(i) + "] empty.");
         if (check_coefficients_count < 0)
-        {
             check_coefficients_count = (*coefficients)[i].size();
-        }
         else
-        {
             PARAM_CHECK((*coefficients)[i].size() == static_cast<size_t>(check_coefficients_count), "fpga", " Inconsistent length of coefficients.");
-        }
     }
     uint32_t r_val;
     bool operate_status = true;
@@ -157,7 +147,7 @@ bool vuprs::FPGA_API__FIR__SetCoefficients(vuprs::FPGAController *controller,
     /* Convert double to Q31 uint32_t */
     for (uint64_t i = 0; i < banks; i++)
     {
-        vuprs::Q31__DOUBLE_TO_UINT32((*coefficients)[i], &one_bank_coefficients, max_absolute_coefficient);
+        vuprs::q31_real_to_u32((*coefficients)[i], &one_bank_coefficients, max_absolute_coefficient);
         total_coefficients_count += one_bank_coefficients.size();
         coefficients_to_write.insert(coefficients_to_write.end(), one_bank_coefficients.begin(), one_bank_coefficients.end());
     }
@@ -178,7 +168,7 @@ bool vuprs::FPGA_API__FIR__SetCoefficients(vuprs::FPGAController *controller,
     operate_status &= controller->mem__fir_bram.WriteMemory(&buffer, 0, total_coefficients_count * sizeof(uint32_t));
     /* Write scale to FIR */
     double fir_scale_in_double = controller->dev__adc_controller.VoltageRangeRadius() * max_absolute_coefficient;
-    uint32_t fir_scale_to_write = vuprs::Q16__DOUBLE_TO_UINT32(fir_scale_in_double);
+    uint32_t fir_scale_to_write = vuprs::q16_real_to_u32(fir_scale_in_double);
     operate_status &= controller->dev__fir_filter_bank.WriteSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_COEF_SCALE, fir_scale_to_write);
     /* Trigger coefficient update */
     operate_status &= controller->dev__fir_filter_bank.WriteSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_U_FIR_COEF, 0);
@@ -198,13 +188,9 @@ bool vuprs::FPGA_API__FIR__SetLengthAndCoefficients(vuprs::FPGAController *contr
     {
         PARAM_CHECK(!(*coefficients)[i].empty(), "fpga", " Coefficients bank [" + std::to_string(i) + "] empty.");
         if (check_coefficients_count < 0)
-        {
             check_coefficients_count = (*coefficients)[i].size();
-        }
         else
-        {
             PARAM_CHECK((*coefficients)[i].size() == static_cast<size_t>(check_coefficients_count), "fpga", " Inconsistent length of coefficients.");
-        }
     }
     PARAM_CHECK(len == static_cast<uint32_t>(check_coefficients_count), "fpga", " len(FIR) != len(coef[0])");
     /* Check length valid */
@@ -220,7 +206,7 @@ bool vuprs::FPGA_API__FIR__SetLengthAndCoefficients(vuprs::FPGAController *contr
     /* Convert double to Q31 uint32_t */
     for (uint64_t i = 0; i < banks; i++)
     {
-        vuprs::Q31__DOUBLE_TO_UINT32((*coefficients)[i], &one_bank_coefficients, max_absolute_coefficient);
+        vuprs::q31_real_to_u32((*coefficients)[i], &one_bank_coefficients, max_absolute_coefficient);
         total_coefficients_count += one_bank_coefficients.size();
         coefficients_to_write.insert(coefficients_to_write.end(), one_bank_coefficients.begin(), one_bank_coefficients.end());
     }
@@ -232,7 +218,7 @@ bool vuprs::FPGA_API__FIR__SetLengthAndCoefficients(vuprs::FPGAController *contr
     operate_status &= controller->dev__fir_filter_bank.WriteSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_LEN, len);
     /* Write scale to FIR */
     double fir_scale_in_double = controller->dev__adc_controller.VoltageRangeRadius() * max_absolute_coefficient;
-    uint32_t fir_scale_to_write = vuprs::Q16__DOUBLE_TO_UINT32(fir_scale_in_double);
+    uint32_t fir_scale_to_write = vuprs::q16_real_to_u32(fir_scale_in_double);
     operate_status &= controller->dev__fir_filter_bank.WriteSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_COEF_SCALE, fir_scale_to_write);
     /* Trigger length update */
     operate_status &= controller->dev__fir_filter_bank.WriteSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_U_FIR_LEN, 0);
@@ -282,7 +268,6 @@ bool vuprs::FPGA_API__DMA__StartScatterGatherDMA_S2MM(vuprs::FPGAController *con
     uint32_t descriptorSize = descriptors.size();
     PARAM_CHECK(descriptorSize > 0, "fpga", " Descriptor is empty.");
     PARAM_CHECK(!(is_cyclic_mode && descriptors[descriptorSize - 1].NXTDESC != descriptors[0].ALIGNMENT_0_CURRENT_ADDR), "fpga", " Invalid cyclic DMA descriptor.");
-
     uint32_t w_val;
     bool operate_status = true;
     /* Clear buffer & reset DMA */
@@ -319,13 +304,9 @@ bool vuprs::FPGA_API__DMA__StartScatterGatherDMA_S2MM(vuprs::FPGAController *con
     operate_status &= controller->mem__sg_bram.WriteMemory(&buffer, 0x00, buffer.size());
     /* STEP 5: Write tail descriptor register to trigger. */
     if (is_cyclic_mode)
-    {
         w_val = (uint32_t)((uint32_t)0x50 << 6); /* Write to [31:6] */
-    }
     else
-    {
         w_val = (uint32_t)((uint32_t)(descriptors[descriptorSize - 1].ALIGNMENT_0_CURRENT_ADDR) << 6); /* Write to [31:6] */
-    }
     operate_status &= controller->dev__axi_dma.WriteSingleRegister(vuprs::AXI_DMA__Registers::S2MM_TAILDESC, w_val);
     return operate_status;
 }
@@ -334,16 +315,13 @@ bool vuprs::FPGA_API__DMA__GetAndClearInterruptFlag(vuprs::FPGAController *contr
 {
     PARAM_CHECK(controller->ConfigDone(), "fpga", " FPGA Controller not configured in advance.");
     PARAM_CHECK(flag != nullptr, "fpga", " FLAG is NULL.");
-
     uint32_t r_val;
     bool operate_status = true;
     /* Read device to detect interrupt */
     operate_status &= controller->dev__axi_dma.ReadEvent(&r_val);
     *flag = r_val;
     if (r_val == 0) /* no interrupt */
-    {
         return operate_status;
-    }
     /* Clear flags (write 1 to S2MM_DMASR.IOC_Irq) */
     operate_status &= controller->dev__axi_dma.WriteSingleRegisterBIT(vuprs::AXI_DMA__Registers::S2MM_DMASR, 12, true);
     return operate_status;
@@ -352,7 +330,6 @@ bool vuprs::FPGA_API__DMA__GetAndClearInterruptFlag(vuprs::FPGAController *contr
 bool vuprs::FPGA_API__DMA__ResetDMA(vuprs::FPGAController *controller)
 {
     PARAM_CHECK(controller->ConfigDone(), "fpga", " FPGA Controller not configured in advance.");
-
     bool operate_status = true;
     /* Reset */
     operate_status &= controller->dev__axi_dma.WriteSingleRegisterBIT(vuprs::AXI_DMA__Registers::S2MM_DMACR, 2, true);
@@ -361,27 +338,6 @@ bool vuprs::FPGA_API__DMA__ResetDMA(vuprs::FPGAController *controller)
     /* Wait for Halted */
     operate_status &= controller->dev__axi_dma.WaitForRegisterBIT(vuprs::AXI_DMA__Registers::S2MM_DMASR, 0, 1, 100);
     return operate_status;
-}
-
-bool vuprs::FPGA_API__DMA__GetCurrentDescriptor(vuprs::FPGAController *controller,
-                                                const std::vector<vuprs::ScatterGatherDescriptor> &reference_descriptors,
-                                                vuprs::ScatterGatherDescriptor *current_descriptor,
-                                                vuprs::ScatterGatherDescriptor *previous_descriptor,
-                                                vuprs::ScatterGatherDescriptor *next_descriptor)
-{
-    PARAM_CHECK(controller->ConfigDone(), "fpga", " FPGA Controller not configured in advance.");
-
-    bool operate_status = true;
-    uint32_t r_val = INVALID_SG_DESCRIPTOR_POINTER + 1;
-    operate_status &= vuprs::FPGA_API__DMA__ReadCurrentDescriptor(controller, &r_val);
-    /* Match */
-    const bool found = vuprs::MatchDescriptor(reference_descriptors,
-                                              r_val,
-                                              current_descriptor,
-                                              next_descriptor,
-                                              previous_descriptor);
-    RUNTIME_CHECK(found, "fpga", " Cannot found current descriptor with address: " + std::to_string(r_val));
-    return operate_status && found;
 }
 
 bool vuprs::FPGA_API__DMA__ReadCurrentDescriptor(vuprs::FPGAController *controller,

@@ -5,18 +5,14 @@
 /* ---------------------- Functional configs -------------------------- */
 /* -------------------------------------------------------------------- */
 
-/**
- * @brief Enable inference.
- */
+/** @brief Enable inference. */
 #define ENABLE_INFERENCE true
 
 /* -------------------------------------------------------------------- */
 /* ------------------------- Debug options ---------------------------- */
 /* -------------------------------------------------------------------- */
 
-/**
- * @brief Enable custom debug information.
- */
+/** @brief Enable custom debug information. */
 #define VUPRS_DEBUG false
 
 /**

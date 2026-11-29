@@ -23,9 +23,7 @@ namespace vuprs
         std::atomic<bool> config_done;
         std::mutex mut;
 
-        /**
-         * @brief Bind IO manager to devices & memories.
-         */
+        /** @brief Bind IO manager to devices & memories. */
         bool BindIOManager();
 
         /**
@@ -107,9 +105,7 @@ namespace vuprs
          */
         bool ConfigFPGAFromJson(const std::string &json_filename);
 
-        /**
-         * @brief Indicate config is down.
-         */
+        /** @brief Indicate config is down. */
         bool ConfigDone() const;
     };
 }

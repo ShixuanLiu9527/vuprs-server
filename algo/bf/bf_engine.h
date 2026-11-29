@@ -84,9 +84,7 @@ namespace vuprs
 
         void UpdatePredelayExpMatrix();
 
-        /**
-         * @brief Recompute the in-band bin range from the work band and the current frequency grid.
-         */
+        /** @brief Recompute the in-band bin range from the work band and the current frequency grid. */
         void UpdateWorkBinRange();
 
     public:
@@ -124,24 +122,16 @@ namespace vuprs
          */
         void SetThreadPool(std::shared_ptr<ThreadPool> pool);
 
-        /**
-         * @brief Configure the FIR filter bank from JSON file.
-         */
+        /** @brief Configure the FIR filter bank from JSON file. */
         bool ConfigFIRFromJson(const std::string &fir_config_json);
 
-        /**
-         * @brief FIR filter length.
-         */
+        /** @brief FIR filter length. */
         uint32_t FIRLength() const;
 
-        /**
-         * @brief Set the FIR bandpass frequency range.
-         */
+        /** @brief Set the FIR bandpass frequency range. */
         void SetFIRFrequencyRange(double lo, double hi);
 
-        /**
-         * @brief Get a zero FIR filter bank (one bank per array element).
-         */
+        /** @brief Get a zero FIR filter bank (one bank per array element). */
         void GetZeroFIRCoefficients(std::vector<std::vector<double>> *dst) const;
 
         /**
@@ -155,9 +145,7 @@ namespace vuprs
          */
         bool SolveFIRCoefficients(double fs, std::vector<std::vector<double>> *coefficients);
 
-        /**
-         * @brief Maximum absolute FIR coefficient of the last solved bank.
-         */
+        /** @brief Maximum absolute FIR coefficient of the last solved bank. */
         double MaxAbsoluteFIRCoefficient() const;
 
         /* STEP 2: INPUT SIGNAL */
@@ -172,9 +160,7 @@ namespace vuprs
 
         /* STEP 3: UPDATE COVARIANCE MATRIX */
 
-        /**
-         * @brief Update covariance matrix.
-         */
+        /** @brief Update covariance matrix. */
         void UpdateCovarianceMatrix();
 
         /**
@@ -216,9 +202,7 @@ namespace vuprs
         void GetFIRExpectedFrequencyResponse(Eigen::Matrix<Eigen::dcomplex, -1, -1> *dst,
                                              bool consider_predelay) const;
 
-        /**
-         * @brief Set covariance matrix fitting parameters.
-         */
+        /** @brief Set covariance matrix fitting parameters. */
         void SetCovarianceMatrixFittingParam(double snaps_window_size = 100.0, double adjacent_freq_average_index = 0.8);
 
         /**
@@ -232,9 +216,7 @@ namespace vuprs
          */
         void SetWorkFrequencyRange(double lo, double hi);
 
-        /**
-         * @brief Reset covariance matrices.
-         */
+        /** @brief Reset covariance matrices. */
         void ResetCovarianceMatrices();
 
         /**
@@ -312,14 +294,10 @@ namespace vuprs
                                   bool log,
                                   const ScanCovarianceSnapshot &snapshot);
 
-        /**
-         * @brief Reset all.
-         */
+        /** @brief Reset all. */
         void ResetAll();
 
-        /**
-         * @brief Beam forming element count.
-         */
+        /** @brief Beam forming element count. */
         int ElementCount() const;
 
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW

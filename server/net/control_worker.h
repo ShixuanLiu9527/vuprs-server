@@ -42,9 +42,7 @@ namespace vuprs
             virtual ControlResult Execute(const std::string &cmd, const nlohmann::json &params) = 0;
         };
 
-        /**
-         * @brief Executes control commands on a dedicated thread, preserving order.
-         */
+        /** @brief Executes control commands on a dedicated thread, preserving order. */
         class ControlWorker
         {
         public:

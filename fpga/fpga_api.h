@@ -27,9 +27,7 @@ namespace vuprs
      */
     bool FPGA_API__ADC__StartADC(vuprs::FPGAController *controller, double fs);
 
-    /**
-     * @brief Reset ADC.
-     */
+    /** @brief Reset ADC. */
     bool FPGA_API__ADC__ResetADC(vuprs::FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
@@ -53,9 +51,7 @@ namespace vuprs
     bool FPGA_API__CBUF__ReadCircularBuffer(vuprs::FPGAController *controller,
                                             vuprs::SignalData *signal);
 
-    /**
-     * @brief Reset Circular Buffer.
-     */
+    /** @brief Reset Circular Buffer. */
     bool FPGA_API__CBUF__ResetCircularBuffer(vuprs::FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
@@ -79,9 +75,7 @@ namespace vuprs
     bool FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
                                      const std::vector<int> &channel_predelay);
 
-    /**
-     * @brief Reset Predelay Unit.
-     */
+    /** @brief Reset Predelay Unit. */
     bool FPGA_API__PDLY__ResetPredelay(vuprs::FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
@@ -237,28 +231,6 @@ namespace vuprs
      * @note Interrupt will be disabled.
      */
     bool FPGA_API__DMA__ResetDMA(vuprs::FPGAController *controller);
-
-    /**
-     * @brief Get current descriptor.
-     *
-     * @note Controller must be configured in advance.
-     *
-     * @param controller FPGA controller.
-     * @param reference_descriptors reference descriptors (to match).
-     * @param current_descriptor current descriptor.
-     * @param previous_descriptor previous descriptor.
-     * @param next_descriptor next descriptor.
-     *
-     * @retval true: success.
-     * @retval false: failed.
-     *
-     * @throw std::runtime_error
-     */
-    bool FPGA_API__DMA__GetCurrentDescriptor(vuprs::FPGAController *controller,
-                                             const std::vector<vuprs::ScatterGatherDescriptor> &reference_descriptors,
-                                             vuprs::ScatterGatherDescriptor *current_descriptor,
-                                             vuprs::ScatterGatherDescriptor *previous_descriptor,
-                                             vuprs::ScatterGatherDescriptor *next_descriptor);
 
     /**
      * @brief Read current descriptor address.

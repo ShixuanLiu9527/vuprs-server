@@ -58,9 +58,7 @@ namespace vuprs
         void DoDFT(const void *input, void *output);
     };
 
-    /**
-     * @brief Convert Eigen column vector to std::vector.
-     */
+    /** @brief Convert Eigen column vector to std::vector. */
     template <typename T>
     void eigenVector2stdVector(const Eigen::Matrix<T, -1, 1> &eigen_vector, std::vector<T> *std_vector)
     {
@@ -73,9 +71,7 @@ namespace vuprs
         std_vector->assign(eigen_vector.data(), eigen_vector.data() + eigen_vector.size());
     }
 
-    /**
-     * @brief Convert Eigen row vector to std::vector.
-     */
+    /** @brief Convert Eigen row vector to std::vector. */
     template <typename T>
     void eigenRow2stdVector(const Eigen::Matrix<T, 1, -1> &eigen_row, std::vector<T> *std_vector)
     {
@@ -89,9 +85,7 @@ namespace vuprs
         std_vector->assign(eigen_row.data(), eigen_row.data() + eigen_row.size());
     }
 
-    /**
-     * @brief Convert std::vector to Eigen column vector.
-     */
+    /** @brief Convert std::vector to Eigen column vector. */
     template <typename T>
     void stdVector2eigenVector(const std::vector<T> &std_vector, Eigen::Matrix<T, -1, 1> *eigen_vector)
     {
@@ -103,9 +97,7 @@ namespace vuprs
         *eigen_vector = Eigen::Map<const Eigen::Matrix<T, -1, 1>>(std_vector.data(), std_vector.size());
     }
 
-    /**
-     * @brief Convert std::vector to Eigen row vector.
-     */
+    /** @brief Convert std::vector to Eigen row vector. */
     template <typename T>
     void stdVector2eigenRow(const std::vector<T> &std_vector, Eigen::Matrix<T, 1, -1> *eigen_row)
     {

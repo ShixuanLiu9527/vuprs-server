@@ -698,9 +698,9 @@ void vuprs::HybridBeamformer::thread_inference()
             if (inference_res.size() <= 0)
                 continue;
             vuprs::InferenceResultMeta res_meta;
-            vuprs::Q31__DOUBLE_TO_UINT32(inference_res,
-                                         &res_meta.tensor,
-                                         inference_res.array().abs().maxCoeff());
+            vuprs::q31_real_to_u32(inference_res,
+                                   &res_meta.tensor,
+                                   inference_res.array().abs().maxCoeff());
             if (this->inference_callback_)
                 this->inference_callback_(std::move(res_meta));
         }
@@ -750,28 +750,28 @@ void vuprs::HybridBeamformer::thread_listen_bf()
 void vuprs::HybridBeamformer::thread_read_bf()
 {
     std::vector<vuprs::ScatterGatherDescriptor> ref_descs;
-    vuprs::AlignedBufferDMA buffer;
-    std::vector<double> res_d;
-#if ENABLE_INFERENCE
-    vuprs::RateLimiter inference_limiter(std::chrono::microseconds(1000000 / INFERENCE_MAX_RATE_HZ));
-#endif
-    int last_read_idx = -1;
-#if VUPRS_DEBUG
-    int debug_file_group = 0;
-#endif
     {
         std::lock_guard<std::mutex> lock(this->mut); /* LOCK */
         ref_descs = this->fpga_state_->dma_descriptors;
     }
+#if ENABLE_INFERENCE
+    vuprs::RateLimiter inference_limiter(std::chrono::microseconds(1000000 / INFERENCE_MAX_RATE_HZ));
+#endif
+#if VUPRS_DEBUG
+    int debug_file_group = 0;
+#endif
+    vuprs::AlignedBufferDMA buffer;
+    std::vector<double> res_d;
+    int last_read_idx = -1;
     double _hw_fs = this->hw_fs.load();
     auto process_desc = [&](const vuprs::ScatterGatherDescriptor &desc)
     {
-        /* Skip the whole frame when no consumer is attached. */
+        /* - Skip the whole frame when no consumer is attached. - */
         if (this->consumer_gate_ && !this->consumer_gate_())
             return;
         try
         {
-            /* Read completed buffer from DDR */
+            /* - Read completed buffer from DDR - */
             if (!vuprs::FPGA_API__DDR__ReadDDR(this->controller.get(),
                                                &buffer,
                                                desc.BUFFER_ADDRESS,
@@ -781,14 +781,12 @@ void vuprs::HybridBeamformer::thread_read_bf()
                                 << vuprs::Number2HexString(desc.BUFFER_ADDRESS) << "], size ["
                                 << desc.ALIGNMENT_2_BUFFER_SIZE << "]";
             vuprs::BeamformerResultMeta res_meta;
-            /* Convert buffer to vector */
+            /* - Convert buffer to vector - */
             res_meta.signal = buffer.to_vector<uint32_t>();
-#if ENABLE_INFERENCE || VUPRS_DEBUG
-            /* Convert to double */
-            vuprs::Q16__UINT32_TO_DOUBLE(res_meta.signal, &res_d);
-#endif
+            /* - Convert to double - */
+            vuprs::q16_u32_to_real(res_meta.signal, &res_d);
 #if ENABLE_INFERENCE
-            /* Feed BF data; wake inference when ready and rate-limited. */
+            /* - Feed BF data; wake inference when ready and rate-limited. - */
             if (this->inference_ready.load())
             {
                 try
@@ -831,7 +829,7 @@ void vuprs::HybridBeamformer::thread_read_bf()
             if (debug_file_group >= DEBUG_DATA_GROUP_COUNT)
                 debug_file_group = 0;
 #endif
-            /* Deliver to the registered consumer (none: drop the frame). */
+            /* - Deliver to the registered consumer (none: drop the frame). - */
             if (this->result_callback_)
                 this->result_callback_(std::move(res_meta));
         }
@@ -842,7 +840,6 @@ void vuprs::HybridBeamformer::thread_read_bf()
     };
     while (this->system_run.load())
     {
-        /* Sleep here to wait interrupt */
         {
             std::unique_lock<std::mutex> lock(this->mut_dma); /* LOCK */
             this->bf_cv.wait(lock,

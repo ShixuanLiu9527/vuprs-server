@@ -71,14 +71,10 @@ namespace vuprs
          */
         bool Open(const std::string &device_filename) noexcept;
 
-        /**
-         * @brief Close FPGA device file.
-         */
+        /** @brief Close FPGA device file. */
         void Close() noexcept;
 
-        /**
-         * @brief Indicate xdma device file open.
-         */
+        /** @brief Indicate xdma device file open. */
         bool IsOpen() const;
 
         std::string GetDeviceFilename() const;
@@ -95,14 +91,10 @@ namespace vuprs
         std::atomic<bool> is_mmapped;
         void *mmap_base; /* memory map base address */
 
-        /**
-         * @brief Do memory map.
-         */
+        /** @brief Do memory map. */
         bool MemoryMap();
 
-        /**
-         * @brief Do memory unmap.
-         */
+        /** @brief Do memory unmap. */
         bool MemoryUnmap();
 
         int OpenFlags() override;

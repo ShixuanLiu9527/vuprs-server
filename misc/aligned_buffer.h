@@ -53,9 +53,7 @@ namespace vuprs
 
         /* release & malloc */
 
-        /**
-         * @brief Release buffer, pointer to nullptr, size to 0
-         */
+        /** @brief Release buffer, pointer to nullptr, size to 0 */
         void release();
 
         /**
@@ -95,14 +93,10 @@ namespace vuprs
 
         /* size & data* */
 
-        /**
-         * @brief Size in bytes.
-         */
+        /** @brief Size in bytes. */
         uint64_t size() const;
 
-        /**
-         * @brief Capacity in bytes
-         */
+        /** @brief Capacity in bytes */
         uint64_t capacity() const;
         void *data() const;
 

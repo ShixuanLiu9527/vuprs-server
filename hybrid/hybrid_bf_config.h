@@ -29,9 +29,7 @@ namespace vuprs
 
         HybridBeamformerConfigMask() { this->Reset(false); }
 
-        /**
-         * @brief Reset all mask to val (false as default).
-         */
+        /** @brief Reset all mask to val (false as default). */
         void Reset(bool val = false);
     };
 
@@ -83,9 +81,7 @@ namespace vuprs
             this->queue__cbuf_queue_size = other.mask.m_queue__cbuf_queue_size ? other.queue__cbuf_queue_size : this->queue__cbuf_queue_size;
         }
 
-        /**
-         * @brief Reset all fields to default value, and reset mask.
-         */
+        /** @brief Reset all fields to default value, and reset mask. */
         void ResetMask(bool val = false) { this->mask.Reset(val); }
     };
 

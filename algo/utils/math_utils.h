@@ -45,9 +45,7 @@ namespace vuprs
      */
     void PointingVector2AltAz(const Eigen::Matrix<double, 3, 1> &vec, double *alt, double *az);
 
-    /**
-     * @brief Set IterationConfig obj to default value.
-     */
+    /** @brief Set IterationConfig obj to default value. */
     void SetIterationConfigDefault(IterationConfig *config);
 
     /**

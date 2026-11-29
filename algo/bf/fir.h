@@ -29,9 +29,7 @@ namespace vuprs
 
         ~FIRCalculator();
 
-        /**
-         * @brief Configure FIR filter bank from JSON file.
-         */
+        /** @brief Configure FIR filter bank from JSON file. */
         bool ConfigFIRFromJsonFile(const std::string &json_filename);
 
         /**
@@ -69,24 +67,16 @@ namespace vuprs
         bool SolveCoeffUseExpectedFrequencyResponse(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &response,
                                                     double fs);
 
-        /**
-         * @brief Get FIR Filter Bank coefficients.
-         */
+        /** @brief Get FIR Filter Bank coefficients. */
         void GetFIRBankCoefficient(std::vector<std::vector<double>> *dst) const;
 
-        /**
-         * @brief Get FIR filter bank coefficients that are all zero.
-         */
+        /** @brief Get FIR filter bank coefficients that are all zero. */
         void GetZeroFIRBankCoefficient(std::vector<std::vector<double>> *dst, uint32_t channel_number) const;
 
-        /**
-         * @brief Get FIR filter length.
-         */
+        /** @brief Get FIR filter length. */
         uint32_t FIRLength() const;
 
-        /**
-         * @brief Get maximum absolute coefficient of FIR filter bank.
-         */
+        /** @brief Get maximum absolute coefficient of FIR filter bank. */
         double MaxAbsoluteFIRCoefficient() const;
 
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW

@@ -44,9 +44,7 @@ namespace vuprs
             return false;
         }
 
-        /**
-         * @brief Make the next Allow() pass immediately.
-         */
+        /** @brief Make the next Allow() pass immediately. */
         void Reset()
         {
             this->has_last_ = false;

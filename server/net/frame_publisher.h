@@ -11,9 +11,7 @@ namespace vuprs
     {
         class Session;
 
-        /**
-         * @brief Thread-safe bridge from DSP/mock threads to the active session.
-         */
+        /** @brief Thread-safe bridge from DSP/mock threads to the active session. */
         class FramePublisher
         {
         public:

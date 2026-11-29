@@ -147,9 +147,7 @@ namespace vuprs
 
         virtual void GenerateRegisterTable() = 0;
 
-        /**
-         * @brief Set all register offset to 0.
-         */
+        /** @brief Set all register offset to 0. */
         void SetRegisterOffsetDefault()
         {
             std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
@@ -230,9 +228,7 @@ namespace vuprs
             return this->event_device_filename;
         }
 
-        /**
-         * @brief Bind FPGA file manager.
-         */
+        /** @brief Bind FPGA file manager. */
         bool BindFPGAFileManager(std::shared_ptr<vuprs::FPGA_IOManagerForDevice> io_manager)
         {
             if (!io_manager)
@@ -257,9 +253,7 @@ namespace vuprs
             return true;
         }
 
-        /**
-         * @brief Bind FPGA file manager (for interrupt).
-         */
+        /** @brief Bind FPGA file manager (for interrupt). */
         bool BindFPGAFileManager_Interrupt(std::shared_ptr<vuprs::FPGA_IOManagerForInterrput> ioManager_interrupt)
         {
             if (!ioManager_interrupt)
@@ -283,9 +277,7 @@ namespace vuprs
             return true;
         }
 
-        /**
-         * @brief Unbind FPGA file manager.
-         */
+        /** @brief Unbind FPGA file manager. */
         void UnbindFileManager()
         {
             {
@@ -295,9 +287,7 @@ namespace vuprs
             this->is_io_manager_bind = false;
         }
 
-        /**
-         * @brief Unbind FPGA file manager (for interrupt).
-         */
+        /** @brief Unbind FPGA file manager (for interrupt). */
         void UnbindFileManager_Interrupt()
         {
             {
@@ -307,9 +297,7 @@ namespace vuprs
             this->is_io_manager_bind_interrupt = false;
         }
 
-        /**
-         * @brief Get absolute address of register (= device bar address + register offset).
-         */
+        /** @brief Get absolute address of register (= device bar address + register offset). */
         uint32_t GetRegisterAbsoluteAddress(REG_SEL_ENUM reg_selection)
         {
             /* Security Check */
@@ -809,18 +797,14 @@ namespace vuprs
             return this->c2h_control_device_filename;
         }
 
-        /**
-         * @brief Memory capacity in bytes.
-         */
+        /** @brief Memory capacity in bytes. */
         uint32_t MaxSizeBytes() const
         {
             std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
             return this->max_capacity_kB * __KILOBYTES__;
         }
 
-        /**
-         * @brief Bind FPGA file manager.
-         */
+        /** @brief Bind FPGA file manager. */
         bool BindFPGAFileManager(std::shared_ptr<vuprs::FPGA_IOManagerForMemory> io_manager_h2c,
                                  std::shared_ptr<vuprs::FPGA_IOManagerForMemory> io_manager_c2h)
         {
@@ -857,9 +841,7 @@ namespace vuprs
             return true;
         }
 
-        /**
-         * @brief Unbind FPGA file manager.
-         */
+        /** @brief Unbind FPGA file manager. */
         void UnbindFileManager()
         {
             {

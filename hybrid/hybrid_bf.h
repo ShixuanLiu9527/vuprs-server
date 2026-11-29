@@ -71,9 +71,7 @@ namespace vuprs
         std::unique_ptr<vuprs::FPGAController> controller;    /* FPGA controller */
         std::unique_ptr<vuprs::FaultDetector> fault_detector; /* inference / fault detection */
 
-        /**
-         * @brief Start beam former (hardware & algorithm).
-         */
+        /** @brief Start beam former (hardware & algorithm). */
         bool StartBeamformerWithConfiguration(const vuprs::HybridBeamformerConfig &config);
 
         /**
@@ -171,19 +169,13 @@ namespace vuprs
          */
         void thread_listen_and_read_cbuf();
 
-        /**
-         * @brief Pop the array signal queue, do beam forming, and issue FIR coefficients.
-         */
+        /** @brief Pop the array signal queue, do beam forming, and issue FIR coefficients. */
         void thread_algorithm();
 
-        /**
-         * @brief Get the covariance snapshot and do scan power calculation.
-         */
+        /** @brief Get the covariance snapshot and do scan power calculation. */
         void thread_scan();
 
-        /**
-         * @brief Run model inference when woken by the BF result thread.
-         */
+        /** @brief Run model inference when woken by the BF result thread. */
         void thread_inference();
 
     public:
@@ -279,9 +271,7 @@ namespace vuprs
          */
         bool run(const HybridBeamformerConfig &config);
 
-        /**
-         * @brief Check config valid.
-         */
+        /** @brief Check config valid. */
         bool CheckConfigValid(const vuprs::HybridBeamformerConfig &config, std::string *info) const;
 
         /**
@@ -340,9 +330,7 @@ namespace vuprs
          */
         bool ScanOptions(const ScanningConfig &config, double wave_velocity);
 
-        /**
-         * @brief Check config valid.
-         */
+        /** @brief Check config valid. */
         bool CheckScanningConfigValid(const ScanningConfig &config, std::string *info) const;
     };
 }

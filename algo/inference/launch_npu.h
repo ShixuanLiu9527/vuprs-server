@@ -2,6 +2,7 @@
 #define LAUNCH_NPU_H
 
 #include <string>
+#include <vector>
 #include "3rdparty/rknpu2/librknn_api/include/rknn_api.h"
 
 namespace vuprs
@@ -28,9 +29,7 @@ namespace vuprs
          */
         void InitModel(const std::string &model_path);
 
-        /**
-         * @brief Run inference.
-         */
+        /** @brief Run inference. */
         void run();
 
         /**
@@ -68,9 +67,7 @@ namespace vuprs
          */
         void GetOutput(uint32_t index, void *buffer, uint32_t size);
 
-        /**
-         * @brief Check if the model ready to inference.
-         */
+        /** @brief Check if the model ready to inference. */
         bool ModelReady() const { return this->ctx_ != 0; }
 
         uint32_t GetInputCount() const { return io_num_.n_input; }
