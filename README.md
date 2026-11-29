@@ -20,7 +20,7 @@ VUPRS Board-side Server is the Linux server component of an under-vehicle acoust
   <img src="./docs/server_structure.png" alt="VUPRS board-side server architecture" style="width:700px; height:auto;" />
 </div>
 
-Related project: [vuprs-support](https://github.com/ShixuanLiu9527/vuprs-support.git)
+Related project: [vuprs](https://github.com/ShixuanLiu9527/vuprs.git)
 
 ## Features
 

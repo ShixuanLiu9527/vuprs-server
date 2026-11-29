@@ -20,7 +20,7 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
   <img src="server_structure.png" alt="VUPRS 板端服务器架构" style="width:800px; height:auto;" />
 </div>
 
-相关仓库: [vuprs-support](https://github.com/ShixuanLiu9527/vuprs-support.git)
+相关仓库: [vuprs](https://github.com/ShixuanLiu9527/vuprs.git)
 
 ## 主要特性
 
