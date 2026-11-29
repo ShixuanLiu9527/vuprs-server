@@ -1,5 +1,11 @@
 # *Usage of FPGA Controller Command Tool*
 
+[← Back to home](../README.md)
+
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="./ug-fpga-tool_cn.md">简体中文</a>
+</p>
+
 ## Command keys
 
 | Command | Description | Choices |
@@ -103,3 +109,6 @@ if `memory offset = 0` and `transfer size = size of write data file`, then `-f` 
 ```bash
 controller -p w -m sg_bram -i w_data.bin  # argc = 7
 ```
+
+---
+shixuanliu2025

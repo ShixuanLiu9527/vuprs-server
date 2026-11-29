@@ -152,4 +152,4 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 
 ---
-_Shixuan Liu 2025_
+shixuanliu2025

@@ -1,28 +1,34 @@
-# 构建与使用指南
+# Build and Usage Guide
 
-本文描述 VUPRS Server 的编译, 部署和运行流程. 协议细节见 [`protocol_cmd.md`](protocol_cmd.md), FPGA 调试工具见 [`ug-fpga-tool.md`](ug-fpga-tool.md).
+[← Back to home](../README.md)
 
-## 1. 环境准备
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="./build_and_usage_cn.md">简体中文</a>
+</p>
 
-- **开发机**: Linux x86_64, CMake >= 3.10, 支持 C++17 的 aarch64 交叉工具链.
-- **目标板**: RK3568(ARM64), 可运行的 Linux 系统, 具备 XDMA 所需的 PCIe 环境.
-- **内核**: 目标板内核源码及构建环境, 用于编译 `pcie/xdma` 驱动.
-- **依赖**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime, spdlog 均已内置于 `3rdparty/`, 无需额外安装.
+This document describes the compilation, deployment and running workflow of VUPRS Server. For protocol details see [`protocol_cmd.md`](protocol_cmd.md), and for the FPGA debug tool see [`ug-fpga-tool.md`](ug-fpga-tool.md).
 
-仅构建网络层测试时不需要目标板工具链和内核源码, 可直接在开发机上使用主机编译器.
+## 1. Environment Preparation
 
-## 2. 配置交叉编译工具链
+- **Development host**: Linux x86_64, CMake >= 3.10, and an aarch64 cross toolchain supporting C++17.
+- **Target board**: RK3568 (ARM64), a working Linux system with the PCIe environment required by XDMA.
+- **Kernel**: kernel sources and build environment for the target board, used to compile the `pcie/xdma` driver.
+- **Dependencies**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime and spdlog are all bundled under `3rdparty/`; no additional installation is required.
 
-编辑 [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake), 填写实际的交叉编译器路径:
+Building only the network-layer tests does not require the target-board toolchain or kernel sources; the host compiler on the development machine can be used directly.
+
+## 2. Configure the Cross-compilation Toolchain
+
+Edit [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake) and fill in the actual cross-compiler paths:
 
 ```cmake
 set(CMAKE_C_COMPILER   "/usr/local/arm/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-gcc")
 set(CMAKE_CXX_COMPILER "/usr/local/arm/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-g++")
 ```
 
-## 3. 配置 XDMA 驱动构建参数
+## 3. Configure XDMA Driver Build Parameters
 
-编辑 [`build.sh`](../build.sh) 顶部的三个变量:
+Edit the three variables at the top of [`build.sh`](../build.sh):
 
 ```shell
 XDMA__ARCH="arm64"
@@ -30,17 +36,17 @@ XDMA__CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
 XDMA__KERNEL_DIR="/path/to/rk356x/kernel"
 ```
 
-## 4. 构建
+## 4. Build
 
-在仓库根目录执行:
+Run from the repository root:
 
 ```bash
-sudo bash ./build.sh all       # XDMA 驱动 + 服务器 + FPGA 工具
-sudo bash ./build.sh xdma      # 仅 XDMA 驱动
-sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
+sudo bash ./build.sh all       # XDMA driver + server + FPGA tool
+sudo bash ./build.sh xdma      # XDMA driver only
+sudo bash ./build.sh server    # server + FPGA tool only
 ```
 
-清理命令:
+Clean commands:
 
 ```bash
 sudo bash ./build.sh clean-all
@@ -48,50 +54,50 @@ sudo bash ./build.sh clean-xdma
 sudo bash ./build.sh clean-server
 ```
 
-构建产物:
+Build artifacts:
 
 ```text
 build/
-├── server                    # 服务器可执行文件
-├── fpga/cli/fpga_tool        # FPGA 调试工具
-├── xdma/xdma.ko              # XDMA 内核驱动
-├── 3rdparty/fftw3/           # FFTW 动态库
-└── scripts/                  # 板端脚本(net_config, setup_dhcp, setup_all 等)
+├── server                    # Server executable
+├── fpga/cli/fpga_tool        # FPGA debug tool
+├── xdma/xdma.ko              # XDMA kernel driver
+├── 3rdparty/fftw3/           # FFTW shared libraries
+└── scripts/                  # Board-side scripts (net_config, setup_dhcp, setup_all, etc.)
 ```
 
-`build.sh` 会把板端脚本复制到 `build/scripts/`, 并在构建产物齐全时自动调用 `create_run_dir.sh` 生成运行目录.
+`build.sh` copies the board-side scripts to `build/scripts/`, and automatically invokes `create_run_dir.sh` to generate the runtime directory when all build artifacts are present.
 
-## 5. 生成运行目录
+## 5. Generate the Runtime Directory
 
 ```bash
 sudo bash ./scripts/create_run_dir.sh
 ```
 
-该脚本会生成 `vuprs/` 目录, 包含:
+This script generates the `vuprs/` directory, containing:
 
 ```text
 vuprs/
-├── run_server.sh             # 启动脚本
-├── setup_all.sh              # 一键配置静态 IP + DHCP + 开机服务
-├── net_config.sh             # 静态 IP 配置
-├── setup_dhcp.sh             # dnsmasq DHCP 配置
-├── install_server_service.sh # 服务器开机服务安装
-├── mount_xdma.sh             # XDMA 驱动挂载(调试用)
-├── server                    # 服务器
-├── xdma.ko                   # XDMA 驱动
-├── configs/                  # 7 个 JSON 配置
-├── fftw3/                    # FFTW 动态库
-├── rknpu2/                   # RKNN Runtime 动态库
-└── model/                    # 推理模型目录
+├── run_server.sh             # Startup script
+├── setup_all.sh              # One-key setup: static IP + DHCP + boot services
+├── net_config.sh             # Static IP configuration
+├── setup_dhcp.sh             # dnsmasq DHCP configuration
+├── install_server_service.sh # Server boot service installation
+├── mount_xdma.sh             # XDMA driver mount (for debugging)
+├── server                    # Server
+├── xdma.ko                   # XDMA driver
+├── configs/                  # 7 JSON configuration files
+├── fftw3/                    # FFTW shared libraries
+├── rknpu2/                   # RKNN Runtime shared libraries
+└── model/                    # Inference model directory
 ```
 
-将 RKNN 模型放到 `vuprs/model/model.rknn`(或修改 `configs/rknn_config.json` 中的 `rknn-model.path`).
+Place the RKNN model at `vuprs/model/model.rknn` (or modify `rknn-model.path` in `configs/rknn_config.json`).
 
-如果开发机挂载了 VMware 共享目录 `/mnt/hgfs/share-win`, 脚本会额外把 `vuprs/` 和 `fpga_tool` 拷贝到该目录, 方便传输到板端.
+If the development machine has the VMware shared directory `/mnt/hgfs/share-win` mounted, the script additionally copies `vuprs/` and `fpga_tool` to that directory, making it easier to transfer them to the board.
 
-## 6. 配置板端网络(可选)
+## 6. Configure Board-side Networking (Optional)
 
-编辑 [`scripts/net_config.sh`](../scripts/net_config.sh) 中的网络参数. 直连默认值:
+Edit the network parameters in [`scripts/net_config.sh`](../scripts/net_config.sh). Default values for a direct connection:
 
 ```shell
 INTERFACE="eth0"
@@ -101,77 +107,77 @@ GATEWAY=""
 DNS=""
 ```
 
-在板端 `vuprs/` 目录执行:
+In the board-side `vuprs/` directory, run:
 
 ```bash
 sudo bash ./net_config.sh
 ```
 
-脚本会把原配置备份为 `/etc/network/interfaces.bak_vuprs`. 直连时 `GATEWAY`/`DNS` 留空, 脚本不会写入对应行.
+The script backs up the original configuration to `/etc/network/interfaces.bak_vuprs`. For a direct connection, leave `GATEWAY`/`DNS` empty and the script will not write the corresponding lines.
 
-### 6.1 插线即用(dnsmasq DHCP)
+### 6.1 Plug-and-play (dnsmasq DHCP)
 
-适用条件:
+Applicable conditions:
 
-- 板子使用 systemd(`systemctl` 可用);
-- `eth0` 直连上位机, 不接入办公室局域网;
-- `dnsmasq` 已安装; 未安装时 `setup_all.sh` 会尝试用 apt/opkg/dnf/yum/apk 自动安装.
+- The board uses systemd (`systemctl` is available);
+- `eth0` is directly connected to the host computer and is not connected to the office LAN;
+- `dnsmasq` is installed; if it is not, `setup_all.sh` attempts to install it automatically via apt/opkg/dnf/yum/apk.
 
-**一键完成(推荐)**, 在 `vuprs/` 运行目录下执行:
+**One-key setup (recommended)**, run in the `vuprs/` runtime directory:
 
 ```bash
 sudo bash ./setup_all.sh
 ```
 
-它会依次完成: 设置板子静态 IP(默认 `192.168.50.10/24`)→ 配置并启动 dnsmasq DHCP → 安装并启动 `vuprs-server.service`.
+It performs the following in order: set the board's static IP (default `192.168.50.10/24`) → configure and start dnsmasq DHCP → install and start `vuprs-server.service`.
 
-常用选项:
+Common options:
 
 ```bash
-# 自定义网卡/IP(DHCP 池默认使用同一 /24 的 .100-.200)
+# Custom interface/IP (the DHCP pool defaults to .100-.200 in the same /24)
 sudo bash ./setup_all.sh --iface eth0 --ip 192.168.50.10
 
-# 只安装/设置, 不立即启动服务器
+# Only install/configure, do not start the server immediately
 sudo bash ./setup_all.sh --no-start
 
-# 查看帮助
+# Show help
 sudo bash ./setup_all.sh --help
 ```
 
-也可以按下面的步骤手动执行(与 `setup_all.sh` 等价):
+You can also perform the steps manually as follows (equivalent to `setup_all.sh`):
 
 ```bash
-# 1. 设置板子静态 IP(默认 192.168.50.10/24)
+# 1. Set the board's static IP (default 192.168.50.10/24)
 sudo bash ./net_config.sh
 
-# 2. 安装并启动 DHCP 服务(只监听 eth0, 地址池 .100-.200)
+# 2. Install and start the DHCP service (listens on eth0 only, address pool .100-.200)
 sudo bash ./setup_dhcp.sh
 
-# 3. 安装服务器开机自启服务
-#    --start 表示安装后立即启动; 不加则只 enable, 开机后自动启动
+# 3. Install the server boot service
+#    --start starts it immediately after installation; without it the service is only enabled and starts on boot
 sudo bash ./install_server_service.sh "$(pwd)" --start
 ```
 
-脚本会生成:
+The scripts generate:
 
-- `/etc/vuprs-dhcp.conf`: DHCP 配置;
-- `/etc/systemd/system/vuprs-dhcp.service`: DHCP 开机服务;
-- `/etc/systemd/system/vuprs-server.service`: 服务器开机服务.
+- `/etc/vuprs-dhcp.conf`: DHCP configuration;
+- `/etc/systemd/system/vuprs-dhcp.service`: DHCP boot service;
+- `/etc/systemd/system/vuprs-server.service`: server boot service.
 
-DHCP 配置特点:
+DHCP configuration characteristics:
 
-- 只服务 `eth0`, 使用 `port=0`, 不影响 dnsmasq 的 DNS 功能;
-- 地址池 `192.168.50.100-192.168.50.200`, 租期 12h;
-- 不下发默认网关和 DNS(`dhcp-option=3` / `6`), 避免影响 Windows 的 Wi-Fi/其他网络;
-- 板子自身固定 IP `192.168.50.10`, 不在地址池内.
+- Serves `eth0` only, using `port=0`, so dnsmasq's DNS functionality is unaffected;
+- Address pool `192.168.50.100-192.168.50.200`, lease time 12h;
+- No default gateway or DNS is handed out (`dhcp-option=3` / `6`), avoiding any impact on Windows Wi-Fi/other networks;
+- The board itself keeps the fixed IP `192.168.50.10`, which is outside the address pool.
 
-Windows 侧:
+On the Windows side:
 
-- 以太网适配器保持"自动获得 IP 地址";
-- 插线后应获得 `192.168.50.100-200` 的地址;
-- 客户端连接 `192.168.50.10:8080`(端口以 `configs/server_config.json` 为准).
+- Keep the Ethernet adapter set to "Obtain an IP address automatically";
+- After plugging in the cable, it should obtain an address in `192.168.50.100-200`;
+- Clients connect to `192.168.50.10:8080` (the port is defined in `configs/server_config.json`).
 
-验证:
+Verification:
 
 ```bash
 ip -4 addr show eth0
@@ -184,50 +190,50 @@ ss -ltnp | grep ':8080'
 Windows:
 
 ```powershell
-ipconfig /all                 # DHCP 服务器应为 192.168.50.10
+ipconfig /all                 # DHCP server should be 192.168.50.10
 Test-NetConnection 192.168.50.10 -Port 8080
 ```
 
-注意:
+Notes:
 
-- `run_server.sh` 和 `vuprs-server.service` 二选一, 不要同时启动, 否则 8080 端口冲突;
-- 如果板子实际使用 NetworkManager/networkd, `net_config.sh` 可能不生效, 请改用对应网络配置(见 README 网络说明), DHCP 仍可用 `setup_dhcp.sh` 的独立 dnsmasq 服务;
-- 如果启动失败, 查看 `journalctl -u vuprs-dhcp -n 50` 或 `journalctl -u vuprs-server -n 50`;
-- 若修改板子 IP 或地址池, 优先使用 `setup_all.sh --ip/--pool-start/--pool-end`; 手动执行脚本时, 需同时修改 `net_config.sh` 和 `setup_dhcp.sh` 顶部的变量.
+- Use either `run_server.sh` or `vuprs-server.service`, not both, otherwise port 8080 will conflict;
+- If the board actually uses NetworkManager/networkd, `net_config.sh` may not take effect; use the corresponding network configuration instead (see the networking notes in the README). DHCP can still use the standalone dnsmasq service from `setup_dhcp.sh`;
+- If startup fails, check `journalctl -u vuprs-dhcp -n 50` or `journalctl -u vuprs-server -n 50`;
+- If you change the board IP or address pool, prefer `setup_all.sh --ip/--pool-start/--pool-end`; when running the scripts manually, modify the variables at the top of both `net_config.sh` and `setup_dhcp.sh`.
 
-## 7. 启动服务器
+## 7. Start the Server
 
-将 `vuprs/` 目录拷贝到板端任意位置, 进入目录后以 **root** 权限执行:
+Copy the `vuprs/` directory to any location on the board, enter the directory and run with **root** privileges:
 
 ```bash
 cd vuprs/
 sudo bash ./run_server.sh
 ```
 
-启动脚本会:
+The startup script:
 
-1. 卸载已加载的 `xdma` 模块;
-2. 以 `interrupt_mode=3`(MSI-X)加载 `xdma.ko`;
-3. 设置 FFTW/RKNN 动态库路径;
-4. 将 7 个配置文件路径传给 `server` 并启动.
+1. Unloads any already-loaded `xdma` module;
+2. Loads `xdma.ko` with `interrupt_mode=3` (MSI-X);
+3. Sets the FFTW/RKNN shared library paths;
+4. Passes the paths of the 7 configuration files to `server` and starts it.
 
-停止服务器时在运行终端按 `Ctrl+C` 即可; 驱动模块可用 `rmmod xdma` 卸载.
+To stop the server, press `Ctrl+C` in the running terminal; the driver module can be unloaded with `rmmod xdma`.
 
-## 8. 配置文件
+## 8. Configuration Files
 
-| 文件 | 说明 |
+| File | Purpose |
 | :--- | :--- |
-| `fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
-| `server_config.json` | TCP 端口, 最大负载, 数据/控制队列长度 |
-| `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
-| `fir_config.json` | FIR 滤波器参数 |
-| `rknn_config.json` | 推理频率范围, 帧时长, 模型路径 |
-| `hybrid_default_config.json` | 采样率, 目标指向, 声速, DMA 缓冲等默认参数 |
-| `logger_config.json` | 日志输出目录 |
+| `fpga_config.json` | FPGA bus addresses, DMA and register layout |
+| `server_config.json` | TCP port, maximum payload, data/control queue depths |
+| `array_config.json` | Microphone array geometry and ADC channel assignment |
+| `fir_config.json` | FIR filter parameters |
+| `rknn_config.json` | Inference frequency range, frame time and model path |
+| `hybrid_default_config.json` | Default parameters such as sampling rate, target direction, wave velocity and DMA buffers |
+| `logger_config.json` | Log output directories |
 
-## 9. 主机侧网络测试
+## 9. Host-side Network Tests
 
-网络层(`server/net/`)不依赖 FPGA/RKNN, 可在开发机上单独构建和测试:
+The network layer (`server/net/`) does not depend on FPGA/RKNN and can be built and tested independently on the development machine:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -235,27 +241,30 @@ cmake --build build --target vuprs_mock_server vuprs_net_tests
 ctest --test-dir build -R vuprs_net_tests --output-on-failure
 ```
 
-启动 mock server:
+Start the mock server:
 
 ```bash
 ./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
-## 10. FPGA 调试工具
+## 10. FPGA Debug Tool
 
-先加载 XDMA 驱动, 再运行 `fpga_tool`:
+Load the XDMA driver first, then run `fpga_tool`:
 
 ```bash
 sudo bash ./mount_xdma.sh
 ./build/fpga/cli/fpga_tool
 ```
 
-详细命令见 [`ug-fpga-tool.md`](ug-fpga-tool.md).
+See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 
-## 11. 常见问题
+## 11. FAQ
 
-- **`build.sh` 报内核路径错误**: 确认 `XDMA__KERNEL_DIR` 指向已配置, 已编译的目标内核源码树.
-- **驱动加载失败**: 确认以 root 执行, 且 PCIe 设备已被系统识别; 可先执行 `rmmod xdma` 再重试.
-- **启动时找不到动态库**: 确认 `vuprs/fftw3/` 与 `vuprs/rknpu2/` 存在; `run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
-- **推理始终未启动**: 检查 `configs/rknn_config.json` 中的模型路径, 以及 DMA buffer 长度是否足够容纳一帧推理数据.
-- **配置文件路径**: `run_server.sh` 默认使用当前目录下的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
+- **`build.sh` reports a kernel path error**: make sure `XDMA__KERNEL_DIR` points to a configured, compiled target kernel source tree.
+- **Driver fails to load**: make sure you are running as root and that the PCIe device is recognized by the system; you can run `rmmod xdma` first and then retry.
+- **Shared libraries not found at startup**: make sure `vuprs/fftw3/` and `vuprs/rknpu2/` exist; `run_server.sh` sets `LD_LIBRARY_PATH` automatically.
+- **Inference never starts**: check the model path in `configs/rknn_config.json`, and whether the DMA buffer length is sufficient to hold one frame of inference data.
+- **Configuration file paths**: `run_server.sh` uses `./configs/` in the current directory by default; customize it by modifying the 7 path variables in the script.
+
+---
+shixuanliu2025

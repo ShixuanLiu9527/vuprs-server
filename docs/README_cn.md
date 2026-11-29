@@ -103,7 +103,7 @@ sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
 
 其他命令: `clean-all`, `clean-xdma`, `clean-server`, `help`.
 
-构建产物位于 `build/`(`server`, `fpga/cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage.md).
+构建产物位于 `build/`(`server`, `fpga/cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
 
 ## 部署
 
@@ -134,7 +134,7 @@ sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开�
 
 ## 网络协议
 
-服务器使用单 TCP 端口的帧式协议: JSON 控制命令, 以及波束形成结果, 扫描图与推理 tensor 的二进制数据流. 完整命令集, 错误码与负载格式见 [协议](protocol_cmd.md).
+服务器使用单 TCP 端口的帧式协议: JSON 控制命令, 以及波束形成结果, 扫描图与推理 tensor 的二进制数据流. 完整命令集, 错误码与负载格式见 [协议](protocol_cmd_cn.md).
 
 ## FPGA 调试工具
 
@@ -144,13 +144,13 @@ sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开�
 sudo bash ./mount_xdma.sh
 ```
 
-详细用法见 [FPGA 工具使用说明](ug-fpga-tool.md).
+详细用法见 [FPGA 工具使用说明](ug-fpga-tool_cn.md).
 
 ## 文档
 
-- [构建与使用指南](build_and_usage.md)
-- [网络协议](protocol_cmd.md)
-- [FPGA 工具手册](ug-fpga-tool.md)
+- [构建与使用指南](build_and_usage_cn.md)
+- [网络协议](protocol_cmd_cn.md)
+- [FPGA 工具手册](ug-fpga-tool_cn.md)
 
 ---
-_Shixuan Liu 2025_
+shixuanliu2025
