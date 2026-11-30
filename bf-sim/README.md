@@ -54,7 +54,7 @@ A point source at $\mathbf{p}_s=R_s\mathbf{u}(\theta_s,\phi_s)$ produces
 
 $$
 x_m(t)=\frac{R_s}{r_m}\,
-s\!\left(t-\frac{r_m-R_s}{c}\right)+n_m(t),
+s\!(t-\frac{r_m-R_s}{c})+n_m(t),
 \qquad
 r_m=\|\mathbf{p}_s-\mathbf{p}_m\|,
 $$
@@ -67,9 +67,9 @@ independent sensor noise.  The beamformer uses the nominal positions.
 Mean removal and a symmetric Hamming window:
 
 $$
-\tilde{x}_m[n]=\bigl(x_m[n]-\bar{x}_m\bigr)w_H[n],
+\tilde{x}_m[n]=(x_m[n]-\bar{x}_m)w_H[n],
 \qquad
-w_H[n]=\frac{25}{46}-\frac{21}{46}\cos\left(\frac{2\pi n}{N-1}\right).
+w_H[n]=\frac{25}{46}-\frac{21}{46}\cos(\frac{2\pi n}{N-1}).
 $$
 
 $$
@@ -80,7 +80,7 @@ X_m[k]=\sum_{n=0}^{N-1}\tilde{x}_m[n]e^{-j2\pi nk/N},
 $$
 
 $$
-\mathbf{R}[k]\leftarrow(1-\alpha)\mathbf{R}[k]+\alpha\mathbf{x}[k]\mathbf{x}[k]^H,
+\mathbf{R}[k]:=(1-\alpha)\mathbf{R}[k]+\alpha\mathbf{x}[k]\mathbf{x}[k]^H,
 \qquad
 \alpha=\frac{2}{W+1},
 $$
@@ -96,7 +96,7 @@ $$
 With $f_k=k f_s/N$, $\Delta f=f_s/N$ and $N_t$ transition bins (40 by default),
 
 $$
-\mathcal{B}=\left\{k:\ f_{\mathrm{lo}}-N_t\Delta f\le f_k\le f_{\mathrm{hi}}+N_t\Delta f\right\}.
+\mathcal{B}=\{k:\ f_{\mathrm{lo}}-N_t\Delta f\le f_k\le f_{\mathrm{hi}}+N_t\Delta f\}.
 $$
 
 ### Weights
@@ -111,7 +111,7 @@ $$
 For DCRCB, with steering-error radius $\varepsilon$ (2 mm by default),
 
 $$
-e_0=4M\sin^2\left(\frac{\pi f\varepsilon}{c}\right),
+e_0=4M\sin^2(\frac{\pi f\varepsilon}{c}),
 \qquad
 d=M-\frac{e_0}{2},
 \qquad
@@ -119,14 +119,14 @@ d=M-\frac{e_0}{2},
 $$
 
 Let $\mathbf{R}=\mathbf{U}\boldsymbol{\Gamma}\mathbf{U}^H$,
-$\boldsymbol{\Gamma}=\operatorname{diag}(\gamma_1,\ldots,\gamma_M)$ and
+$\boldsymbol{\Gamma}=\mathrm{diag}(\gamma_1,\ldots,\gamma_M)$ and
 $z_m=[\mathbf{U}^H\mathbf{a}]_m$.  The loading $\lambda$ solves
 
 $$
 \frac{\displaystyle\sum_{m=1}^{M}
 \frac{|z_m|^2}{(\gamma_m^{-1}+\lambda)^2}}
-{\displaystyle\left(\sum_{m=1}^{M}
-\frac{|z_m|^2}{\gamma_m^{-1}+\lambda}\right)^2}
+{\displaystyle(\sum_{m=1}^{M}
+\frac{|z_m|^2}{\gamma_m^{-1}+\lambda})^2}
 =\rho,
 $$
 
@@ -166,13 +166,13 @@ $L=256$ at $N=8192$); $N_w=1$ disables the smoothing.
 
 $$
 d_m=
-\max_j\operatorname{round}\!\left(
-\frac{\tau_j}{T_s}+\frac{L-1}{2}\right)
--\operatorname{round}\!\left(
-\frac{\tau_m}{T_s}+\frac{L-1}{2}\right),
+\max_j\mathrm{round}\!(
+\frac{\tau_j}{T_s}+\frac{L-1}{2})
+-\mathrm{round}\!(
+\frac{\tau_m}{T_s}+\frac{L-1}{2}),
 $$
 
-where $\operatorname{round}(\cdot)$ rounds half away from zero.
+where $\mathrm{round}(\cdot)$ rounds half away from zero.
 
 ### FIR synthesis and hardware output
 
@@ -186,10 +186,10 @@ $$
 G(f)=
 \begin{cases}
 0, & f<f_{\mathrm{lo}}-\Delta,\\
-\dfrac{1}{2}\left(1-\cos\dfrac{\pi(f-f_{\mathrm{lo}}+\Delta)}{\Delta}\right),
+\dfrac{1}{2}(1-\cos\dfrac{\pi(f-f_{\mathrm{lo}}+\Delta)}{\Delta}),
   & f_{\mathrm{lo}}-\Delta\le f<f_{\mathrm{lo}},\\
 1, & f_{\mathrm{lo}}\le f\le f_{\mathrm{hi}},\\
-\dfrac{1}{2}\left(1+\cos\dfrac{\pi(f-f_{\mathrm{hi}})}{\Delta}\right),
+\dfrac{1}{2}(1+\cos\dfrac{\pi(f-f_{\mathrm{hi}})}{\Delta}),
   & f_{\mathrm{hi}}<f\le f_{\mathrm{hi}}+\Delta,\\
 0, & f>f_{\mathrm{hi}}+\Delta.
 \end{cases}
@@ -205,15 +205,15 @@ The centre $L$ taps are kept, Hann-windowed and mean-removed:
 
 $$
 c_m[\ell]=
-h_m^{\mathrm{per}}\!\left[\ell-\frac{L}{2}\right]w_{\mathrm{Hann}}[\ell]
+h_m^{\mathrm{per}}\![\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell]
 -\mu_m,
 $$
 
 $$
-w_{\mathrm{Hann}}[\ell]=\frac{1}{2}\left(1-\cos\frac{2\pi\ell}{L-1}\right),
+w_{\mathrm{Hann}}[\ell]=\frac{1}{2}(1-\cos\frac{2\pi\ell}{L-1}),
 \qquad
 \mu_m=\frac{1}{L}\sum_{\ell=0}^{L-1}
-h_m^{\mathrm{per}}\!\left[\ell-\frac{L}{2}\right]w_{\mathrm{Hann}}[\ell].
+h_m^{\mathrm{per}}\![\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell].
 $$
 
 The causal FPGA FIR bank output is
