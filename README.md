@@ -50,33 +50,6 @@ Processing pipeline:
 5. **Scan** - when enabled, covariance snapshots are converted to a normalized power map and streamed at a limited rate.
 6. **Networking** - control requests and binary data frames are multiplexed over a single TCP session.
 
-## Repository Layout
-
-```text
-├── 3rdparty/     # Vendored: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime, spdlog
-├── algo/
-│   ├── bf/       # Beamforming engine, array model, CBF/MVDR/DCRCB algorithms, FIR filter bank
-│   ├── detector/ # Fault detection orchestration
-│   ├── dsp/      # FFTW3 wrappers and signal-processing helpers
-│   ├── inference/# Feature extraction, RKNN launcher, post-processing
-│   └── utils/    # Shared math utilities (iterative solvers, decomposition, scan grids)
-├── cmake/        # Cross-compilation toolchain
-├── configs/      # JSON configuration templates
-├── docs/         # Build guide, protocol, FPGA tool and Chinese README
-├── fpga/         # XDMA device abstraction and data conversion; cli/ hosts fpga_tool
-├── hybrid/       # FPGA + ARM beamformer orchestration
-├── logger/       # Logging and runtime checks
-├── misc/         # Aligned buffers, thread pool, file/string utilities, rate limiter
-├── pcie/         # XDMA kernel driver sources
-├── scripts/      # Board setup and launch scripts
-├── server/
-│   ├── net/      # Standalone Asio network layer
-│   └── test/     # Mock server and network tests
-├── build.sh      # Driver + server + tool build script
-├── CMakeLists.txt
-└── main.cpp      # Server entry point
-```
-
 ## Requirements
 
 - **Target**: Linux on RK3568 (ARM64), kernel sources and build environment for the XDMA driver.
