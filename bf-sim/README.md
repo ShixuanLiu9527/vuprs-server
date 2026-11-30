@@ -277,10 +277,27 @@ Defaults: DCRCB, $L$ from `fir_config.json` (256), 48 frames, source 40 deg /
 30 deg, 2 mm position/steering errors, CBF fallback, automatic $N/L$ weight
 smoothing, 40-bin bandpass transition and Capon scan.
 
-## Outputs
+## Result figures
 
-`figures/task1_fir_response.png`, `figures/task2_system_response.png` and
-`figures/task3_scan_heatmap.png`; the console prints the error/SNR summary.
+<div align="center">
+  <img src="./figures/task1_fir_response.png" alt="FIR response and design error" style="width:100%; max-width:1000px; height:auto;" />
+  <br/>
+  <em>Task 1 - expected vs designed FIR bank response, phase and complex error.</em>
+</div>
+
+<div align="center">
+  <img src="./figures/task2_system_response.png" alt="System response and output comparison" style="width:100%; max-width:1000px; height:auto;" />
+  <br/>
+  <em>Task 2 - overall system response, noise PSD, time-domain output and SNR.</em>
+</div>
+
+<div align="center">
+  <img src="./figures/task3_scan_heatmap.png" alt="Spatial scan heat map" style="width:100%; max-width:900px; height:auto;" />
+  <br/>
+  <em>Task 3 - Capon spatial scan on the xoy plane, linear power.</em>
+</div>
+
+`main.py` writes these files to `figures/` and prints the error/SNR summary.
 
 ## Requirements
 

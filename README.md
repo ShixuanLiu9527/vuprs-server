@@ -27,7 +27,8 @@ Related project: [vuprs](https://github.com/ShixuanLiu9527/vuprs.git)
   - switching algorithms keeps the covariance matrix warm, so a new algorithm starts from a converged estimate instead of restarting the snapshot count;
   - array geometry is loaded from JSON and normalized to ADC channel order (`A1`-`A8`, `B1`-`B8`).
 - **FIR filter bank** - expected frequency response synthesized from the beamforming weights with FFTW3, converted to FIR coefficients and issued to the FPGA.
-- **Scan mode** - rate-limited covariance snapshots, CBF power-map calculation and normalized scan-frame publication.
+- **Scan mode** - rate-limited covariance snapshots, Capon power-map calculation with automatic CBF fallback, and normalized scan-frame publication.
+- **Beamforming simulation** - an offline Python model of the covariance, weight, pre-delay/FIR and scan chain with reference figures ([bf-sim](bf-sim/README.md)).
 - **Fault detection and recognition** - feature extraction, RKNN NPU inference and post-processing.
 - **Network service** - single TCP port with framed JSON control messages and binary data streams for beamforming results, scan maps and inference tensors; bounded queues and drop policies protect the real-time path.
 - **Debugging tools** - `fpga_tool` for register/memory access, plus a host-buildable mock server and network test suite.
@@ -119,6 +120,7 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 - [Build and Usage Guide](docs/build_and_usage.md)
 - [Network Protocol](docs/protocol_cmd.md)
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
+- [Beamforming Simulation](bf-sim/README.md) - Python model, formulas and result figures.
 
 ---
 
