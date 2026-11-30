@@ -1,4 +1,5 @@
 .vscode/
+.venv/
 vuprs/
 build*/
 /net_config.sh
