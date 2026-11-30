@@ -95,6 +95,8 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
     {
         manager.SetParameters(N, false); /* set to: N & ifft */
     }
+    /* Raised-cosine bandpass transition: 40 DFT bins (same as the simulation default). */
+    const double bandpass_transition = 40.0 * fs / static_cast<double>(N);
     for (int i = 0; i < M; i++)
     {
         futures.emplace_back(this->thread_pool->enqueue(
@@ -105,7 +107,12 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 Eigen::Matrix<Eigen::dcomplex, -1, 1> h(N, 1);
                 std::vector<double> h_real_vec;
                 /* add filter */
-                vuprs::ApplyBandpassWindow(&Hd, this->freq_range_l, this->freq_range_u, fs, N);
+                vuprs::ApplyBandpassWindow(&Hd,
+                                           this->freq_range_l,
+                                           this->freq_range_u,
+                                           fs,
+                                           N,
+                                           bandpass_transition);
                 /* N/2+1 to N */
                 vuprs::CompleteConjugateSymmetric(&Hd);
                 /* IFFT */

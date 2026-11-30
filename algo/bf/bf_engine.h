@@ -23,6 +23,7 @@ namespace vuprs
         vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> covariance; /* In-band covariance matrices, size = f_count */
         Eigen::Matrix<double, -1, 1> frequency_list;                                  /* In-band bin frequencies, size = f_count */
         double fs;                                                                    /* Sampling frequency at snapshot time */
+        int update_count = 0;                                                         /* Covariance update count at snapshot time, capped at M */
     };
 
     /**
