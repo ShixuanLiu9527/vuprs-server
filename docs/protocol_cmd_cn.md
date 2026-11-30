@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./protocol_cmd.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./protocol_cmd.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 > 协议版本: 1  
 > 传输: TCP, 单端口, little-endian  
@@ -185,4 +183,5 @@ ctest --test-dir build -R vuprs_net_tests --output-on-failure
 mock server 支持控制命令和合成 BF/扫描数据, 不依赖 FPGA/RKNN, 可在 Windows/Linux 主机运行, 便于客户端联调.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

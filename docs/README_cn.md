@@ -2,13 +2,9 @@
 
 **Vehicle Underbody Positioning and Recognition System**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
-</p>
+<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
 
-<p align="center">
-  <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 运行于 **RK3568 (ARM64)** 平台, 通过 **XDMA** 与板载 **XC7A100T (Artix-7) FPGA** 交互:
 
@@ -153,4 +149,5 @@ sudo bash ./mount_xdma.sh
 - [FPGA 工具手册](ug-fpga-tool_cn.md)
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

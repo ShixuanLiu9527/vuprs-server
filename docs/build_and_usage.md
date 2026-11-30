@@ -2,9 +2,7 @@
 
 [← Back to home](../README.md)
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./build_and_usage_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./build_and_usage_cn.md">简体中文</a>
 
 This document describes the compilation, deployment and running workflow of VUPRS Server. For protocol details see [`protocol_cmd.md`](protocol_cmd.md), and for the FPGA debug tool see [`ug-fpga-tool.md`](ug-fpga-tool.md).
 
@@ -267,4 +265,5 @@ See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 - **Configuration file paths**: `run_server.sh` uses `./configs/` in the current directory by default; customize it by modifying the 7 path variables in the script.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

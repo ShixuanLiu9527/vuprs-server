@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./build_and_usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./build_and_usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 本文描述 VUPRS Server 的编译, 部署和运行流程. 协议细节见 [`protocol_cmd_cn.md`](protocol_cmd_cn.md), FPGA 调试工具见 [`ug-fpga-tool_cn.md`](ug-fpga-tool_cn.md).
 
@@ -267,4 +265,5 @@ sudo bash ./mount_xdma.sh
 - **配置文件路径**: `run_server.sh` 默认使用当前目录下的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

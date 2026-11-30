@@ -2,9 +2,7 @@
 
 [← Back to home](../README.md)
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
 
 > Protocol version: 1  
 > Transport: TCP, single port, little-endian  
@@ -185,4 +183,5 @@ ctest --test-dir build -R vuprs_net_tests --output-on-failure
 The mock server supports control commands and synthetic BF/scan data, does not depend on FPGA/RKNN, and can run on Windows/Linux hosts, which facilitates client integration testing.
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

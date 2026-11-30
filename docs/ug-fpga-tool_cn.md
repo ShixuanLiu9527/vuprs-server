@@ -2,9 +2,7 @@
 
 [← 返回项目主页](./README_cn.md)
 
-<p align="center">
-  <a href="./ug-fpga-tool.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
-</p>
+<a href="./ug-fpga-tool.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
 ## 命令参数
 
@@ -111,4 +109,5 @@ controller -p w -m sg_bram -i w_data.bin  # argc = 7
 ```
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_

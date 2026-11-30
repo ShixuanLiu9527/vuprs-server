@@ -2,13 +2,9 @@
 
 **Vehicle Underbody Positioning and Recognition System**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
-</p>
+<img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
 
-<p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
-</p>
+<b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
 
 VUPRS Board-side Server is the Linux server component of an under-vehicle acoustic fault localization and recognition system, running on an **RK3568 (ARM64)** SoC with an on-board **XC7A100T (Artix-7) FPGA**:
 
@@ -152,4 +148,5 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 
 ---
-shixuanliu2025
+
+_Shixuan Liu 2025_
