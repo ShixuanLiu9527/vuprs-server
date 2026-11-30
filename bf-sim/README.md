@@ -54,7 +54,7 @@ A point source at $\mathbf{p}_s=R_s\mathbf{u}(\theta_s,\phi_s)$ produces
 
 $$
 x_m(t)=\frac{R_s}{r_m}\,
-s\!(t-\frac{r_m-R_s}{c})+n_m(t),
+s(t-\frac{r_m-R_s}{c})+n_m(t),
 \qquad
 r_m=\|\mathbf{p}_s-\mathbf{p}_m\|,
 $$
@@ -166,9 +166,9 @@ $L=256$ at $N=8192$); $N_w=1$ disables the smoothing.
 
 $$
 d_m=
-\max_j\mathrm{round}\!(
+\max_j\mathrm{round}(
 \frac{\tau_j}{T_s}+\frac{L-1}{2})
--\mathrm{round}\!(
+-\mathrm{round}(
 \frac{\tau_m}{T_s}+\frac{L-1}{2}),
 $$
 
@@ -205,7 +205,7 @@ The centre $L$ taps are kept, Hann-windowed and mean-removed:
 
 $$
 c_m[\ell]=
-h_m^{\mathrm{per}}\![\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell]
+h_m^{\mathrm{per}}[\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell]
 -\mu_m,
 $$
 
@@ -213,7 +213,7 @@ $$
 w_{\mathrm{Hann}}[\ell]=\frac{1}{2}(1-\cos\frac{2\pi\ell}{L-1}),
 \qquad
 \mu_m=\frac{1}{L}\sum_{\ell=0}^{L-1}
-h_m^{\mathrm{per}}\![\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell].
+h_m^{\mathrm{per}}[\ell-\frac{L}{2}]w_{\mathrm{Hann}}[\ell].
 $$
 
 The causal FPGA FIR bank output is
