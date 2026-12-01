@@ -8,7 +8,7 @@ import numpy as np
 from scipy.ndimage import uniform_filter1d
 
 from beamforming import calculate_weights, predelay_counts, work_bin_range
-from config import SimulationConfig
+from config import BeamformingConfig, SimulationConfig
 from dsp import CovarianceEstimator, frame_spectra, hamming, rfft_frequencies
 from fir import (
     apply_fir_bank,
@@ -54,6 +54,8 @@ class SimulationResult:
     output_source: np.ndarray
     output_noise: np.ndarray
     output: np.ndarray
+    cbf_output_source: np.ndarray
+    cbf_output_noise: np.ndarray
     evaluation_slice: slice
     fallback_bins: int
     cbf_fallback_bins: int
@@ -91,6 +93,9 @@ class SimulationResult:
         snr_output = 10.0 * np.log10(
             np.var(self.output_source[segment]) / max(np.var(self.output_noise[segment]), _TINY)
         )
+        snr_cbf = 10.0 * np.log10(
+            np.var(self.cbf_output_source[segment]) / max(np.var(self.cbf_output_noise[segment]), _TINY)
+        )
         passband_gain_db = 20.0 * np.log10(
             np.sqrt(np.mean(np.abs(self.system_response[band]) ** 2))
         )
@@ -108,6 +113,7 @@ class SimulationResult:
             "fir_relative_error_global_pct": 100.0 * float(global_relative),
             "fir_relative_error_per_bin_median_pct": 100.0 * float(np.median(per_bin_relative)),
             "snr_reference_db": float(snr_reference),
+            "snr_cbf_db": float(snr_cbf),
             "snr_output_db": float(snr_output),
             "snr_gain_db": float(snr_output - snr_reference),
             "passband_gain_db": float(passband_gain_db),
@@ -119,6 +125,11 @@ class SimulationResult:
         m = self.metrics()
         bf = self.config.beamforming
         scene = self.config.scene
+        n_noise = self.field.noise_source_alts.size
+        noise_dirs = ", ".join(
+            f"{alt:.0f}/{az:.0f}"
+            for alt, az in zip(self.field.noise_source_alts, self.field.noise_source_azs)
+        )
         return "\n".join(
             [
                 f"Array               : {self.array.size} elements, {bf.algorithm.upper()} weights",
@@ -132,7 +143,11 @@ class SimulationResult:
                 f"Reference mic        : {self.array.channels[self.field.reference_index]}",
                 f"Source               : alt {scene.source_alt:.1f} deg, az {scene.source_az:.1f} deg, "
                 f"{scene.source_distance:.1f} m",
-                f"Interferer           : alt {scene.interferer_alt:.1f} deg, az {scene.interferer_az:.1f} deg",
+                f"Noise sources        : {n_noise} directional "
+                f"({noise_dirs} deg alt/az)",
+                f"Diffuse noise        : rms {scene.diffuse_noise_rms:.2f} "
+                f"({scene.diffuse_wave_count} random waves)",
+                f"Scene seed           : {scene.seed}",
                 f"Predelay (samples)   : min {self.predelay_samples.min()}, max {self.predelay_samples.max()}",
                 f"Adaptive fallback    : {self.fallback_bins} bins "
                 f"(CBF fallback {self.cbf_fallback_bins})",
@@ -141,13 +156,62 @@ class SimulationResult:
                 f"global {m['fir_relative_error_global_pct']:.2f} %, "
                 f"per-bin median {m['fir_relative_error_per_bin_median_pct']:.2f} %",
                 f"System passband gain : {m['passband_gain_db']:+.2f} dB",
-                f"Interferer null      : {m['interferer_null_db']:+.2f} dB (relative to source)",
+                f"Noise-source null    : {m['interferer_null_db']:+.2f} dB (relative to source)",
                 f"Source preservation  : {m['source_preservation_db']:+.2f} dB vs single microphone",
                 f"SNR single mic       : {m['snr_reference_db']:+.2f} dB",
+                f"SNR CBF              : {m['snr_cbf_db']:+.2f} dB",
                 f"SNR beamformer       : {m['snr_output_db']:+.2f} dB",
                 f"SNR gain             : {m['snr_gain_db']:+.2f} dB",
             ]
         )
+
+
+def _smooth_weights(
+    weights: np.ndarray, config: SimulationConfig, frequencies: np.ndarray
+) -> np.ndarray:
+    """Apply the server's N/L complex-weight moving average inside the work band."""
+    bf = config.beamforming
+    smoothing_bins = weight_smoothing_bins(config)
+    if smoothing_bins <= 1:
+        return weights
+    work_lo, work_hi = work_bin_range(
+        frequencies,
+        bf.fs,
+        bf.frame_length,
+        bf.work_band,
+        padding_bins=bf.bandpass_transition_bins,
+    )
+    bin_lo = max(1, work_lo)
+    bin_hi = min(frequencies.size - 2, work_hi)
+    weights[:, bin_lo : bin_hi + 1] = uniform_filter1d(
+        weights[:, bin_lo : bin_hi + 1],
+        size=smoothing_bins,
+        axis=1,
+        mode="nearest",
+    )
+    return weights
+
+
+def _synthesize_fir(
+    weights: np.ndarray,
+    field: SoundField,
+    frequencies: np.ndarray,
+    predelay: np.ndarray,
+    bf: BeamformingConfig,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Design and apply one FIR bank; returns coefficients, target and outputs."""
+    target = expected_fir_response(weights, frequencies, predelay, bf.fs)
+    coefficients, target_response = design_fir_bank(
+        target,
+        bf.frame_length,
+        bf.fir_length,
+        bf.work_band,
+        bf.fs,
+        transition_bins=bf.bandpass_transition_bins,
+    )
+    output_source = apply_fir_bank(field.source_channels, coefficients, predelay)
+    output_noise = apply_fir_bank(field.noise_channels, coefficients, predelay)
+    return coefficients, target_response, output_source, output_noise
 
 
 def run_simulation(config: SimulationConfig) -> SimulationResult:
@@ -185,44 +249,37 @@ def run_simulation(config: SimulationConfig) -> SimulationResult:
         dcrcb_fallback=bf.dcrcb_fallback,
         padding_bins=bf.bandpass_transition_bins,
     )
-    smoothing_bins = weight_smoothing_bins(config)
-    if smoothing_bins > 1:
-        work_lo, work_hi = work_bin_range(
-            frequencies,
-            bf.fs,
-            n_points,
-            bf.work_band,
-            padding_bins=bf.bandpass_transition_bins,
-        )
-        bin_lo = max(1, work_lo)
-        bin_hi = min(frequencies.size - 2, work_hi)
-        weights[:, bin_lo : bin_hi + 1] = uniform_filter1d(
-            weights[:, bin_lo : bin_hi + 1],
-            size=smoothing_bins,
-            axis=1,
-            mode="nearest",
-        )
+    weights = _smooth_weights(weights, config, frequencies)
 
     predelay = predelay_counts(
         array, config.scene.source_alt, config.scene.source_az, bf.fs, bf.fir_length
     )
-    target_before_mask = expected_fir_response(weights, frequencies, predelay, bf.fs)
-    coefficients, target_response = design_fir_bank(
-        target_before_mask,
-        n_points,
-        bf.fir_length,
-        bf.work_band,
-        bf.fs,
-        transition_bins=bf.bandpass_transition_bins,
+    coefficients, target_response, output_source, output_noise = _synthesize_fir(
+        weights, field, frequencies, predelay, bf
     )
     fir_response = fir_frequency_response(coefficients, frequencies, bf.fs)
     expected_response = target_response * causal_linear_phase(
         frequencies, bf.fir_length, bf.fs
     )
-
-    output_source = apply_fir_bank(field.source_channels, coefficients, predelay)
-    output_noise = apply_fir_bank(field.noise_channels, coefficients, predelay)
     output = output_source + output_noise
+
+    cbf_weights, _, _ = calculate_weights(
+        covariance=estimator.estimate,
+        steering=steering,
+        frequencies=frequencies,
+        microphone_array=weight_array,
+        fs=bf.fs,
+        n_points=n_points,
+        work_band=bf.work_band,
+        algorithm="cbf",
+        update_count=estimator.update_count,
+        dcrcb_fallback=bf.dcrcb_fallback,
+        padding_bins=bf.bandpass_transition_bins,
+    )
+    cbf_weights = _smooth_weights(cbf_weights, config, frequencies)
+    _, _, cbf_output_source, cbf_output_noise = _synthesize_fir(
+        cbf_weights, field, frequencies, predelay, bf
+    )
 
     predelay_phase = np.exp(
         -2j * np.pi * frequencies[None, :] * predelay[:, None] / bf.fs
@@ -230,11 +287,14 @@ def run_simulation(config: SimulationConfig) -> SimulationResult:
     source_phase = np.exp(
         -2j * np.pi * frequencies[None, :] * field.source_delays[:, None]
     )
-    interferer_phase = np.exp(
-        -2j * np.pi * frequencies[None, :] * field.interferer_delays[:, None]
+    noise_source_phase = np.exp(
+        -2j * np.pi * frequencies[None, None, :] * field.noise_source_delays[:, :, None]
     )
     system_response = np.sum(fir_response * predelay_phase * source_phase, axis=0)
-    interferer_response = np.sum(fir_response * predelay_phase * interferer_phase, axis=0)
+    noise_source_response = np.sum(
+        fir_response[None, :, :] * predelay_phase[None, :, :] * noise_source_phase, axis=1
+    )
+    interferer_response = np.sqrt(np.mean(np.abs(noise_source_response) ** 2, axis=0))
 
     reference_index = field.reference_index
     reference_response = field.source_amplitudes[reference_index] * np.exp(
@@ -270,6 +330,8 @@ def run_simulation(config: SimulationConfig) -> SimulationResult:
         output_source=output_source,
         output_noise=output_noise,
         output=output,
+        cbf_output_source=cbf_output_source,
+        cbf_output_noise=cbf_output_noise,
         evaluation_slice=evaluation_slice,
         fallback_bins=fallback_bins,
         cbf_fallback_bins=cbf_fallback_bins,

@@ -13,8 +13,11 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
+
 from config import DEFAULT_FIGURE_DIR, load_simulation_config
 from plotting import figure_fir_response, figure_scan, figure_system_response
+from scene import sample_scene_directions
 from simulation import run_simulation
 
 
@@ -24,8 +27,43 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--algorithm", choices=["cbf", "mvdr", "dcrcb"], default="dcrcb")
     parser.add_argument("--frames", type=int, default=None, help="covariance frames to accumulate")
     parser.add_argument("--fir-length", type=int, default=None, help="FIR length L (default: fir_config.json)")
-    parser.add_argument("--source-alt", type=float, default=None, help="desired source altitude (deg)")
-    parser.add_argument("--source-az", type=float, default=None, help="desired source azimuth (deg)")
+    parser.add_argument("--seed", type=int, default=None, help="scene seed (default: random each run)")
+    parser.add_argument(
+        "--source-alt", type=float, default=None, help="desired source altitude (deg; default: random)"
+    )
+    parser.add_argument(
+        "--source-az", type=float, default=None, help="desired source azimuth (deg; default: random)"
+    )
+    parser.add_argument(
+        "--interferer-alt",
+        type=float,
+        default=None,
+        help="first interferer altitude (deg; default: random)",
+    )
+    parser.add_argument(
+        "--interferer-az",
+        type=float,
+        default=None,
+        help="first interferer azimuth (deg; default: random)",
+    )
+    parser.add_argument(
+        "--interferer-count",
+        type=int,
+        default=None,
+        help="directional noise sources in total (default: 3)",
+    )
+    parser.add_argument(
+        "--diffuse-noise-rms",
+        type=float,
+        default=None,
+        help="diffuse-field RMS (default: 0.15)",
+    )
+    parser.add_argument(
+        "--diffuse-wave-count",
+        type=int,
+        default=None,
+        help="random plane waves in the diffuse field (default: 8)",
+    )
     parser.add_argument(
         "--ideal-positions",
         action="store_true",
@@ -41,7 +79,7 @@ def parse_args() -> argparse.Namespace:
         "--dcrcb-fallback",
         choices=["mvdr", "cbf"],
         default=None,
-        help="fallback for a DCRCB bin with no root (default: cbf)",
+        help="fallback for a DCRCB bin with no root (default: mvdr)",
     )
     parser.add_argument(
         "--weight-smoothing",
@@ -113,17 +151,33 @@ def main() -> None:
             config,
             beamforming=replace(config.beamforming, scan_method=args.scan_method),
         )
-    if args.source_alt is not None or args.source_az is not None or args.ideal_positions:
-        scene = config.scene
-        config = replace(
-            config,
-            scene=replace(
-                scene,
-                source_alt=scene.source_alt if args.source_alt is None else args.source_alt,
-                source_az=scene.source_az if args.source_az is None else args.source_az,
-                position_error_radius_m=0.0 if args.ideal_positions else scene.position_error_radius_m,
-            ),
-        )
+    scene = config.scene
+    if args.interferer_count is not None:
+        if args.interferer_count < 1:
+            raise SystemExit("--interferer-count must be >= 1")
+        scene = replace(scene, interferer_count=args.interferer_count)
+    if args.diffuse_noise_rms is not None:
+        if args.diffuse_noise_rms < 0.0:
+            raise SystemExit("--diffuse-noise-rms must be >= 0")
+        scene = replace(scene, diffuse_noise_rms=args.diffuse_noise_rms)
+    if args.diffuse_wave_count is not None:
+        if args.diffuse_wave_count < 1:
+            raise SystemExit("--diffuse-wave-count must be >= 1")
+        scene = replace(scene, diffuse_wave_count=args.diffuse_wave_count)
+
+    seed = args.seed if args.seed is not None else int(np.random.SeedSequence().entropy % (2**32))
+    scene = replace(scene, seed=seed)
+    scene = sample_scene_directions(
+        scene,
+        np.random.default_rng(seed),
+        source_alt=args.source_alt,
+        source_az=args.source_az,
+        interferer_alt=args.interferer_alt,
+        interferer_az=args.interferer_az,
+    )
+    if args.ideal_positions:
+        scene = replace(scene, position_error_radius_m=0.0)
+    config = replace(config, scene=scene)
 
     print("Running VUPRS beamforming simulation ...")
     result = run_simulation(config)

@@ -76,7 +76,7 @@ bool vuprs::FaultDetector::InitDetector(const std::string &model_config_json,
 
 void vuprs::FaultDetector::InputSignal(const std::vector<double> &signal, double fs)
 {
-    Eigen::Matrix<double, -1, 1> _signal;
+    Eigen::VectorXd _signal;
     vuprs::stdVector2eigenVector(signal, &_signal);
     this->extractor.InputSignal(_signal, fs);
 }
@@ -123,7 +123,7 @@ void vuprs::FaultDetector::RunInference()
     this->model.run();
 }
 
-void vuprs::FaultDetector::GetResult(Eigen::Matrix<double, -1, 1> *res, int *identity, bool use_softmax)
+void vuprs::FaultDetector::GetResult(Eigen::VectorXd *res, int *identity, bool use_softmax)
 {
     uint32_t n_elements = this->OutputTensorLength();
     RUNTIME_CHECK(n_elements > 0, "default_detect", "Model has no valid output tensor.");
@@ -134,7 +134,7 @@ void vuprs::FaultDetector::GetResult(Eigen::Matrix<double, -1, 1> *res, int *ide
     std::vector<float> output_buffer(n_elements);
     this->model.GetOutput(0, output_buffer.data(), n_elements * sizeof(float));
     /* Convert output to double logits */
-    Eigen::Matrix<double, -1, 1> logits(n_elements);
+    Eigen::VectorXd logits(n_elements);
     for (uint32_t i = 0; i < n_elements; i++)
     {
         logits(i) = static_cast<double>(output_buffer[i]);

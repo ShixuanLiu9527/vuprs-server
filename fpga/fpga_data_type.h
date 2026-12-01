@@ -22,13 +22,13 @@ namespace vuprs
     constexpr double Q31_FIXED_SCALE_32BIT = 2147483648.0; /* 2^31 */
     constexpr double Q16_FIXED_SCALE_32BIT = 65536.0;      /* 2^16 */
 
-    constexpr double FPGA_Q15_MAX = 1.0 - 1.0 / vuprs::Q15_FIXED_SCALE_16BIT; // 0.999969482421875
+    constexpr double FPGA_Q15_MAX = 1.0 - 1.0 / Q15_FIXED_SCALE_16BIT; // 0.999969482421875
     constexpr double FPGA_Q15_MIN = -1.0;
 
-    constexpr double FPGA_Q31_MAX = 1.0 - 1.0 / vuprs::Q31_FIXED_SCALE_32BIT; // 0.9999999995343387
+    constexpr double FPGA_Q31_MAX = 1.0 - 1.0 / Q31_FIXED_SCALE_32BIT; // 0.9999999995343387
     constexpr double FPGA_Q31_MIN = -1.0;
 
-    constexpr double FPGA_Q16_MAX = 32768.0 - 1.0 / vuprs::Q16_FIXED_SCALE_32BIT; // 32767.9999847412109375
+    constexpr double FPGA_Q16_MAX = 32768.0 - 1.0 / Q16_FIXED_SCALE_32BIT; // 32767.9999847412109375
     constexpr double FPGA_Q16_MIN = -32768.0;
 
     /* ------------------------------------ Q15 ----------------------------------- */
@@ -42,7 +42,7 @@ namespace vuprs
      */
     double inline q15_u16_to_real(uint16_t CODE)
     {
-        return static_cast<double>(static_cast<int16_t>(CODE)) / vuprs::Q15_FIXED_SCALE_16BIT;
+        return static_cast<double>(static_cast<int16_t>(CODE)) / Q15_FIXED_SCALE_16BIT;
     }
 
     /**
@@ -72,7 +72,7 @@ namespace vuprs
             return 0x7FFFFFFF;
         if ((VAL - FPGA_TYPE_EPS) <= FPGA_Q31_MIN)
             return 0x80000000;
-        double _val = std::round(VAL * vuprs::Q31_FIXED_SCALE_32BIT);
+        double _val = std::round(VAL * Q31_FIXED_SCALE_32BIT);
         if ((_val + FPGA_TYPE_EPS) >= 2147483647.0)
             return 0x7FFFFFFF;
         if ((_val - FPGA_TYPE_EPS) <= -2147483648.0)
@@ -83,7 +83,7 @@ namespace vuprs
     /** @brief Convert uint32_t to double (Q31) */
     double inline q31_u32_to_real(uint32_t CODE)
     {
-        return static_cast<double>(static_cast<int32_t>(CODE)) / vuprs::Q31_FIXED_SCALE_32BIT;
+        return static_cast<double>(static_cast<int32_t>(CODE)) / Q31_FIXED_SCALE_32BIT;
     }
 
     /**
@@ -120,8 +120,8 @@ namespace vuprs
                                 std::vector<uint32_t> *output,
                                 double max_abs)
     {
-        static_assert(std::is_same_v<T_INPUT, Eigen::Matrix<double, -1, 1>> ||
-                          std::is_same_v<T_INPUT, Eigen::Matrix<float, -1, 1>> ||
+        static_assert(std::is_same_v<T_INPUT, Eigen::VectorXd> ||
+                          std::is_same_v<T_INPUT, Eigen::VectorXf> ||
                           std::is_same_v<T_INPUT, std::vector<double>> ||
                           std::is_same_v<T_INPUT, std::vector<float>>,
                       "invalid type.");
@@ -134,8 +134,8 @@ namespace vuprs
             memset(output->data(), 0, data_number * sizeof(uint32_t));
             return;
         }
-        if constexpr (std::is_same_v<T_INPUT, Eigen::Matrix<double, -1, 1>> ||
-                      std::is_same_v<T_INPUT, Eigen::Matrix<float, -1, 1>>)
+        if constexpr (std::is_same_v<T_INPUT, Eigen::VectorXd> ||
+                      std::is_same_v<T_INPUT, Eigen::VectorXf>)
         {
             for (uint64_t i = 0; i < data_number; i++)
                 (*output)[i] = q31_real_to_u32((double)input(i) / max_abs);
@@ -164,7 +164,7 @@ namespace vuprs
             return 0x7FFFFFFF;
         if ((VAL - FPGA_TYPE_EPS) <= FPGA_Q16_MIN)
             return 0x80000000;
-        double _val = std::round(VAL * vuprs::Q16_FIXED_SCALE_32BIT);
+        double _val = std::round(VAL * Q16_FIXED_SCALE_32BIT);
         if ((_val + FPGA_TYPE_EPS) >= 2147483647.0)
             return 0x7FFFFFFF;
         if ((_val - FPGA_TYPE_EPS) <= -2147483648.0)
@@ -175,7 +175,7 @@ namespace vuprs
     /** @brief Convert uint32_t to double (Q16.16) */
     double inline q16_u32_to_real(uint32_t CODE)
     {
-        return static_cast<double>(static_cast<int32_t>(CODE)) / vuprs::Q16_FIXED_SCALE_32BIT;
+        return static_cast<double>(static_cast<int32_t>(CODE)) / Q16_FIXED_SCALE_32BIT;
     }
 
     void inline q16_u32_to_real(const std::vector<uint32_t> &input, std::vector<double> *output)

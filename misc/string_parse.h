@@ -35,7 +35,7 @@ namespace vuprs
         uint64_t value;
         if (json.contains(item))
         {
-            value = vuprs::ParseNumberFromString(json[item].get<std::string>(), &status);
+            value = ParseNumberFromString(json[item].get<std::string>(), &status);
             if (status)
                 *target = static_cast<T>(value);
             else if (required)
@@ -55,7 +55,7 @@ namespace vuprs
         double value;
         if (json.contains(item))
         {
-            value = vuprs::ParseDoubleFromString(json[item].get<std::string>(), &status);
+            value = ParseDoubleFromString(json[item].get<std::string>(), &status);
             if (status)
                 *target = static_cast<T>(value);
             else if (required)

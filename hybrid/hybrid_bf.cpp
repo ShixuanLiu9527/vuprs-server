@@ -687,7 +687,7 @@ void vuprs::HybridBeamformer::thread_scan()
 
 void vuprs::HybridBeamformer::thread_inference()
 {
-    Eigen::Matrix<double, -1, 1> inference_res;
+    Eigen::VectorXd inference_res;
     while (this->system_run.load())
     {
         {

@@ -8,7 +8,7 @@ namespace vuprs
 {
     /** @brief VUPRS aligned Eigen vector. */
     template <typename T>
-    using AlignedEigenVector = std::vector<T, Eigen::aligned_allocator<T>>;
+    using aligned_vector = std::vector<T, Eigen::aligned_allocator<T>>;
 }
 
 #endif

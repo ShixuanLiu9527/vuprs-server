@@ -74,7 +74,7 @@ void vuprs::BeamFormingArray::SetThreadPool(std::shared_ptr<vuprs::ThreadPool> p
 
 vuprs::BeamFormingArrayBase::~BeamFormingArrayBase()
 {
-    vuprs::AlignedEigenVector<vuprs::BeamFormingElement>().swap(this->element_array);
+    vuprs::aligned_vector<vuprs::BeamFormingElement>().swap(this->element_array);
 }
 
 double vuprs::BeamFormingArray::CalculateSteeringVectorErrorRadius(double signal_frequency) const
@@ -200,18 +200,18 @@ bool vuprs::BeamFormingArrayBase::empty() const
     return this->element_array.empty();
 }
 
-Eigen::Matrix<Eigen::dcomplex, -1, 1> vuprs::BeamFormingArray::GetSteeringVector(double frequency) const
+Eigen::VectorXcd vuprs::BeamFormingArray::GetSteeringVector(double frequency) const
 {
     return (-this->time_delay_vector * std::complex<double>(0, 1) * 2.0 * PI * frequency).array().exp().matrix();
 }
 
-void vuprs::BeamFormingArray::GetSteeringVectorMatrix(Eigen::Matrix<Eigen::dcomplex, -1, -1> *matrix) const
+void vuprs::BeamFormingArray::GetSteeringVectorMatrix(Eigen::MatrixXcd *matrix) const
 {
-    Eigen::Matrix<Eigen::dcomplex, -1, 1> _j_omega = -2.0 * PI * vuprs::GenerateComplexFrequencyList(this->signal_point_counts, this->fs); /* -j * omega */
-    *matrix = (this->time_delay_vector * _j_omega.transpose()).array().exp().matrix();                                                     /* exp(-jwT{i}) */
+    Eigen::VectorXcd _j_omega = -2.0 * PI * vuprs::GenerateComplexFrequencyList(this->signal_point_counts, this->fs); /* -j * omega */
+    *matrix = (this->time_delay_vector * _j_omega.transpose()).array().exp().matrix();                                /* exp(-jwT{i}) */
 }
 
-void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::Matrix<Eigen::dcomplex, -1, -1> *signal_matrix, double *fs, bool frequency_domain)
+void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matrix, double *fs, bool frequency_domain)
 {
     uint64_t data_size = this->signal_point_counts;
     uint64_t element_size = this->element_array.size();
@@ -240,7 +240,7 @@ void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::Matrix<Eigen::dcomplex
     {
         for (uint64_t i = 0; i < element_size; i++)
         {
-            signal_matrix->row(i) = Eigen::Map<Eigen::Matrix<Eigen::dcomplex, 1, -1>>(
+            signal_matrix->row(i) = Eigen::Map<Eigen::RowVectorXcd>(
                 this->element_array[i].element_signal_time_domain.data(),
                 this->element_array[i].element_signal_time_domain.size());
         }
@@ -254,18 +254,18 @@ double vuprs::BeamFormingArray::GetMaxAbsoluteTimeDelay() const
     return this->time_delay_vector.array().abs().matrix().maxCoeff();
 }
 
-Eigen::Matrix<double, -1, -1> vuprs::BeamFormingArrayBase::GetTimeDelay(const std::vector<double> &alt,
-                                                                        const std::vector<double> &az,
-                                                                        double wave_velocity) const
+Eigen::MatrixXd vuprs::BeamFormingArrayBase::GetTimeDelay(const std::vector<double> &alt,
+                                                          const std::vector<double> &az,
+                                                          double wave_velocity) const
 {
     PARAM_CHECK(!this->empty(), "bf", " Array is empty.");
     PARAM_CHECK(alt.size() == az.size(), "bf", " Size of alt and az should be the same.");
 
     int k = alt.size();
     int M = this->element_array.size();
-    Eigen::Matrix<double, -1, -1> res(M, k);
-    Eigen::Matrix<double, 3, 1> pointing_vector;
-    Eigen::Matrix<double, -1, -1> element_position_matrix(M, 3);
+    Eigen::MatrixXd res(M, k);
+    Eigen::Vector3d pointing_vector;
+    Eigen::MatrixXd element_position_matrix(M, 3);
     for (int i = 0; i < M; i++)
     {
         element_position_matrix.row(i) = this->element_array[i].position_vector.transpose();
@@ -282,14 +282,14 @@ Eigen::Matrix<double, -1, -1> vuprs::BeamFormingArrayBase::GetTimeDelay(const st
 /* ------------------------------------------------ Tool functions ----------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
 
-bool vuprs::SaveToCSV(const Eigen::Matrix<double, -1, 1> &data, const std::string &filename)
+bool vuprs::SaveToCSV(const Eigen::VectorXd &data, const std::string &filename)
 {
     std::vector<double> _data;
     vuprs::eigenVector2stdVector<double>(data, &_data);
     return vuprs::SaveToCSV(_data, filename);
 }
 
-bool vuprs::SaveToCSV_complex(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &data, const std::string &filename)
+bool vuprs::SaveToCSV_complex(const Eigen::VectorXcd &data, const std::string &filename)
 {
     std::vector<std::complex<double>> _data;
     vuprs::eigenVector2stdVector<std::complex<double>>(data, &_data);

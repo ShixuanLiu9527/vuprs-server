@@ -25,10 +25,10 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__ADC__StartADC(vuprs::FPGAController *controller, double fs);
+    bool FPGA_API__ADC__StartADC(FPGAController *controller, double fs);
 
     /** @brief Reset ADC. */
-    bool FPGA_API__ADC__ResetADC(vuprs::FPGAController *controller);
+    bool FPGA_API__ADC__ResetADC(FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
     /* ----------------------------- Circular Buffer ------------------------------- */
@@ -48,11 +48,11 @@ namespace vuprs
      *
      * @throw std::runtime_error.
      */
-    bool FPGA_API__CBUF__ReadCircularBuffer(vuprs::FPGAController *controller,
-                                            vuprs::SignalData *signal);
+    bool FPGA_API__CBUF__ReadCircularBuffer(FPGAController *controller,
+                                            SignalData *signal);
 
     /** @brief Reset Circular Buffer. */
-    bool FPGA_API__CBUF__ResetCircularBuffer(vuprs::FPGAController *controller);
+    bool FPGA_API__CBUF__ResetCircularBuffer(FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
     /* ------------------------------ Predelay Unit -------------------------------- */
@@ -72,11 +72,11 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__PDLY__SetPredelay(vuprs::FPGAController *controller,
+    bool FPGA_API__PDLY__SetPredelay(FPGAController *controller,
                                      const std::vector<int> &channel_predelay);
 
     /** @brief Reset Predelay Unit. */
-    bool FPGA_API__PDLY__ResetPredelay(vuprs::FPGAController *controller);
+    bool FPGA_API__PDLY__ResetPredelay(FPGAController *controller);
 
     /* ----------------------------------------------------------------------------- */
     /* ---------------------------- FIR Filter Bank -------------------------------- */
@@ -97,7 +97,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__FIR__SetCoefficients(vuprs::FPGAController *controller,
+    bool FPGA_API__FIR__SetCoefficients(FPGAController *controller,
                                         std::vector<std::vector<double>> *coefficients,
                                         double max_absolute_coefficient);
 
@@ -117,7 +117,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__FIR__SetLengthAndCoefficients(vuprs::FPGAController *controller,
+    bool FPGA_API__FIR__SetLengthAndCoefficients(FPGAController *controller,
                                                  std::vector<std::vector<double>> *coefficients,
                                                  double max_absolute_coefficient,
                                                  uint32_t len);
@@ -129,7 +129,7 @@ namespace vuprs
      * @note Step 1: Reset FIR.
      * @note Step 2: Disable run.
      */
-    bool FPGA_API__FIR__ResetFIR(vuprs::FPGAController *controller);
+    bool FPGA_API__FIR__ResetFIR(FPGAController *controller);
 
     /**
      * @brief Enable/Disable FIR filter run.
@@ -139,7 +139,7 @@ namespace vuprs
      * @param controller FPGA controller.
      * @param run_enable true: enable run, false: disable run.
      */
-    bool FPGA_API__FIR__RunningControl(vuprs::FPGAController *controller, bool run_enable);
+    bool FPGA_API__FIR__RunningControl(FPGAController *controller, bool run_enable);
 
     /* ----------------------------------------------------------------------------- */
     /* ------------------------------------ DDR ------------------------------------ */
@@ -160,8 +160,8 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__DDR__ReadDDR(vuprs::FPGAController *controller,
-                                vuprs::AlignedBufferDMA *buffer,
+    bool FPGA_API__DDR__ReadDDR(FPGAController *controller,
+                                AlignedBufferDMA *buffer,
                                 uint32_t ddr_offset,
                                 uint32_t transfer_size);
 
@@ -202,8 +202,8 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__DMA__StartScatterGatherDMA_S2MM(vuprs::FPGAController *controller,
-                                                   const std::vector<vuprs::ScatterGatherDescriptor> &descriptors,
+    bool FPGA_API__DMA__StartScatterGatherDMA_S2MM(FPGAController *controller,
+                                                   const std::vector<ScatterGatherDescriptor> &descriptors,
                                                    bool is_cyclic_mode,
                                                    bool enable_ioc_interrupt);
 
@@ -222,7 +222,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__DMA__GetAndClearInterruptFlag(vuprs::FPGAController *controller, uint32_t *flag);
+    bool FPGA_API__DMA__GetAndClearInterruptFlag(FPGAController *controller, uint32_t *flag);
 
     /**
      * @brief Reset AXI DMA.
@@ -230,7 +230,7 @@ namespace vuprs
      * @note Controller must be configured in advance.
      * @note Interrupt will be disabled.
      */
-    bool FPGA_API__DMA__ResetDMA(vuprs::FPGAController *controller);
+    bool FPGA_API__DMA__ResetDMA(FPGAController *controller);
 
     /**
      * @brief Read current descriptor address.
@@ -244,7 +244,7 @@ namespace vuprs
      * @retval true: success.
      * @retval false: failed.
      */
-    bool FPGA_API__DMA__ReadCurrentDescriptor(vuprs::FPGAController *controller, uint32_t *current_descriptor);
+    bool FPGA_API__DMA__ReadCurrentDescriptor(FPGAController *controller, uint32_t *current_descriptor);
 
     /**
      * @brief Set timeout for interrupt detection in AXI DMA.
@@ -257,7 +257,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool FPGA_API__DMA__SetTimeoutForInterrupt(vuprs::FPGAController *controller, uint32_t timeout_ms);
+    bool FPGA_API__DMA__SetTimeoutForInterrupt(FPGAController *controller, uint32_t timeout_ms);
 }
 
 #endif

@@ -11,6 +11,9 @@
 
 namespace vuprs
 {
+    /** @brief Raised-cosine bandpass transition width in DFT bins. */
+    constexpr int FIR_BANDPASS_TRANSITION_BINS = 40;
+
     class FIRCalculator
     {
     private:
@@ -21,8 +24,8 @@ namespace vuprs
         uint32_t fir_maximum_length;
         uint32_t last_signal_points; /* last N */
         double freq_range_l, freq_range_u;
-        std::vector<vuprs::FFTWManagerComplex> fft_managers; /* FFT manager */
-        std::shared_ptr<vuprs::ThreadPool> thread_pool; /* Owned fallback; replaced by SetThreadPool() */
+        std::vector<FFTWManagerComplex> fft_managers; /* FFT manager */
+        std::shared_ptr<ThreadPool> thread_pool;      /* Owned fallback; replaced by SetThreadPool() */
         std::vector<std::vector<double>> fir_coefficient;
         double max_abs_coefficient = 0.0;
 
@@ -39,7 +42,7 @@ namespace vuprs
          *
          * @note Used for the per-channel IFFT work. Must not be called while IFFT tasks are running.
          */
-        void SetThreadPool(std::shared_ptr<vuprs::ThreadPool> pool);
+        void SetThreadPool(std::shared_ptr<ThreadPool> pool);
 
         /**
          * @brief Set interest region for frequency.
@@ -66,7 +69,7 @@ namespace vuprs
          * @retval true: success.
          * @retval false: failed.
          */
-        bool SolveCoeffUseExpectedFrequencyResponse(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &response,
+        bool SolveCoeffUseExpectedFrequencyResponse(const Eigen::MatrixXcd &response,
                                                     double fs);
 
         /** @brief Get FIR Filter Bank coefficients. */

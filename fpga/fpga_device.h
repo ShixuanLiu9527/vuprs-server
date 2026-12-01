@@ -52,7 +52,7 @@ namespace vuprs
     static_assert(sizeof(ScatterGatherDescriptor) == 64, "AXI DMA Descriptor must be 64 bytes");
 
     /** @brief Set AXI DMA Scatter/Gather Descriptor to default value (0). */
-    void AXI_DMA_ScatterGatherDescriptor_ToDefault(vuprs::ScatterGatherDescriptor *descriptor);
+    void AXI_DMA_ScatterGatherDescriptor_ToDefault(ScatterGatherDescriptor *descriptor);
 
     /**
      * @brief Create AXI DMA Scatter/Gather Descriptor chain.
@@ -64,8 +64,8 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    void CreateDMAScatterGatherDescriptorChain(std::vector<vuprs::ScatterGatherDescriptor> *descriptor_list,
-                                               const vuprs::SGDescriptorConfig &config);
+    void CreateDMAScatterGatherDescriptorChain(std::vector<ScatterGatherDescriptor> *descriptor_list,
+                                               const SGDescriptorConfig &config);
 
     enum class AXI_DMA__Registers
     {

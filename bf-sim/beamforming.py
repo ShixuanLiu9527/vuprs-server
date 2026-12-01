@@ -1,8 +1,8 @@
 """Beamforming algorithms and time-delay helpers.
 
 CBF, MVDR and DCRCB are direct ports of algo/bf/bf_algo.cpp.  The weight
-bookkeeping (DC/Nyquist bins, work band with 10-bin padding, rank guard on the
-number of covariance updates) is a direct port of
+bookkeeping (DC/Nyquist bins, work band with the 40-bin FIR transition padding,
+rank guard on the number of covariance updates) is a direct port of
 BeamFormingEngine::CalculateBeamforming().
 """
 
@@ -18,10 +18,30 @@ def cbf_weights(steering: np.ndarray) -> np.ndarray:
     return steering / steering.shape[0]
 
 
+def diagonal_loading(eigenvalues: np.ndarray) -> float:
+    """load = max(0, lambda_max / 1e3 - lambda_min)."""
+    return max(0.0, float(eigenvalues[-1]) / 1e3 - float(eigenvalues[0]))
+
+
 def mvdr_weights(steering: np.ndarray, covariance: np.ndarray) -> np.ndarray:
-    """w = R^-1 ps / (ps^H R^-1 ps)."""
-    inv_r_ps = np.linalg.solve(covariance, steering)
-    return inv_r_ps / np.vdot(steering, inv_r_ps)
+    """w = (R + load I)^-1 ps / (ps^H (R + load I)^-1 ps).
+
+    The diagonal loading caps cond(R) at 1e3, matching
+    vuprs::MVDRWithDiagonalLoading().
+    """
+    covariance = 0.5 * (covariance + covariance.conj().T)
+    eigenvalues, eigenvectors = np.linalg.eigh(covariance)
+    loading = diagonal_loading(eigenvalues)
+    loaded = eigenvalues + loading
+    if not np.all(np.isfinite(loaded)) or np.any(loaded <= 0.0):
+        raise RuntimeError("MVDR: invalid loaded eigenvalues")
+    inv_loaded = 1.0 / loaded
+    z = eigenvectors.conj().T @ steering
+    numerator = eigenvectors @ (inv_loaded * z)
+    denominator = float(np.vdot(z, inv_loaded * z).real)
+    if not np.isfinite(denominator) or abs(denominator) <= 0.0:
+        raise RuntimeError("MVDR: invalid weight denominator")
+    return numerator / denominator
 
 
 def _bisection(func, region_lo: float, region_hi: float, tol: float = 1e-10, max_iter: int = 2000) -> float:
@@ -126,7 +146,7 @@ def work_bin_range(
     fs: float,
     n_points: int,
     work_band: tuple[float, float],
-    padding_bins: int = 10,
+    padding_bins: int = 40,
 ) -> tuple[int, int]:
     """BeamFormingEngine::UpdateWorkBinRange() with a configurable padding."""
     df = fs / float(n_points)
@@ -153,7 +173,7 @@ def calculate_weights(
     algorithm: str,
     update_count: int,
     dcrcb_fallback: str = "mvdr",
-    padding_bins: int = 10,
+    padding_bins: int = 40,
 ) -> tuple[np.ndarray, int, int]:
     """Build the M x F weight matrix following BeamFormingEngine::CalculateBeamforming().
 
@@ -167,7 +187,7 @@ def calculate_weights(
 
     # DC is zeroed; Nyquist uses the real part of the CBF steering vector.
     weights[:, 0] = 0.0
-    weights[:, -1] = (steering[:, -1] / m).real
+    weights[:, -1] = cbf_weights(steering[:, -1]).real
 
     work_lo, work_hi = work_bin_range(
         frequencies, fs, n_points, work_band, padding_bins=padding_bins
@@ -181,7 +201,7 @@ def calculate_weights(
 
     # Rank guard: fewer than M covariance updates -> plain CBF.
     if update_count < m:
-        weights[:, bin_lo : bin_hi + 1] = steering[:, bin_lo : bin_hi + 1] / m
+        weights[:, bin_lo : bin_hi + 1] = cbf_weights(steering[:, bin_lo : bin_hi + 1])
         return weights, 0, 0
 
     fallback_count = 0

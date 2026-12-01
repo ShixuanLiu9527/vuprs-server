@@ -6,7 +6,7 @@
 
 namespace vuprs
 {
-    Eigen::Matrix<double, -1, 1> softmax(const Eigen::Matrix<double, -1, 1> &vec);
+    Eigen::VectorXd softmax(const Eigen::VectorXd &vec);
 }
 
 #endif

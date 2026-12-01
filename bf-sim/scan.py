@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from beamforming import diagonal_loading
 from mic_array import MicrophoneArray
 
 
@@ -61,22 +62,37 @@ def capon_scan_power(
     az_deg: np.ndarray,
     band: tuple[float, float],
 ) -> np.ndarray:
-    """Capon (MVDR) spatial spectrum.
+    """Capon (MVDR) spatial spectrum with diagonal loading.
 
-    power(s) = sum_f 1 / (a(f, s)^H R_f^-1 a(f, s)).
+    power(s) = sum_f 1 / (a(f, s)^H (R_f + load I)^-1 a(f, s)).
+    A bin whose loaded inverse or denominator is invalid falls back to the CBF
+    power for that bin, matching the server scan.
     """
     unit = microphone_array.unit_vectors(alt_deg, az_deg)  # (K, 3)
     unit = np.atleast_2d(unit)
     tau = -(microphone_array.positions @ unit.T) / microphone_array.wave_velocity  # (M, K)
+    m = microphone_array.size
 
     lo, hi = scan_bin_range(frequencies, band)
     power = np.zeros(tau.shape[1], dtype=float)
     for index in range(lo, hi + 1):
         covariance_hermitian = 0.5 * (covariance[index] + covariance[index].conj().T)
-        inverse = np.linalg.inv(covariance_hermitian)
         weights = np.exp(-2j * np.pi * frequencies[index] * tau)  # (M, K)
-        denominator = np.einsum("mk,mk->k", np.conj(weights), inverse @ weights).real
-        power += 1.0 / np.maximum(denominator, 1e-30)
+        inverse = None
+        try:
+            loading = diagonal_loading(np.linalg.eigvalsh(covariance_hermitian))
+            inverse = np.linalg.inv(covariance_hermitian + loading * np.eye(m))
+            if not np.all(np.isfinite(inverse)):
+                inverse = None
+        except np.linalg.LinAlgError:
+            inverse = None
+        if inverse is not None:
+            denominator = np.einsum("mk,mk->k", np.conj(weights), inverse @ weights).real
+            if np.all(denominator > 0.0):
+                power += 1.0 / denominator
+                continue
+        weighted = covariance_hermitian @ weights
+        power += np.einsum("mk,mk->k", np.conj(weights), weighted).real / float(m * m)
     return power
 
 

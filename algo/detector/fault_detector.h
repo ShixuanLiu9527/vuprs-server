@@ -59,7 +59,7 @@ namespace vuprs
 
         void RunInference();
 
-        void GetResult(Eigen::Matrix<double, -1, 1> *res, int *identity, bool use_softmax);
+        void GetResult(Eigen::VectorXd *res, int *identity, bool use_softmax);
     };
 }
 

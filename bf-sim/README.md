@@ -19,7 +19,11 @@ FIR filter bank, and the spatial scan.
 `main.py` reads `../configs/hybrid_default_config.json`,
 `../configs/fir_config.json` and `../configs/array_config.json`.  The scene
 uses 2 mm maximum microphone position errors; DCRCB uses a 2 mm steering-error
-radius by default.
+radius by default.  Each run draws a random source direction, three directional
+noise sources (at least 30 deg apart) and an eight-plane-wave diffuse field;
+pass `--seed` to reproduce a run, and `--source-alt`, `--source-az`,
+`--interferer-alt`, `--interferer-az`, `--interferer-count`,
+`--diffuse-noise-rms`, `--diffuse-wave-count` to control them.
 
 ## Model
 
@@ -59,7 +63,8 @@ s(t-\frac{r_m-R_s}{c})+n_m(t),
 r_m=\|\mathbf{p}_s-\mathbf{p}_m\|,
 $$
 
-where $s(t)$ is the desired waveform and $n_m(t)$ contains an interferer and
+where $s(t)$ is the desired waveform and $n_m(t)$ contains $K$ directional
+noise sources, a diffuse field (a sum of random-direction plane waves) and
 independent sensor noise.  The beamformer uses the nominal positions.
 
 ### Frames and covariance
@@ -105,8 +110,14 @@ $$
 \mathbf{w}_{\mathrm{CBF}}=\frac{\mathbf{a}}{M},
 \qquad
 \mathbf{w}_{\mathrm{MVDR}}=
-\frac{\mathbf{R}^{-1}\mathbf{a}}{\mathbf{a}^H\mathbf{R}^{-1}\mathbf{a}}.
+\frac{(\mathbf{R}+\delta\mathbf{I})^{-1}\mathbf{a}}
+     {\mathbf{a}^H(\mathbf{R}+\delta\mathbf{I})^{-1}\mathbf{a}},
+\qquad
+\delta=\max(0,\frac{\lambda_{\max}}{10^3}-\lambda_{\min}),
 $$
+
+where $\lambda_{\max}$ and $\lambda_{\min}$ are the largest and smallest
+eigenvalues of $\mathbf{R}$.
 
 For DCRCB, with steering-error radius $\varepsilon$ (2 mm by default),
 
@@ -151,8 +162,9 @@ $$
      {\hat{\mathbf{a}}^H\mathbf{R}^{-1}\hat{\mathbf{a}}}.
 $$
 
-If the DCRCB equation has no root, CBF is used; `--dcrcb-fallback mvdr`
-switches that fallback to MVDR.  Before FIR synthesis the complex weights are averaged over $N_w$ adjacent bins
+If the DCRCB equation has no root, MVDR with diagonal loading is used;
+`--dcrcb-fallback cbf` switches that fallback to CBF.  If the MVDR solve also
+fails, CBF is used.  Before FIR synthesis the complex weights are averaged over $N_w$ adjacent bins
 inside $\mathcal{B}$:
 
 $$
@@ -245,7 +257,7 @@ $$
 P_{\mathrm{Capon}}(\theta,\phi)=
 \sum_{k\in\{f_{\mathrm{lo}}\le f_k\le f_{\mathrm{hi}}\}}
 \frac{1}{
-\mathbf{a}^H(f_k;\theta,\phi)\,\hat{\mathbf{R}}^{-1}[k]\,
+\mathbf{a}^H(f_k;\theta,\phi)\,(\hat{\mathbf{R}}[k]+\delta[k]\mathbf{I})^{-1}\,
 \mathbf{a}(f_k;\theta,\phi)}.
 $$
 
@@ -258,41 +270,50 @@ P_{\mathrm{CBF}}(\theta,\phi)=
 \mathbf{a}(f_k;\theta,\phi).
 $$
 
-Both use the same steering delay as the beamformer.  The figure projects the
-hemisphere orthographically onto $xoy$, $r=\cos\theta$, $x=r\sin\phi$,
-$y=r\cos\phi$, and displays linear power normalised to its maximum.
+The Capon inverse uses the same per-bin diagonal loading $\delta$, and a bin
+whose loaded inverse or denominator is invalid falls back to the CBF power for
+that bin.  Both scan methods use the same steering delay as the beamformer.
+The figure projects the hemisphere orthographically onto $xoy$, $r=\cos\theta$,
+$x=r\sin\phi$, $y=r\cos\phi$, and displays linear power normalised to its
+maximum.
 
 ## CLI
 
 ```
 python main.py [--task {1,2,3,all}] [--algorithm {cbf,mvdr,dcrcb}]
-               [--fir-length L] [--frames N] [--source-alt DEG] [--source-az DEG]
+               [--fir-length L] [--frames N] [--seed SEED]
+               [--source-alt DEG] [--source-az DEG]
+               [--interferer-alt DEG] [--interferer-az DEG]
+               [--interferer-count N] [--diffuse-noise-rms RMS]
+               [--diffuse-wave-count N]
                [--ideal-positions] [--dcrcb-radius-mm MM]
                [--dcrcb-fallback {mvdr,cbf}] [--weight-smoothing N]
                [--bandpass-transition-bins N]
                [--scan-method {capon,cbf}] [--outdir DIR]
 ```
 
-Defaults: DCRCB, $L$ from `fir_config.json` (256), 48 frames, source 40 deg /
-30 deg, 2 mm position/steering errors, CBF fallback, automatic $N/L$ weight
-smoothing, 40-bin bandpass transition and Capon scan.
+Defaults: DCRCB, $L$ from `fir_config.json` (256), 48 frames, random source
+direction, 3 directional noise sources (at least 30 deg apart), an 8-wave
+diffuse field, 2 mm position/steering errors, MVDR fallback (CBF if MVDR
+fails), automatic $N/L$ weight smoothing, 40-bin bandpass transition and Capon
+scan.
 
 ## Result figures
 
 <div align="center">
-  <img src="./figures/task1_fir_response.png" alt="FIR response and design error" style="width:100%; max-width:1000px; height:auto;" />
+  <img src="./figures/task1_fir_response.png" alt="FIR response and design error" style="width:100%; max-width:760px; height:auto;" />
   <br/>
   <em>Task 1 - expected vs designed FIR bank response, phase and complex error.</em>
 </div>
 
 <div align="center">
-  <img src="./figures/task2_system_response.png" alt="System response and output comparison" style="width:100%; max-width:1000px; height:auto;" />
+  <img src="./figures/task2_system_response.png" alt="System response and output comparison" style="width:100%; max-width:760px; height:auto;" />
   <br/>
-  <em>Task 2 - overall system response, noise PSD, time-domain output and SNR.</em>
+  <em>Task 2 - overall system response, noise PSD, time-domain output and SNR (single microphone, CBF, configured beamformer).</em>
 </div>
 
 <div align="center">
-  <img src="./figures/task3_scan_heatmap.png" alt="Spatial scan heat map" style="width:100%; max-width:900px; height:auto;" />
+  <img src="./figures/task3_scan_heatmap.png" alt="Spatial scan heat map" style="width:100%; max-width:620px; height:auto;" />
   <br/>
   <em>Task 3 - Capon spatial scan on the xoy plane, linear power.</em>
 </div>

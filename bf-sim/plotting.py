@@ -223,7 +223,7 @@ def figure_system_response(result: SimulationResult, path: Path) -> None:
     ax = figure.add_subplot(grid[0, 0])
     _shade_band(ax, bf.work_band)
     ax.plot(frequencies, _db(result.system_response), color=BLUE, label="Source -> beamformer output")
-    ax.plot(frequencies, _db(result.interferer_response), color=AQUA, label="Interferer -> beamformer output")
+    ax.plot(frequencies, _db(result.interferer_response), color=AQUA, label="Noise sources -> beamformer output")
     ax.plot(frequencies, _db(result.reference_response), color=ORANGE, linestyle="--", label="Source -> single microphone")
 
     source_band = segment.start + int(0.2 * (segment.stop - segment.start))
@@ -283,7 +283,7 @@ def figure_system_response(result: SimulationResult, path: Path) -> None:
     ax.set_ylabel("Noise PSD (dB/Hz)")
     ax.legend(loc="upper right")
     ax.grid(True)
-    _panel_title(ax, "(b) Interferer + sensor-noise PSD (source removed)")
+    _panel_title(ax, "(b) Noise sources + sensor-noise PSD (source removed)")
 
     # (c) aligned time-domain waveforms
     ax = figure.add_subplot(grid[1, 0])
@@ -314,8 +314,15 @@ def figure_system_response(result: SimulationResult, path: Path) -> None:
     # (d) SNR comparison
     ax = figure.add_subplot(grid[1, 1])
     metrics = result.metrics()
-    snr_values = [metrics["snr_reference_db"], metrics["snr_output_db"]]
-    bars = ax.bar([0, 1], snr_values, color=[ORANGE, BLUE], width=0.55, edgecolor=SURFACE, linewidth=2.0)
+    snr_values = [metrics["snr_reference_db"], metrics["snr_cbf_db"], metrics["snr_output_db"]]
+    bars = ax.bar(
+        [0, 1, 2],
+        snr_values,
+        color=[ORANGE, AQUA, BLUE],
+        width=0.55,
+        edgecolor=SURFACE,
+        linewidth=2.0,
+    )
     for bar, value in zip(bars, snr_values):
         ax.annotate(
             f"{value:+.1f} dB",
@@ -327,14 +334,14 @@ def figure_system_response(result: SimulationResult, path: Path) -> None:
             fontsize=9.0,
             color=INK,
         )
-    ax.set_xticks([0, 1], ["Single microphone", "Beamformer"])
+    ax.set_xticks([0, 1, 2], ["Single microphone", "CBF", bf.algorithm.upper()])
     ax.set_ylabel("In-band SNR (dB)")
-    ax.set_ylim(min(0.0, min(snr_values) - 4.0), max(snr_values) * 1.28 + 3.0)
+    ax.set_ylim(min(0.0, min(snr_values) - 4.0), max(max(snr_values), 0.0) * 1.28 + 3.0)
     ax.grid(True, axis="y")
     ax.grid(False, axis="x")
     ax.set_title(
         f"(d) SNR gain {metrics['snr_gain_db']:+.1f} dB   |   "
-        f"interferer null {metrics['interferer_null_db']:+.1f} dB",
+        f"noise-source null {metrics['interferer_null_db']:+.1f} dB",
         loc="left",
         pad=8,
         fontweight="bold",
@@ -454,7 +461,6 @@ def figure_scan(
         return float(np.deg2rad(az_deg)), float(np.cos(np.deg2rad(alt_deg)))
 
     source_theta, source_radius = polar_point(scene.source_alt, scene.source_az)
-    interferer_theta, interferer_radius = polar_point(scene.interferer_alt, scene.interferer_az)
     peak_theta, peak_radius = polar_point(peak_alt, peak_az)
     ax.plot(
         source_theta,
@@ -468,18 +474,22 @@ def figure_scan(
         label="True source",
         zorder=5,
     )
-    ax.plot(
-        interferer_theta,
-        interferer_radius,
-        marker="^",
-        markersize=10,
-        markerfacecolor=AQUA,
-        markeredgecolor=SURFACE,
-        markeredgewidth=1.5,
-        linestyle="none",
-        label="Interferer",
-        zorder=5,
-    )
+    for index, (noise_alt, noise_az) in enumerate(
+        zip(result.field.noise_source_alts, result.field.noise_source_azs)
+    ):
+        noise_theta, noise_radius = polar_point(float(noise_alt), float(noise_az))
+        ax.plot(
+            noise_theta,
+            noise_radius,
+            marker="^",
+            markersize=10,
+            markerfacecolor=AQUA,
+            markeredgecolor=SURFACE,
+            markeredgewidth=1.5,
+            linestyle="none",
+            label="Noise sources" if index == 0 else "_nolegend_",
+            zorder=5,
+        )
     ax.plot(
         peak_theta,
         peak_radius,
