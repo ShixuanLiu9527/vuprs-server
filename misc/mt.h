@@ -13,6 +13,13 @@
 
 namespace vuprs
 {
+    /** @brief Default worker count: 2 x logical CPUs. */
+    inline size_t DefaultThreadPoolSize()
+    {
+        const size_t cores = static_cast<size_t>(std::thread::hardware_concurrency());
+        return 2 * (cores > 0 ? cores : 1);
+    }
+
     /** @brief Wait for every future, then rethrow the first exception. */
     void WaitForAllFutures(std::vector<std::future<void>> &futures);
 
@@ -31,6 +38,9 @@ namespace vuprs
 
         ThreadPool(const ThreadPool &) = delete;
         ThreadPool &operator=(const ThreadPool &) = delete;
+
+        /** @brief Number of worker threads. */
+        size_t Size() const { return this->workers.size(); }
 
         template <class F, class... Args>
         std::future<typename std::result_of<F(Args...)>::type> enqueue(F &&f, Args &&...args)

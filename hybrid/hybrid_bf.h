@@ -109,7 +109,7 @@ namespace vuprs
         std::deque<SignalData> array_signals;           /* Array signal queue, [controlled by mut_queue] */
         std::mutex mut_alg;                             /* Algorithm mutex lock (bf/fir/hw_fs) */
         std::unique_ptr<BeamFormingEngine> bf;          /* Beam forming engine, [controlled by mut_alg] (can be only used in thread_algorithm) */
-        std::shared_ptr<ThreadPool> shared_thread_pool; /* One pool for all bf/scan/fir/array parallel work, so workers never exceed the core count */
+        std::shared_ptr<ThreadPool> shared_thread_pool; /* One pool for all bf/scan/fir/array parallel work, oversubscribed to 2 x core count */
         std::atomic<double> hw_fs{0.0};                 /* Hardware sampling frequency, calculate by SCI register */
         double bf_freq__lo;                             /* Bandpass lower boundary (Hz), set at start, read-only afterwards */
         double bf_freq__hi;                             /* Bandpass upper boundary (Hz), set at start, read-only afterwards */

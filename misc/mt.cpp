@@ -24,9 +24,8 @@ void vuprs::WaitForAllFutures(std::vector<std::future<void>> &futures)
 
 vuprs::ThreadPool::ThreadPool(size_t num_threads) : stop(false)
 {
-    /* At least one worker; never exceed logical CPUs. */
-    const size_t max_threads = std::max<size_t>(size_t{1}, std::thread::hardware_concurrency());
-    num_threads = std::clamp<size_t>(num_threads, size_t{1}, max_threads);
+    /* At least one worker; oversubscription is allowed to hide task latency. */
+    num_threads = std::max<size_t>(size_t{1}, num_threads);
     for (size_t i = 0; i < num_threads; ++i)
     {
         /* Create one thread */

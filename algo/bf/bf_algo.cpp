@@ -5,6 +5,7 @@
 #include "algo/bf/bf_algo.h"
 #include "algo/bf/bf_array.h"
 #include "algo/utils/math_utils.h"
+#include "misc/mt.h"
 
 /* ------------------------------------------------------------------------------ */
 /* ---------------------------------- DCRCB ------------------------------------- */
@@ -29,8 +30,8 @@ void vuprs::BF_DCRCB::Prepare(int freq_num, int element_num)
     this->ps_hat.resize(freq_num);
     this->invR_ps_hat.resize(freq_num);
     this->w.resize(freq_num);
-    /* Solver cache: one solver per worker chunk (max = thread count). */
-    const size_t worker_count = std::max<size_t>(size_t{1}, std::thread::hardware_concurrency());
+    /* Solver cache: one solver per worker chunk. */
+    const size_t worker_count = DefaultThreadPoolSize();
     if (this->eig_solver_cache.size() != worker_count)
         this->eig_solver_cache.resize(worker_count);
 }
@@ -176,8 +177,8 @@ void vuprs::BF_MVDR::Prepare(int freq_num, int element_num)
 {
     (void)freq_num;
     (void)element_num;
-    /* Solver cache: one solver per worker chunk (max = thread count). */
-    const size_t worker_count = std::max<size_t>(size_t{1}, std::thread::hardware_concurrency());
+    /* Solver cache: one solver per worker chunk. */
+    const size_t worker_count = DefaultThreadPoolSize();
     if (this->eig_solver_cache.size() != worker_count)
         this->eig_solver_cache.resize(worker_count);
 }

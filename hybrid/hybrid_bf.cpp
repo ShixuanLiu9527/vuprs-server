@@ -171,8 +171,8 @@ bool vuprs::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_confi
                                                        log_dir);
     HYBRID_LOG(V_DEBUG) << "Successfully init logger: hybrid";
     /* Share one thread pool across beam forming (covariance/DCRCB), scan power, array FFT and
-     * FIR IFFT, so the number of pool workers never exceeds the core count. */
-    this->shared_thread_pool = std::make_shared<vuprs::ThreadPool>(std::thread::hardware_concurrency());
+     * FIR IFFT.  The pool is intentionally oversubscribed to 2 x core count. */
+    this->shared_thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
     this->bf->SetThreadPool(this->shared_thread_pool);
     this->config_done = operate_status;
     return operate_status;

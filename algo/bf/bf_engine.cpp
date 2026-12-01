@@ -6,9 +6,20 @@
 #include "algo/bf/bf_algo.h"
 #include "fpga/fpga_data_conversion.h"
 
+namespace
+{
+    /** @brief Worker chunks actually used by the shared engine pool. */
+    int EffectiveWorkerCount(const std::shared_ptr<vuprs::ThreadPool> &pool)
+    {
+        const int requested = static_cast<int>(pool->Size());
+        const int max_workers = static_cast<int>(vuprs::DefaultThreadPoolSize());
+        return std::max(1, std::min(requested, max_workers));
+    }
+}
+
 vuprs::BeamFormingEngine::BeamFormingEngine()
 {
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(std::thread::hardware_concurrency());
+    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
     this->ResetAll();
 }
 
@@ -178,7 +189,7 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
     /* - Phase 1: mean_cov[i] = a * x_i * x_i.H + (1 - a) * mean_cov[i], where x_i is the i-th column of the snapshot signal matrix. -*/
     /* - Each chunk keeps one preallocated M x M scratch matrix so the bin loop performs no heap allocation. - */
     int M = this->snap_signal_matrix_freq_domain.rows();
-    int n_chunks = std::max(1, std::min(std::max(1, static_cast<int>(std::thread::hardware_concurrency())), data_points));
+    int n_chunks = std::max(1, std::min(EffectiveWorkerCount(this->thread_pool), data_points));
     int chunk_size = (data_points + n_chunks - 1) / n_chunks;
     if (static_cast<int>(this->covariance_update_scratch.size()) != n_chunks)
     {
@@ -506,7 +517,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
         /* - CBF:   power(f, s) = W^H R W / M^2; - */
         /* - Capon: power(f, s) = 1 / (W^H R^-1 W), falling back to CBF per bin. - */
         /* - Each chunk accumulates into a reused buffer, then a single reduction is done. - */
-        int n_chunks = std::min(std::max(1, static_cast<int>(std::thread::hardware_concurrency())), f_count);
+        int n_chunks = std::min(EffectiveWorkerCount(this->thread_pool), f_count);
         int chunk_size = (f_count + n_chunks - 1) / n_chunks;
         if (static_cast<int>(this->scan_partial_power.size()) != n_chunks)
             this->scan_partial_power.resize(n_chunks);
@@ -658,8 +669,7 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
         return;
     }
     /* Chunk iteration (never spawn more chunks than bins, and never divide by zero). */
-    unsigned hw = std::max(1u, std::thread::hardware_concurrency());
-    int chunk_number = std::min<int>(static_cast<int>(hw), bin_count);
+    int chunk_number = std::min(EffectiveWorkerCount(this->thread_pool), bin_count);
     int chunk_size = (bin_count + chunk_number - 1) / chunk_number;
     std::vector<std::future<void>> futures;
     futures.reserve(chunk_number);
