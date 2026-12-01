@@ -79,9 +79,14 @@ namespace vuprs
         aligned_vector<Eigen::MatrixXcd> mean_cov_matrix;        /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
         aligned_vector<Eigen::MatrixXcd> estimate_cov_matrix;    /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
         std::vector<Eigen::MatrixXcd> covariance_update_scratch; /* Size: n_chunks, one M x M scratch per worker chunk (UpdateCovarianceMatrix), algorithm thread only */
-        std::vector<Eigen::RowVectorXd> scan_partial_power;      /* Reused per-chunk partial sums (ScanForPositionPower), scan thread only */
-        Eigen::RowVectorXd scan_total_power;                     /* Reused total power accumulator (ScanForPositionPower), scan thread only */
-        std::vector<Eigen::MatrixXcd> scan_rw_scratch;           /* Reused R * W temp per chunk (ScanForPositionPower), scan thread only */
+
+        std::vector<Eigen::RowVectorXd> scan_partial_power;                                 /* Reused per-chunk partial sums (ScanForPositionPower), scan thread only */
+        Eigen::RowVectorXd scan_total_power;                                                /* Reused total power accumulator (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::MatrixXcd> scan_rw_scratch;                                      /* Reused R * W temp per chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd>> scan_eig_solver_cache; /* One preallocated eigensolver per worker chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::LDLT<Eigen::MatrixXcd>> scan_ldlt_cache;                         /* One preallocated LDLT solver per worker chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::MatrixXcd> scan_loaded_scratch;                                  /* Reused R + load * I per chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::RowVectorXd> scan_denominator_scratch;                           /* Reused W^H R^-1 W denominator per chunk (ScanForPositionPower), scan thread only */
 
         void UpdatePredelayExpMatrix();
 

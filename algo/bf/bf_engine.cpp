@@ -512,6 +512,14 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             this->scan_partial_power.resize(n_chunks);
         if (static_cast<int>(this->scan_rw_scratch.size()) != n_chunks)
             this->scan_rw_scratch.resize(n_chunks);
+        if (static_cast<int>(this->scan_eig_solver_cache.size()) != n_chunks)
+            this->scan_eig_solver_cache.resize(n_chunks);
+        if (static_cast<int>(this->scan_ldlt_cache.size()) != n_chunks)
+            this->scan_ldlt_cache.resize(n_chunks);
+        if (static_cast<int>(this->scan_loaded_scratch.size()) != n_chunks)
+            this->scan_loaded_scratch.resize(n_chunks);
+        if (static_cast<int>(this->scan_denominator_scratch.size()) != n_chunks)
+            this->scan_denominator_scratch.resize(n_chunks);
         for (int c = 0; c < n_chunks; c++)
         {
             if (this->scan_partial_power[c].cols() != k)
@@ -520,6 +528,10 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                 this->scan_partial_power[c].setZero();
             if (this->scan_rw_scratch[c].rows() != M || this->scan_rw_scratch[c].cols() != k)
                 this->scan_rw_scratch[c].resize(M, k);
+            if (this->scan_loaded_scratch[c].rows() != M || this->scan_loaded_scratch[c].cols() != M)
+                this->scan_loaded_scratch[c].resize(M, M);
+            if (this->scan_denominator_scratch[c].cols() != k)
+                this->scan_denominator_scratch[c] = Eigen::RowVectorXd::Zero(k);
         }
         std::vector<std::future<void>> futures;
         futures.reserve(n_chunks);
@@ -536,31 +548,34 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                 {
                     Eigen::RowVectorXd &acc = this->scan_partial_power[c];
                     Eigen::MatrixXcd &RW = this->scan_rw_scratch[c];
+                    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &eig = this->scan_eig_solver_cache[c];
+                    Eigen::LDLT<Eigen::MatrixXcd> &ldlt = this->scan_ldlt_cache[c];
+                    Eigen::MatrixXcd &R_loaded = this->scan_loaded_scratch[c];
+                    Eigen::RowVectorXd &denominator = this->scan_denominator_scratch[c];
                     for (int i = start; i < end; i++)
                     {
                         const Eigen::MatrixXcd &R = snapshot.covariance[i];
                         const Eigen::MatrixXcd &W = this->scan_weight_cache[i];
-                        Eigen::RowVectorXd power;
                         bool capon_ok = false;
                         if (use_capon)
                         {
                             /* Diagonal loading caps the condition number at 1e3. */
-                            Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> eig(R);
+                            eig.compute(R);
                             if (eig.info() == Eigen::Success)
                             {
                                 const double lambda_max = eig.eigenvalues().maxCoeff();
                                 const double lambda_min = eig.eigenvalues().minCoeff();
                                 const double load = std::max(0.0, lambda_max / 1e3 - lambda_min);
-                                Eigen::MatrixXcd R_inv =
-                                    (R + load * Eigen::MatrixXcd::Identity(M, M)).inverse();
-                                if (R_inv.allFinite())
+                                R_loaded = R;
+                                R_loaded.diagonal().array() += load;
+                                ldlt.compute(R_loaded);
+                                if (ldlt.info() == Eigen::Success)
                                 {
-                                    RW.noalias() = R_inv * W;
-                                    Eigen::RowVectorXd denominator =
-                                        (W.array().conjugate() * RW.array()).colwise().sum().real();
-                                    if ((denominator.array() > 0.0).all())
+                                    RW.noalias() = ldlt.solve(W);
+                                    denominator = (W.array().conjugate() * RW.array()).colwise().sum().real();
+                                    if (RW.allFinite() && (denominator.array() > 0.0).all())
                                     {
-                                        power = (1.0 / denominator.array()).matrix();
+                                        acc += (1.0 / denominator.array()).matrix();
                                         capon_ok = true;
                                     }
                                 }
@@ -569,10 +584,9 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                         if (!capon_ok)
                         {
                             RW.noalias() = R * W;
-                            power = (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() /
-                                    ((double)M * (double)M);
+                            acc += (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() /
+                                   ((double)M * (double)M);
                         }
-                        acc += power;
                     }
                 }));
         }
