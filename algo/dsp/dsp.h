@@ -133,7 +133,7 @@ namespace vuprs
      *
      * @throw std::runtime_error when input data is empty.
      */
-    void FFT(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &input_data, Eigen::Matrix<Eigen::dcomplex, -1, 1> *output_data, bool inverse = false);
+    void FFT(const Eigen::VectorXcd &input_data, Eigen::VectorXcd *output_data, bool inverse = false);
 
     /**
      * @brief Cut half size (return size = N / 2 + 1).
@@ -149,7 +149,7 @@ namespace vuprs
      * @note input: [1, 2, 3, 4, 5, 6]
      * @note output: [1, 2, 3, 4]
      */
-    void CutTheFirstHalf(Eigen::Matrix<Eigen::dcomplex, -1, 1> *input_data);
+    void CutTheFirstHalf(Eigen::VectorXcd *input_data);
 
     /**
      * @brief In-place conjugate symmetric completion (for IDFT).
@@ -171,7 +171,7 @@ namespace vuprs
      *
      * @param input_data input data.
      */
-    void CompleteConjugateSymmetric(Eigen::Matrix<Eigen::dcomplex, -1, 1> *input_data);
+    void CompleteConjugateSymmetric(Eigen::VectorXcd *input_data);
 
     /**
      * @brief In-place conjugate symmetric completion.
@@ -182,7 +182,7 @@ namespace vuprs
      *
      * @param input_data input data.
      */
-    void CompleteSymmetric(Eigen::Matrix<double, -1, 1> *input_data);
+    void CompleteSymmetric(Eigen::VectorXd *input_data);
 
     /**
      * @brief Frequency vector.
@@ -192,7 +192,7 @@ namespace vuprs
      * @param data_number total data number (input to FFT).
      * @param fs sampling frequency, unit: Hz.
      */
-    Eigen::Matrix<Eigen::dcomplex, -1, 1> GenerateComplexFrequencyList(int data_number, double fs);
+    Eigen::VectorXcd GenerateComplexFrequencyList(int data_number, double fs);
 
     /**
      * @brief Frequency vector.
@@ -202,7 +202,7 @@ namespace vuprs
      * @param data_number total data number (input to FFT).
      * @param fs sampling frequency, unit: Hz.
      */
-    Eigen::Matrix<double, -1, 1> GenerateRealFrequencyList(int data_number, double fs);
+    Eigen::VectorXd GenerateRealFrequencyList(int data_number, double fs);
 
     enum class WindowType
     {
@@ -211,7 +211,7 @@ namespace vuprs
         SIG_WINDOW__BLACKMAN
     };
 
-    Eigen::Matrix<double, -1, 1> GetWindow(vuprs::WindowType type, int signal_length);
+    Eigen::VectorXd GetWindow(vuprs::WindowType type, int signal_length);
 
     /**
      * @brief Add window for signal.
@@ -265,7 +265,7 @@ namespace vuprs
         *vec = temp;
     }
 
-    void ApplyBandpassWindow(Eigen::Matrix<Eigen::dcomplex, -1, 1> *Hd,
+    void ApplyBandpassWindow(Eigen::VectorXcd *Hd,
                              double f_low,
                              double f_high,
                              double fs,

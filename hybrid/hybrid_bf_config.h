@@ -54,7 +54,7 @@ namespace vuprs
         uint32_t dma__buffer_points;         /* Sampling points for each AXI DMA buffer */
         uint32_t dma__buffer_count;          /* [internal param] AXI DMA descriptor buffer count */
         uint32_t queue__cbuf_queue_size;     /* [internal param] MAX size of circular buffer data queue */
-        vuprs::HybridBeamformerConfigMask mask;
+        HybridBeamformerConfigMask mask;
 
         HybridBeamformerConfig() { this->SetDefault(); }
 

@@ -11,17 +11,17 @@ namespace
 double vuprs::rad2deg(double rad) { return rad / PI * 180.0; }
 double vuprs::deg2rad(double deg) { return deg / 180.0 * PI; }
 
-Eigen::Matrix<double, 3, 1> vuprs::AltAz2PointingVector(double alt,
-                                                        double az)
+Eigen::Vector3d vuprs::AltAz2PointingVector(double alt,
+                                            double az)
 {
-    Eigen::Matrix<double, 3, 1> vec;
+    Eigen::Vector3d vec;
     double c_alt = cos(vuprs::deg2rad(alt)), c_az = cos(vuprs::deg2rad(az)),
            s_alt = sin(vuprs::deg2rad(alt)), s_az = sin(vuprs::deg2rad(az));
     vec << c_alt * s_az, c_alt * c_az, s_alt;
     return vec.normalized();
 }
 
-void vuprs::PointingVector2AltAz(const Eigen::Matrix<double, 3, 1> &vec,
+void vuprs::PointingVector2AltAz(const Eigen::Vector3d &vec,
                                  double *alt,
                                  double *az)
 {
@@ -32,16 +32,6 @@ void vuprs::PointingVector2AltAz(const Eigen::Matrix<double, 3, 1> &vec,
         z = -1.0;
     *alt = vuprs::rad2deg(asin(z));
     *az = vuprs::rad2deg(atan2(x, y));
-}
-
-void vuprs::SetIterationConfigDefault(IterationConfig *config)
-{
-    config->func = nullptr;
-    config->diff = nullptr;
-    config->region_lo = 0.0;
-    config->region_hi = 0.0;
-    config->jumpout = 1e-10;
-    config->max_iteration = 2000;
 }
 
 bool vuprs::SecantIteration1D(const vuprs::IterationConfig &config, double *result)
@@ -276,9 +266,9 @@ bool vuprs::BisectionIteration1D(const vuprs::IterationConfig &config, double *r
     return false;
 }
 
-void vuprs::EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &cov_matrix,
-                                    Eigen::Matrix<double, -1, 1> *eigenvalues,
-                                    Eigen::Matrix<Eigen::dcomplex, -1, -1> *eigenvectors)
+void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
+                                    Eigen::VectorXd *eigenvalues,
+                                    Eigen::MatrixXcd *eigenvectors)
 {
     RUNTIME_CHECK(cov_matrix.rows() == cov_matrix.cols(), "math", "Covariance matrix must be square");
     RUNTIME_CHECK(eigenvalues && eigenvectors, "math", "Output pointers cannot be null");
@@ -290,10 +280,10 @@ void vuprs::EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1>
     *eigenvectors = solver.eigenvectors();
 }
 
-void vuprs::EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &cov_matrix,
+void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
                                     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &solver,
-                                    Eigen::Matrix<double, -1, 1> *eigenvalues,
-                                    Eigen::Matrix<Eigen::dcomplex, -1, -1> *eigenvectors)
+                                    Eigen::VectorXd *eigenvalues,
+                                    Eigen::MatrixXcd *eigenvectors)
 {
     RUNTIME_CHECK(cov_matrix.rows() == cov_matrix.cols(), "math", "Covariance matrix must be square");
     RUNTIME_CHECK(eigenvalues && eigenvectors, "math", "Output pointers cannot be null");
@@ -304,26 +294,26 @@ void vuprs::EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1>
     *eigenvectors = solver.eigenvectors();
 }
 
-void vuprs::CholeskyDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &cov_matrix,
-                                  Eigen::Matrix<Eigen::dcomplex, -1, -1> *G)
+void vuprs::CholeskyDecomposition(const Eigen::MatrixXcd &cov_matrix,
+                                  Eigen::MatrixXcd *G)
 {
     RUNTIME_CHECK(cov_matrix.rows() == cov_matrix.cols(), "math", "Covariance matrix must be square");
     RUNTIME_CHECK(G, "math", "Output pointer cannot be null");
-    Eigen::Matrix<double, -1, 1> gamma;
-    Eigen::Matrix<Eigen::dcomplex, -1, -1> U; /* R = U * gamma * U.H */
+    Eigen::VectorXd gamma;
+    Eigen::MatrixXcd U; /* R = U * gamma * U.H */
     vuprs::EigenvalueDecomposition(cov_matrix, &gamma, &U);
     *G = U * gamma.cwiseSqrt().asDiagonal(); /* R = U * gamma * U.H = B * B.H */
 }
 
-void vuprs::Get_FIR_EXPMatrix(int L_fir, int N_points, Eigen::Matrix<Eigen::dcomplex, -1, -1> *exp_matrix, bool use_positive_freq)
+void vuprs::Get_FIR_EXPMatrix(int L_fir, int N_points, Eigen::MatrixXcd *exp_matrix, bool use_positive_freq)
 {
     int output_size;
     if (use_positive_freq)
         output_size = N_points / 2 + 1;
     else
         output_size = N_points;
-    Eigen::Matrix<double, -1, 1> l_vec = Eigen::Matrix<double, -1, 1>::LinSpaced(L_fir, 0, L_fir - 1);
-    Eigen::Matrix<double, -1, 1> k_vec = Eigen::Matrix<double, -1, 1>::LinSpaced(output_size, 0, output_size - 1);
+    Eigen::VectorXd l_vec = Eigen::VectorXd::LinSpaced(L_fir, 0, L_fir - 1);
+    Eigen::VectorXd k_vec = Eigen::VectorXd::LinSpaced(output_size, 0, output_size - 1);
     exp_matrix->resize(output_size, L_fir);
     exp_matrix->setOnes();                                                      /* 1 */
     *exp_matrix *= -2.0 * PI * std::complex<double>(0, 1.0) / (double)N_points; /* -j * 2 * pi / N */
@@ -342,7 +332,7 @@ void vuprs::FibonacciGrid(int n_in_half,
     int N = 2 * n_in_half + 1, n;
     int start_n = (N + 1) / 2; /* Number of points in upper hemisphere */
     int result_size = N - start_n + 1;
-    Eigen::Matrix<double, 3, 1> vec;
+    Eigen::Vector3d vec;
     alt->clear();
     az->clear();
     alt->reserve(result_size);
@@ -362,8 +352,8 @@ void vuprs::FibonacciGrid(int n_in_half,
     }
 }
 
-double vuprs::ConditionNumber(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &R)
+double vuprs::ConditionNumber(const Eigen::MatrixXcd &R)
 {
-    Eigen::JacobiSVD<Eigen::Matrix<Eigen::dcomplex, -1, -1>> svd(R);
+    Eigen::JacobiSVD<Eigen::MatrixXcd> svd(R);
     return svd.singularValues()(0) / svd.singularValues()(svd.singularValues().size() - 1);
 }

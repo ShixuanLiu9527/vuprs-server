@@ -34,7 +34,7 @@ class BeamformingConfig:
     adjacent_frequency_average: float = 0.8  # bf_cov_freq_average_index
     algorithm: str = "dcrcb"                 # server default: DCRCB
     dcrcb_error_radius: float = 0.002        # DCRCB steering-error radius (worst-case 2 mm)
-    dcrcb_fallback: str = "cbf"              # fallback when the DCRCB equation has no root
+    dcrcb_fallback: str = "mvdr"             # fallback when the DCRCB equation has no root
     weight_smoothing_bins: int = 0           # 0 = auto N/L, 1 = off, >1 explicit bins
     bandpass_transition_bins: int = 40       # raised-cosine transition width of the FIR target
     scan_method: str = "capon"               # "capon" (MVDR spectrum) or "cbf"
@@ -74,14 +74,27 @@ class SceneConfig:
         (1600.0, 0.25),
         (2600.0, 0.25),
     )                                         # (Hz, peak amplitude)
-    interferer_alt: float = 25.0
+    interferer_alt: float = 25.0              # first directional noise source
     interferer_az: float = -110.0
     interferer_distance: float = 10.0
-    interferer_rms: float = 0.45
+    interferer_count: int = 3                 # directional noise sources in total
+    interferer_rms: float = 0.30              # per directional noise source
+    diffuse_noise_rms: float = 0.15           # total RMS of the diffuse (spatially random) field
+    diffuse_wave_count: int = 8               # random plane waves used to synthesise it
     sensor_noise_rms: float = 0.20            # independent at every microphone
     noise_band: tuple[float, float] = (400.0, 3200.0)
     position_error_radius_m: float = 0.002    # actual maximum element position error (m)
     seed: int = 20261130
+
+    def __post_init__(self) -> None:
+        if self.interferer_count < 1:
+            raise ValueError("interferer_count must be >= 1")
+        if self.interferer_rms < 0.0:
+            raise ValueError("interferer_rms must be non-negative")
+        if self.diffuse_noise_rms < 0.0:
+            raise ValueError("diffuse_noise_rms must be non-negative")
+        if self.diffuse_wave_count < 1:
+            raise ValueError("diffuse_wave_count must be >= 1")
 
 
 @dataclass(frozen=True)

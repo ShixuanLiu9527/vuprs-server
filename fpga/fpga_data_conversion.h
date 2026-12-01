@@ -142,8 +142,8 @@ namespace vuprs
      * @retval true: success.
      * @retval false: failed.
      */
-    bool FPGACircularBuffer2Frames(vuprs::AlignedBufferDMA *buffer,
-                                   vuprs::SignalData *adc_data,
+    bool FPGACircularBuffer2Frames(AlignedBufferDMA *buffer,
+                                   SignalData *adc_data,
                                    double fs,
                                    double v_scale,
                                    uint32_t point_pos_cbf);

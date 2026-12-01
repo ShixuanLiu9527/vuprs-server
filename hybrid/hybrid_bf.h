@@ -66,13 +66,13 @@ namespace vuprs
         struct FpgaState; /* DMA descriptors/config, defined in hybrid_bf.cpp */
 
         bool config_done;
-        std::vector<std::thread> threads;                     /* Beam former threads */
-        std::unique_ptr<FpgaState> fpga_state_;               /* FPGA DMA descriptor state */
-        std::unique_ptr<vuprs::FPGAController> controller;    /* FPGA controller */
-        std::unique_ptr<vuprs::FaultDetector> fault_detector; /* inference / fault detection */
+        std::vector<std::thread> threads;              /* Beam former threads */
+        std::unique_ptr<FpgaState> fpga_state_;        /* FPGA DMA descriptor state */
+        std::unique_ptr<FPGAController> controller;    /* FPGA controller */
+        std::unique_ptr<FaultDetector> fault_detector; /* inference / fault detection */
 
         /** @brief Start beam former (hardware & algorithm). */
-        bool StartBeamformerWithConfiguration(const vuprs::HybridBeamformerConfig &config);
+        bool StartBeamformerWithConfiguration(const HybridBeamformerConfig &config);
 
         /**
          * @brief Reset FPGA.
@@ -92,27 +92,27 @@ namespace vuprs
         bool inference_pending = false; /* protected by mut_inference_wait */
 
         /* Scan */
-        std::mutex mut_scan_opt;                                            /* Scan mutex lock */
-        std::vector<double> scan_alt, scan_az;                              /* controlled by mut_scan_opt */
-        int scan_points_in_hemisphere;                                      /* controlled by mut_scan_opt */
-        double scan_wave_velocity, scan_alt_min;                            /* controlled by mut_scan_opt */
-        std::atomic<uint64_t> scan_generation{0};                           /* incremented when a new covariance snapshot is ready (at most SCAN_MAX_RATE_HZ per second) */
-        std::atomic<uint64_t> scan_options_generation{0};                   /* incremented when points/alt_min/wave velocity change */
-        std::mutex mut_scan_snapshot;                                       /* protects scan_snapshot */
-        std::shared_ptr<const vuprs::ScanCovarianceSnapshot> scan_snapshot; /* cached covariance snapshot for scan */
-        std::mutex mut_scan_wait;                                           /* Scan wait mutex [controlled by scan_cv] */
-        std::condition_variable scan_cv;                                    /* Scan condition var, controlled by mut_scan_wait */
+        std::mutex mut_scan_opt;                                     /* Scan mutex lock */
+        std::vector<double> scan_alt, scan_az;                       /* controlled by mut_scan_opt */
+        int scan_points_in_hemisphere;                               /* controlled by mut_scan_opt */
+        double scan_wave_velocity, scan_alt_min;                     /* controlled by mut_scan_opt */
+        std::atomic<uint64_t> scan_generation{0};                    /* incremented when a new covariance snapshot is ready (at most SCAN_MAX_RATE_HZ per second) */
+        std::atomic<uint64_t> scan_options_generation{0};            /* incremented when points/alt_min/wave velocity change */
+        std::mutex mut_scan_snapshot;                                /* protects scan_snapshot */
+        std::shared_ptr<const ScanCovarianceSnapshot> scan_snapshot; /* cached covariance snapshot for scan */
+        std::mutex mut_scan_wait;                                    /* Scan wait mutex [controlled by scan_cv] */
+        std::condition_variable scan_cv;                             /* Scan condition var, controlled by mut_scan_wait */
 
         /* Circular buffer interrupt */
-        std::mutex mut_queue;                                  /* Array signal queue mutex */
-        std::condition_variable algorithm_cv;                  /* Algorithm interrupt condition var, [controlled by mut_queue] */
-        std::deque<vuprs::SignalData> array_signals;           /* Array signal queue, [controlled by mut_queue] */
-        std::mutex mut_alg;                                    /* Algorithm mutex lock (bf/fir/hw_fs) */
-        std::unique_ptr<vuprs::BeamFormingEngine> bf;          /* Beam forming engine, [controlled by mut_alg] (can be only used in thread_algorithm) */
-        std::shared_ptr<vuprs::ThreadPool> shared_thread_pool; /* One pool for all bf/scan/fir/array parallel work, so workers never exceed the core count */
-        std::atomic<double> hw_fs{0.0};                        /* Hardware sampling frequency, calculate by SCI register */
-        double bf_freq__lo;                                    /* Bandpass lower boundary (Hz), set at start, read-only afterwards */
-        double bf_freq__hi;                                    /* Bandpass upper boundary (Hz), set at start, read-only afterwards */
+        std::mutex mut_queue;                           /* Array signal queue mutex */
+        std::condition_variable algorithm_cv;           /* Algorithm interrupt condition var, [controlled by mut_queue] */
+        std::deque<SignalData> array_signals;           /* Array signal queue, [controlled by mut_queue] */
+        std::mutex mut_alg;                             /* Algorithm mutex lock (bf/fir/hw_fs) */
+        std::unique_ptr<BeamFormingEngine> bf;          /* Beam forming engine, [controlled by mut_alg] (can be only used in thread_algorithm) */
+        std::shared_ptr<ThreadPool> shared_thread_pool; /* One pool for all bf/scan/fir/array parallel work, oversubscribed to 2 x core count */
+        std::atomic<double> hw_fs{0.0};                 /* Hardware sampling frequency, calculate by SCI register */
+        double bf_freq__lo;                             /* Bandpass lower boundary (Hz), set at start, read-only afterwards */
+        double bf_freq__hi;                             /* Bandpass upper boundary (Hz), set at start, read-only afterwards */
         /* Last successfully applied target [mut_alg]. */
         double target_alt_ = 0.0;
         double target_az_ = 0.0;
@@ -208,7 +208,7 @@ namespace vuprs
          * @note Array, signal and covariance state are retained across strategy swaps, so
          * @note switching algorithms does not restart covariance convergence.
          */
-        bool BindBeamformer(std::unique_ptr<vuprs::BeamFormingAlgo> strategy = nullptr);
+        bool BindBeamformer(std::unique_ptr<BeamFormingAlgo> strategy = nullptr);
 
         /**
          * @brief Indicate config done.
@@ -274,7 +274,7 @@ namespace vuprs
         bool run(const HybridBeamformerConfig &config);
 
         /** @brief Check config valid. */
-        bool CheckConfigValid(const vuprs::HybridBeamformerConfig &config, std::string *info) const;
+        bool CheckConfigValid(const HybridBeamformerConfig &config, std::string *info) const;
 
         /**
          * @brief Stop & reset beam former.

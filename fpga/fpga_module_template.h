@@ -75,8 +75,8 @@ namespace vuprs
         std::atomic<bool> is_io_manager_bind;
         std::atomic<bool> is_io_manager_bind_interrupt;
 
-        std::weak_ptr<vuprs::FPGA_IOManagerForDevice> bind_io_manager_device;
-        std::weak_ptr<vuprs::FPGA_IOManagerForInterrput> bind_io_manager_interrput;
+        std::weak_ptr<FPGA_IOManagerForDevice> bind_io_manager_device;
+        std::weak_ptr<FPGA_IOManagerForInterrput> bind_io_manager_interrput;
 
         std::string control_device_filename;
         std::string event_device_filename;
@@ -85,7 +85,7 @@ namespace vuprs
         {
             /* Security Check */
             PARAM_CHECK(this->is_io_manager_bind, "fpga", " FPGA file manager is NULL.");
-            std::shared_ptr<vuprs::FPGA_IOManagerForDevice> manager;
+            std::shared_ptr<FPGA_IOManagerForDevice> manager;
             {
                 std::unique_lock<std::mutex> lock(this->mut_dev); /* LOCK */
                 manager = this->bind_io_manager_device.lock();
@@ -102,7 +102,7 @@ namespace vuprs
             PARAM_CHECK(this->is_io_manager_bind, "fpga", " FPGA file manager is NULL.");
             PARAM_CHECK(reg_num > 0, "fpga", " No registers read or written.");
             PARAM_CHECK(is_read || io_value->size() == static_cast<size_t>(reg_num), "fpga", " mul_read_value.size() != register count to read.");
-            std::shared_ptr<vuprs::FPGA_IOManagerForDevice> manager;
+            std::shared_ptr<FPGA_IOManagerForDevice> manager;
             {
                 std::unique_lock<std::mutex> lock(this->mut_dev); /* LOCK */
                 manager = this->bind_io_manager_device.lock();
@@ -122,7 +122,7 @@ namespace vuprs
         bool EventIO(uint32_t *read_value)
         {
             PARAM_CHECK(this->is_io_manager_bind_interrupt, "fpga", " FPGA event file manager is NULL.");
-            std::shared_ptr<vuprs::FPGA_IOManagerForInterrput> manager;
+            std::shared_ptr<FPGA_IOManagerForInterrput> manager;
             *read_value = 0;
             {
                 std::unique_lock<std::mutex> lock(this->mut_event); /* LOCK */
@@ -138,7 +138,7 @@ namespace vuprs
         FPGABus data_bus;
         std::atomic<uint32_t> fpga_address;
         std::atomic<uint32_t> bar_offset;
-        std::vector<vuprs::_DeviceRegisterConfig<REG_SEL_ENUM>> register_table;
+        std::vector<_DeviceRegisterConfig<REG_SEL_ENUM>> register_table;
         mutable std::mutex mut;       /* Global lock */
         mutable std::mutex mut_dev;   /* Device IO manager lock */
         mutable std::mutex mut_event; /* Event IO manager lock */
@@ -169,16 +169,16 @@ namespace vuprs
                 auto registers = obj["register-offset"];
                 for (int i = 0; i < reg_num; i++)
                 {
-                    vuprs::__JsonStringParseINT<uint32_t>(this->register_table[i].offsetVal, registers, this->register_table[i].name, true);
+                    __JsonStringParseINT<uint32_t>(this->register_table[i].offsetVal, registers, this->register_table[i].name, true);
                 }
                 /* Base Address */
                 uint32_t fpga_address, bar_offset;
-                vuprs::__JsonStringParseINT<uint32_t>(&fpga_address, obj, "fpga-address", true);
-                vuprs::__JsonStringParseINT<uint32_t>(&bar_offset, obj, "bar-offset", true);
+                __JsonStringParseINT<uint32_t>(&fpga_address, obj, "fpga-address", true);
+                __JsonStringParseINT<uint32_t>(&bar_offset, obj, "bar-offset", true);
                 this->fpga_address = fpga_address;
                 this->bar_offset = bar_offset;
-                vuprs::__JsonParseString(&this->control_device_filename, obj, "control-device-file", true);
-                vuprs::__JsonParseString(&this->event_device_filename, obj, "event-device-file", false); /* event is not required for all devices */
+                __JsonParseString(&this->control_device_filename, obj, "control-device-file", true);
+                __JsonParseString(&this->event_device_filename, obj, "event-device-file", false); /* event is not required for all devices */
             }
             return true;
         }
@@ -194,8 +194,8 @@ namespace vuprs
         {
             {
                 std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
-                this->control_bus = vuprs::FPGABus::AXI_LITE;
-                this->data_bus = vuprs::FPGABus::AXI_STREAM;
+                this->control_bus = FPGABus::AXI_LITE;
+                this->data_bus = FPGABus::AXI_STREAM;
                 this->fpga_address = 0;
                 this->bar_offset = 0;
                 this->config_done = false;
@@ -229,13 +229,13 @@ namespace vuprs
         }
 
         /** @brief Bind FPGA file manager. */
-        bool BindFPGAFileManager(std::shared_ptr<vuprs::FPGA_IOManagerForDevice> io_manager)
+        bool BindFPGAFileManager(std::shared_ptr<FPGA_IOManagerForDevice> io_manager)
         {
             if (!io_manager)
             {
                 return false;
             }
-            std::shared_ptr<vuprs::FPGA_IOManagerForDevice> manager;
+            std::shared_ptr<FPGA_IOManagerForDevice> manager;
             {
                 std::unique_lock<std::mutex> lock(this->mut_dev); /* LOCK */
                 manager = this->bind_io_manager_device.lock();
@@ -254,13 +254,13 @@ namespace vuprs
         }
 
         /** @brief Bind FPGA file manager (for interrupt). */
-        bool BindFPGAFileManager_Interrupt(std::shared_ptr<vuprs::FPGA_IOManagerForInterrput> ioManager_interrupt)
+        bool BindFPGAFileManager_Interrupt(std::shared_ptr<FPGA_IOManagerForInterrput> ioManager_interrupt)
         {
             if (!ioManager_interrupt)
             {
                 return false;
             }
-            std::shared_ptr<vuprs::FPGA_IOManagerForInterrput> manager;
+            std::shared_ptr<FPGA_IOManagerForInterrput> manager;
             {
                 std::unique_lock<std::mutex> lock(this->mut_event); /* LOCK */
                 manager = this->bind_io_manager_interrput.lock();
@@ -634,7 +634,7 @@ namespace vuprs
         bool SetInterruptTimeout(uint32_t timeout_ms)
         {
             PARAM_CHECK(this->is_io_manager_bind_interrupt, "fpga", " FPGA event file manager is NULL.");
-            std::shared_ptr<vuprs::FPGA_IOManagerForInterrput> manager;
+            std::shared_ptr<FPGA_IOManagerForInterrput> manager;
             {
                 std::unique_lock<std::mutex> lock(this->mut_event); /* LOCK */
                 manager = this->bind_io_manager_interrput.lock();
@@ -670,11 +670,11 @@ namespace vuprs
     {
     private:
         std::atomic<bool> is_io_manager_bind;
-        std::weak_ptr<vuprs::FPGA_IOManagerForMemory> bind_io_manager_h2c;
-        std::weak_ptr<vuprs::FPGA_IOManagerForMemory> bind_io_manager_c2h;
+        std::weak_ptr<FPGA_IOManagerForMemory> bind_io_manager_h2c;
+        std::weak_ptr<FPGA_IOManagerForMemory> bind_io_manager_c2h;
         std::string h2c_control_device_filename, c2h_control_device_filename;
 
-        bool BufferIO(uint32_t offset, vuprs::AlignedBufferDMA *buffer, uint64_t transfer_byte_size, bool is_read)
+        bool BufferIO(uint32_t offset, AlignedBufferDMA *buffer, uint64_t transfer_byte_size, bool is_read)
         {
             /* Security Check */
             PARAM_CHECK(this->is_io_manager_bind, "fpga", " FPGA file manager is NULL.");
@@ -691,7 +691,7 @@ namespace vuprs
             {
                 RUNTIME_CHECK(buffer->ensure_capacity(transfer_byte_size),
                               "fpga", " Cannot allocate buffer.");
-                std::shared_ptr<vuprs::FPGA_IOManagerForMemory> c2h_manager;
+                std::shared_ptr<FPGA_IOManagerForMemory> c2h_manager;
                 {
                     std::unique_lock<std::mutex> lock(this->mut_c2h); /* LOCK */
                     c2h_manager = this->bind_io_manager_c2h.lock();
@@ -700,7 +700,7 @@ namespace vuprs
             }
             else
             {
-                std::shared_ptr<vuprs::FPGA_IOManagerForMemory> h2c_manager;
+                std::shared_ptr<FPGA_IOManagerForMemory> h2c_manager;
                 {
                     std::unique_lock<std::mutex> lock(this->mut_h2c); /* LOCK */
                     h2c_manager = this->bind_io_manager_h2c.lock();
@@ -719,7 +719,7 @@ namespace vuprs
             uint32_t target_offset = offset + this->fpga_address;
             if (is_read)
             {
-                std::shared_ptr<vuprs::FPGA_IOManagerForMemory> c2h_manager;
+                std::shared_ptr<FPGA_IOManagerForMemory> c2h_manager;
                 {
                     std::unique_lock<std::mutex> lock(this->mut_c2h); /* LOCK */
                     c2h_manager = this->bind_io_manager_c2h.lock();
@@ -728,7 +728,7 @@ namespace vuprs
             }
             else
             {
-                std::shared_ptr<vuprs::FPGA_IOManagerForMemory> h2c_manager;
+                std::shared_ptr<FPGA_IOManagerForMemory> h2c_manager;
                 {
                     std::unique_lock<std::mutex> lock(this->mut_h2c); /* LOCK */
                     h2c_manager = this->bind_io_manager_h2c.lock();
@@ -752,10 +752,10 @@ namespace vuprs
         {
             std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
             uint32_t fpga_address, max_capacity_kB;
-            vuprs::__JsonStringParseINT<uint32_t>(&fpga_address, obj, "fpga-address", true);
-            vuprs::__JsonStringParseINT<uint32_t>(&max_capacity_kB, obj, "memory-capacity-kilobytes", true);
-            vuprs::__JsonParseString(&this->h2c_control_device_filename, obj, "h2c-device-file", true);
-            vuprs::__JsonParseString(&this->c2h_control_device_filename, obj, "c2h-device-file", true);
+            __JsonStringParseINT<uint32_t>(&fpga_address, obj, "fpga-address", true);
+            __JsonStringParseINT<uint32_t>(&max_capacity_kB, obj, "memory-capacity-kilobytes", true);
+            __JsonParseString(&this->h2c_control_device_filename, obj, "h2c-device-file", true);
+            __JsonParseString(&this->c2h_control_device_filename, obj, "c2h-device-file", true);
             this->fpga_address = fpga_address;
             this->max_capacity_kB = max_capacity_kB;
             return true;
@@ -766,7 +766,7 @@ namespace vuprs
         {
             {
                 std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
-                this->data_bus = vuprs::FPGABus::AXI_FULL;
+                this->data_bus = FPGABus::AXI_FULL;
                 this->fpga_address = 0;
                 this->max_capacity_kB = 1;
                 this->config_done = false;
@@ -805,15 +805,15 @@ namespace vuprs
         }
 
         /** @brief Bind FPGA file manager. */
-        bool BindFPGAFileManager(std::shared_ptr<vuprs::FPGA_IOManagerForMemory> io_manager_h2c,
-                                 std::shared_ptr<vuprs::FPGA_IOManagerForMemory> io_manager_c2h)
+        bool BindFPGAFileManager(std::shared_ptr<FPGA_IOManagerForMemory> io_manager_h2c,
+                                 std::shared_ptr<FPGA_IOManagerForMemory> io_manager_c2h)
         {
             if (io_manager_h2c == nullptr || io_manager_c2h == nullptr)
             {
                 return false;
             }
-            std::shared_ptr<vuprs::FPGA_IOManagerForMemory> current_h2c;
-            std::shared_ptr<vuprs::FPGA_IOManagerForMemory> current_c2h;
+            std::shared_ptr<FPGA_IOManagerForMemory> current_h2c;
+            std::shared_ptr<FPGA_IOManagerForMemory> current_c2h;
             {
                 std::unique_lock<std::mutex> lock(this->mut_h2c); /* LOCK */
                 current_h2c = this->bind_io_manager_h2c.lock();
@@ -868,7 +868,7 @@ namespace vuprs
          *
          * @throw std::runtime_error
          */
-        bool ReadMemory(vuprs::AlignedBufferDMA *buffer, uint32_t offset, uint64_t transfer_byte_size)
+        bool ReadMemory(AlignedBufferDMA *buffer, uint32_t offset, uint64_t transfer_byte_size)
         {
             return this->BufferIO(offset, buffer, transfer_byte_size, true);
         }
@@ -886,7 +886,7 @@ namespace vuprs
          *
          * @throw std::runtime_error
          */
-        bool WriteMemory(vuprs::AlignedBufferDMA *buffer, uint32_t offset, uint64_t transfer_byte_size)
+        bool WriteMemory(AlignedBufferDMA *buffer, uint32_t offset, uint64_t transfer_byte_size)
         {
             return this->BufferIO(offset, buffer, transfer_byte_size, false);
         }

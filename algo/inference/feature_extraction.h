@@ -14,12 +14,12 @@ namespace vuprs
 
     inline double mel2f(double mel) { return 700.0 * (pow(10.0, mel / 2595.0) - 1.0); }
 
-    inline Eigen::Matrix<double, -1, 1> f2mel(const Eigen::Matrix<double, -1, 1> &f)
+    inline Eigen::VectorXd f2mel(const Eigen::VectorXd &f)
     {
         return 2595.0 * (f.array() / 700.0 + 1.0).log10();
     }
 
-    inline Eigen::Matrix<double, -1, 1> mel2f(const Eigen::Matrix<double, -1, 1> &mel)
+    inline Eigen::VectorXd mel2f(const Eigen::VectorXd &mel)
     {
         return (700.0 * ((mel.array() / 2595.0 * std::log(10.0)).exp() - 1.0)).matrix();
     }
@@ -41,10 +41,10 @@ namespace vuprs
         uint32_t N;                                          /* sampling points: N */
         uint32_t K;                                          /* mel filter count */
         uint32_t L;                                          /* output MFCC dimension */
-        Eigen::Matrix<double, -1, -1> filters;               /* K x (N / 2 + 1) matrix, each row of the matrix is a mel filter */
-        Eigen::Matrix<double, -1, -1> dct_matrix;            /* (L + 1) x K, reserve for dct */
+        Eigen::MatrixXd filters;                             /* K x (N / 2 + 1) matrix, each row of the matrix is a mel filter */
+        Eigen::MatrixXd dct_matrix;                          /* (L + 1) x K, reserve for dct */
         std::vector<MelFilterDescriptor> filter_descriptors; /* K x 1, corrsponding to the filters */
-        vuprs::FFTWManagerComplex fft_manager;
+        FFTWManagerComplex fft_manager;
 
     public:
         MelFilterBank() : filter_first_alloc(true),
@@ -77,8 +77,8 @@ namespace vuprs
                                  uint32_t K,
                                  uint32_t L);
 
-        Eigen::Matrix<double, -1, -1> &filter() { return this->filters; }
-        Eigen::Matrix<double, 1, -1> operator[](size_t idx) { return this->filters.row(idx); }
+        Eigen::MatrixXd &filter() { return this->filters; }
+        Eigen::RowVectorXd operator[](size_t idx) { return this->filters.row(idx); }
 
         /**
          * @brief Compute mel band energy.
@@ -92,7 +92,7 @@ namespace vuprs
          *
          * @retval mel filter band energy of the signal.
          */
-        Eigen::Matrix<double, -1, 1> ComputeBandEnergy(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &signal, bool log = false) const;
+        Eigen::VectorXd ComputeBandEnergy(const Eigen::VectorXcd &signal, bool log = false) const;
 
         /**
          * @brief Compute MFCC.
@@ -113,10 +113,10 @@ namespace vuprs
          * @retval if \p include0 == true, the output is completed MFCC (size = L x 1).
          * @retval if \p include0 == false, the output part MFCC (element 0 is deleted, size = L x 1).
          */
-        Eigen::Matrix<double, -1, 1> ComputeMFCC(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &signal,
-                                                 bool include0 = false,
-                                                 bool freq_domain = true,
-                                                 vuprs::WindowType w_type = vuprs::WindowType::SIG_WINDOW__HANN);
+        Eigen::VectorXd ComputeMFCC(const Eigen::VectorXcd &signal,
+                                    bool include0 = false,
+                                    bool freq_domain = true,
+                                    WindowType w_type = WindowType::SIG_WINDOW__HANN);
 
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     };
@@ -133,19 +133,19 @@ namespace vuprs
         bool flushed;
         bool signal_average_set;
         double signal_average;
-        double frame_time_ms;                              /* time per frame (ms) */
-        double f_l;                                        /* frequency range (lower) */
-        double f_u;                                        /* frequency range (upper) */
-        uint32_t N;                                        /* signal points per frame */
-        uint32_t pool_size;                                /* pool size */
-        uint32_t frames;                                   /* feature frames */
-        uint32_t dims;                                     /* feature dims */
-        uint32_t circular_ptr;                             /* alway point to newly data */
-        uint32_t total_frames_processed;                   /* total frames written to pool */
-        Eigen::Matrix<double, -1, -1> extract_tensor_pool; /* extract tensor pool (frame X dim) */
+        double frame_time_ms;                /* time per frame (ms) */
+        double f_l;                          /* frequency range (lower) */
+        double f_u;                          /* frequency range (upper) */
+        uint32_t N;                          /* signal points per frame */
+        uint32_t pool_size;                  /* pool size */
+        uint32_t frames;                     /* feature frames */
+        uint32_t dims;                       /* feature dims */
+        uint32_t circular_ptr;               /* alway point to newly data */
+        uint32_t total_frames_processed;     /* total frames written to pool */
+        Eigen::MatrixXd extract_tensor_pool; /* extract tensor pool (frame X dim) */
         MelFilterBank mel;
 
-        void InputFrameSignal(const Eigen::Matrix<double, -1, 1> &frame_signal, double fs);
+        void InputFrameSignal(const Eigen::VectorXd &frame_signal, double fs);
 
     public:
         SignalExtractor() : first_alloc(true),
@@ -191,7 +191,7 @@ namespace vuprs
          * @param signal Time domain signal.
          * @param fs Sampling frequency for this signal.
          */
-        void InputSignal(const Eigen::Matrix<double, -1, 1> &signal, double fs);
+        void InputSignal(const Eigen::VectorXd &signal, double fs);
 
         /**
          * @brief Get number of samples of one frame at the given sampling

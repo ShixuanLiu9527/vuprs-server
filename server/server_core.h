@@ -61,7 +61,7 @@ namespace vuprs
         ServerCore(const ServerCore &) = delete;
         ServerCore &operator=(const ServerCore &) = delete;
 
-        void InitSystemConfigFiles(const vuprs::SystemConfigFiles &config);
+        void InitSystemConfigFiles(const SystemConfigFiles &config);
         bool ConfigDone() const { return this->config_done_; }
         std::shared_ptr<spdlog::logger> Logger() const { return this->server_logger_; }
         bool Run();

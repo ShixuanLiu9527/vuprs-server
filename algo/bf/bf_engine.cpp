@@ -6,9 +6,20 @@
 #include "algo/bf/bf_algo.h"
 #include "fpga/fpga_data_conversion.h"
 
+namespace
+{
+    /** @brief Worker chunks actually used by the shared engine pool. */
+    int EffectiveWorkerCount(const std::shared_ptr<vuprs::ThreadPool> &pool)
+    {
+        const int requested = static_cast<int>(pool->Size());
+        const int max_workers = static_cast<int>(vuprs::DefaultThreadPoolSize());
+        return std::max(1, std::min(requested, max_workers));
+    }
+}
+
 vuprs::BeamFormingEngine::BeamFormingEngine()
 {
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(std::thread::hardware_concurrency());
+    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
     this->ResetAll();
 }
 
@@ -53,7 +64,7 @@ void vuprs::BeamFormingEngine::GetZeroFIRCoefficients(std::vector<std::vector<do
 bool vuprs::BeamFormingEngine::SolveFIRCoefficients(double fs, std::vector<std::vector<double>> *coefficients)
 {
     RUNTIME_CHECK(coefficients != nullptr, "bf", "Coefficient output cannot be NULL");
-    Eigen::Matrix<Eigen::dcomplex, -1, -1> response;
+    Eigen::MatrixXcd response;
     this->GetFIRExpectedFrequencyResponse(&response, true);
     if (!this->fir_.SolveCoeffUseExpectedFrequencyResponse(response, fs))
         return false;
@@ -68,9 +79,9 @@ double vuprs::BeamFormingEngine::MaxAbsoluteFIRCoefficient() const
 
 vuprs::BeamFormingEngine::~BeamFormingEngine()
 {
-    vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>>().swap(this->mean_cov_matrix);
-    vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>>().swap(this->estimate_cov_matrix);
-    vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>>().swap(this->scan_weight_cache);
+    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->mean_cov_matrix);
+    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->estimate_cov_matrix);
+    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->scan_weight_cache);
 }
 
 void vuprs::BeamFormingEngine::SetStrategy(std::unique_ptr<BeamFormingAlgo> strategy)
@@ -178,7 +189,7 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
     /* - Phase 1: mean_cov[i] = a * x_i * x_i.H + (1 - a) * mean_cov[i], where x_i is the i-th column of the snapshot signal matrix. -*/
     /* - Each chunk keeps one preallocated M x M scratch matrix so the bin loop performs no heap allocation. - */
     int M = this->snap_signal_matrix_freq_domain.rows();
-    int n_chunks = std::max(1, std::min(std::max(1, static_cast<int>(std::thread::hardware_concurrency())), data_points));
+    int n_chunks = std::max(1, std::min(EffectiveWorkerCount(this->thread_pool), data_points));
     int chunk_size = (data_points + n_chunks - 1) / n_chunks;
     if (static_cast<int>(this->covariance_update_scratch.size()) != n_chunks)
     {
@@ -202,7 +213,7 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
             futures.emplace_back(this->thread_pool->enqueue(
                 [this, c, start, end]()
                 {
-                    Eigen::Matrix<Eigen::dcomplex, -1, -1> &xcov = this->covariance_update_scratch[c]; /* cov matrix for each frequency band */
+                    Eigen::MatrixXcd &xcov = this->covariance_update_scratch[c]; /* cov matrix for each frequency band */
                     for (int i = start; i < end; i++)
                     {
                         xcov.noalias() = this->snap_signal_matrix_freq_domain.col(i) *
@@ -289,9 +300,9 @@ void vuprs::BeamFormingEngine::UpdateWorkBinRange()
         this->work_bin_hi = f_total - 1;
         return;
     }
-    /* Cover the FIR bandpass transition band (10 bins) so no bin with non-zero gain is skipped. */
+    /* Cover the FIR bandpass transition band so no bin with non-zero gain is skipped. */
     double df = this->fs / static_cast<double>(this->signal_points);
-    double pad = 10.0 * df;
+    double pad = FIR_BANDPASS_TRANSITION_BINS * df;
     double f_lo = (this->work_freq_lo > 0.0) ? std::max(0.0, this->work_freq_lo - pad) : 0.0;
     double f_hi = (this->work_freq_hi > 0.0) ? std::min(this->fs / 2.0, this->work_freq_hi + pad)
                                              : this->fs / 2.0;
@@ -328,12 +339,12 @@ void vuprs::BeamFormingEngine::ResetCovarianceMatrices()
     this->estimate_cov_matrix.shrink_to_fit();
 }
 
-void vuprs::BeamFormingEngine::GetWeightVectorValues(Eigen::Matrix<Eigen::dcomplex, -1, -1> *dst) const
+void vuprs::BeamFormingEngine::GetWeightVectorValues(Eigen::MatrixXcd *dst) const
 {
     *dst = this->result_weight_vectors;
 }
 
-void vuprs::BeamFormingEngine::GetFIRExpectedFrequencyResponse(Eigen::Matrix<Eigen::dcomplex, -1, -1> *dst, bool consider_predelay) const
+void vuprs::BeamFormingEngine::GetFIRExpectedFrequencyResponse(Eigen::MatrixXcd *dst, bool consider_predelay) const
 {
     RUNTIME_CHECK(dst, "bf", "Destination cannot be NULL");
     RUNTIME_CHECK(!this->is_signal_empty, "bf", "No signal input");
@@ -460,9 +471,9 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
     /* M updates make the covariance full rank; switch to the high-resolution Capon spectrum. */
     const bool use_capon = snapshot.update_count >= M;
     /* Reuse per-call accumulators (single scan caller at a time). */
-    Eigen::Matrix<double, 1, -1> &total_power = this->scan_total_power; /* Total power for each scan position */
+    Eigen::RowVectorXd &total_power = this->scan_total_power; /* Total power for each scan position */
     if (total_power.cols() != k)
-        total_power = Eigen::Matrix<double, 1, -1>::Zero(k);
+        total_power = Eigen::RowVectorXd::Zero(k);
     else
         total_power.setZero();
     if (f_count > 0)
@@ -484,12 +495,12 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             /* GetTimeDelay() returns +p.u/c; the beamformer uses tau = -p.u/c. */
             this->scan_timedelay = -this->array.GetTimeDelay(alt, az, wave_velocity);
             this->scan_weight_cache.resize(f_count);
-            Eigen::Matrix<double, -1, -1> angles(M, k);
+            Eigen::MatrixXd angles(M, k);
             for (int i = 0; i < f_count; i++)
             {
                 double f = snapshot.frequency_list(i);
                 angles = -2.0 * PI * f * this->scan_timedelay;
-                Eigen::Matrix<Eigen::dcomplex, -1, -1> weights(M, k);
+                Eigen::MatrixXcd weights(M, k);
                 weights.real() = angles.array().cos().matrix();
                 weights.imag() = angles.array().sin().matrix();
                 this->scan_weight_cache[i] = std::move(weights);
@@ -506,20 +517,32 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
         /* - CBF:   power(f, s) = W^H R W / M^2; - */
         /* - Capon: power(f, s) = 1 / (W^H R^-1 W), falling back to CBF per bin. - */
         /* - Each chunk accumulates into a reused buffer, then a single reduction is done. - */
-        int n_chunks = std::min(std::max(1, static_cast<int>(std::thread::hardware_concurrency())), f_count);
+        int n_chunks = std::min(EffectiveWorkerCount(this->thread_pool), f_count);
         int chunk_size = (f_count + n_chunks - 1) / n_chunks;
         if (static_cast<int>(this->scan_partial_power.size()) != n_chunks)
             this->scan_partial_power.resize(n_chunks);
         if (static_cast<int>(this->scan_rw_scratch.size()) != n_chunks)
             this->scan_rw_scratch.resize(n_chunks);
+        if (static_cast<int>(this->scan_eig_solver_cache.size()) != n_chunks)
+            this->scan_eig_solver_cache.resize(n_chunks);
+        if (static_cast<int>(this->scan_ldlt_cache.size()) != n_chunks)
+            this->scan_ldlt_cache.resize(n_chunks);
+        if (static_cast<int>(this->scan_loaded_scratch.size()) != n_chunks)
+            this->scan_loaded_scratch.resize(n_chunks);
+        if (static_cast<int>(this->scan_denominator_scratch.size()) != n_chunks)
+            this->scan_denominator_scratch.resize(n_chunks);
         for (int c = 0; c < n_chunks; c++)
         {
             if (this->scan_partial_power[c].cols() != k)
-                this->scan_partial_power[c] = Eigen::Matrix<double, 1, -1>::Zero(k);
+                this->scan_partial_power[c] = Eigen::RowVectorXd::Zero(k);
             else
                 this->scan_partial_power[c].setZero();
             if (this->scan_rw_scratch[c].rows() != M || this->scan_rw_scratch[c].cols() != k)
                 this->scan_rw_scratch[c].resize(M, k);
+            if (this->scan_loaded_scratch[c].rows() != M || this->scan_loaded_scratch[c].cols() != M)
+                this->scan_loaded_scratch[c].resize(M, M);
+            if (this->scan_denominator_scratch[c].cols() != k)
+                this->scan_denominator_scratch[c] = Eigen::RowVectorXd::Zero(k);
         }
         std::vector<std::future<void>> futures;
         futures.reserve(n_chunks);
@@ -534,33 +557,36 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             futures.emplace_back(this->thread_pool->enqueue(
                 [this, c, start, end, &snapshot, use_capon, M]()
                 {
-                    Eigen::Matrix<double, 1, -1> &acc = this->scan_partial_power[c];
-                    Eigen::Matrix<Eigen::dcomplex, -1, -1> &RW = this->scan_rw_scratch[c];
+                    Eigen::RowVectorXd &acc = this->scan_partial_power[c];
+                    Eigen::MatrixXcd &RW = this->scan_rw_scratch[c];
+                    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &eig = this->scan_eig_solver_cache[c];
+                    Eigen::LDLT<Eigen::MatrixXcd> &ldlt = this->scan_ldlt_cache[c];
+                    Eigen::MatrixXcd &R_loaded = this->scan_loaded_scratch[c];
+                    Eigen::RowVectorXd &denominator = this->scan_denominator_scratch[c];
                     for (int i = start; i < end; i++)
                     {
-                        const Eigen::Matrix<Eigen::dcomplex, -1, -1> &R = snapshot.covariance[i];
-                        const Eigen::Matrix<Eigen::dcomplex, -1, -1> &W = this->scan_weight_cache[i];
-                        Eigen::Matrix<double, 1, -1> power;
+                        const Eigen::MatrixXcd &R = snapshot.covariance[i];
+                        const Eigen::MatrixXcd &W = this->scan_weight_cache[i];
                         bool capon_ok = false;
                         if (use_capon)
                         {
                             /* Diagonal loading caps the condition number at 1e3. */
-                            Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> eig(R);
+                            eig.compute(R);
                             if (eig.info() == Eigen::Success)
                             {
                                 const double lambda_max = eig.eigenvalues().maxCoeff();
                                 const double lambda_min = eig.eigenvalues().minCoeff();
                                 const double load = std::max(0.0, lambda_max / 1e3 - lambda_min);
-                                Eigen::Matrix<Eigen::dcomplex, -1, -1> R_inv =
-                                    (R + load * Eigen::Matrix<Eigen::dcomplex, -1, -1>::Identity(M, M)).inverse();
-                                if (R_inv.allFinite())
+                                R_loaded = R;
+                                R_loaded.diagonal().array() += load;
+                                ldlt.compute(R_loaded);
+                                if (ldlt.info() == Eigen::Success)
                                 {
-                                    RW.noalias() = R_inv * W;
-                                    Eigen::Matrix<double, 1, -1> denominator =
-                                        (W.array().conjugate() * RW.array()).colwise().sum().real();
-                                    if ((denominator.array() > 0.0).all())
+                                    RW.noalias() = ldlt.solve(W);
+                                    denominator = (W.array().conjugate() * RW.array()).colwise().sum().real();
+                                    if (RW.allFinite() && (denominator.array() > 0.0).all())
                                     {
-                                        power = (1.0 / denominator.array()).matrix();
+                                        acc += (1.0 / denominator.array()).matrix();
                                         capon_ok = true;
                                     }
                                 }
@@ -569,10 +595,9 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                         if (!capon_ok)
                         {
                             RW.noalias() = R * W;
-                            power = (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() /
-                                    ((double)M * (double)M);
+                            acc += (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() /
+                                   ((double)M * (double)M);
                         }
-                        acc += power;
                     }
                 }));
         }
@@ -613,7 +638,8 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
     /* - for DC response */
     this->result_weight_vectors.col(0).setZero();
     /* - for Nyquist frequency */
-    this->result_weight_vectors.col(num_freqs - 1) = this->steering_vectors.col(num_freqs - 1) / M;
+    this->result_weight_vectors.col(num_freqs - 1) =
+        CBFWeight(this->steering_vectors.col(num_freqs - 1), M);
     this->result_weight_vectors.col(num_freqs - 1).imag().setZero();
     if (num_freqs <= 2)
         return;
@@ -639,12 +665,11 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
     if (this->covariance_update_count < M)
     {
         for (int i = bin_lo; i <= bin_hi; ++i)
-            this->result_weight_vectors.col(i) = this->steering_vectors.col(i) / M;
+            this->result_weight_vectors.col(i) = CBFWeight(this->steering_vectors.col(i), M);
         return;
     }
     /* Chunk iteration (never spawn more chunks than bins, and never divide by zero). */
-    unsigned hw = std::max(1u, std::thread::hardware_concurrency());
-    int chunk_number = std::min<int>(static_cast<int>(hw), bin_count);
+    int chunk_number = std::min(EffectiveWorkerCount(this->thread_pool), bin_count);
     int chunk_size = (bin_count + chunk_number - 1) / chunk_number;
     std::vector<std::future<void>> futures;
     futures.reserve(chunk_number);
@@ -672,7 +697,8 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
                     catch (...)
                     {
                         /* Fall back to CBF weights at this frequency. */
-                        this->result_weight_vectors.col(global_idx) = this->steering_vectors.col(global_idx) / M;
+                        this->result_weight_vectors.col(global_idx) =
+                            CBFWeight(this->steering_vectors.col(global_idx), M);
                     }
                 }
             }));
@@ -685,8 +711,8 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
                                            : 1;
     if (smooth_bins > 1)
     {
-        Eigen::Matrix<Eigen::dcomplex, -1, -1> smoothed = this->result_weight_vectors;
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> sum(M);
+        Eigen::MatrixXcd smoothed = this->result_weight_vectors;
+        Eigen::VectorXcd sum(M);
         const int half = smooth_bins / 2;
         for (int i = bin_lo; i <= bin_hi; ++i)
         {

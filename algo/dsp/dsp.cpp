@@ -160,8 +160,8 @@ void vuprs::FFTWManagerComplex::DoDFT(const void *input, void *output)
                 this->fft_points * sizeof(std::complex<double>));
 }
 
-void vuprs::FFT(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &input_data,
-                Eigen::Matrix<Eigen::dcomplex, -1, 1> *output_data,
+void vuprs::FFT(const Eigen::VectorXcd &input_data,
+                Eigen::VectorXcd *output_data,
                 bool inverse)
 {
     uint64_t data_size = input_data.rows();
@@ -283,7 +283,7 @@ void vuprs::CutTheFirstHalf(std::vector<std::complex<double>> *input_data)
     input_data->resize(size / 2 + 1);
 }
 
-void vuprs::CutTheFirstHalf(Eigen::Matrix<Eigen::dcomplex, -1, 1> *input_data)
+void vuprs::CutTheFirstHalf(Eigen::VectorXcd *input_data)
 {
     PARAM_CHECK(input_data != nullptr, "dsp", " Input data is null.");
     int size = input_data->rows();
@@ -320,7 +320,7 @@ void vuprs::CompleteConjugateSymmetric(std::vector<std::complex<double>> *input_
     (*input_data)[0].imag(0.0);
 }
 
-void vuprs::CompleteConjugateSymmetric(Eigen::Matrix<Eigen::dcomplex, -1, 1> *input_data)
+void vuprs::CompleteConjugateSymmetric(Eigen::VectorXcd *input_data)
 {
     int halfSize = input_data->rows(); /* N / 2 + 1 */
     if (halfSize <= 2)
@@ -335,13 +335,13 @@ void vuprs::CompleteConjugateSymmetric(Eigen::Matrix<Eigen::dcomplex, -1, 1> *in
     (*input_data)(0).imag(0.0);            /* x(0).imag = 0 */
 }
 
-void vuprs::CompleteSymmetric(Eigen::Matrix<double, -1, 1> *input_data)
+void vuprs::CompleteSymmetric(Eigen::VectorXd *input_data)
 {
     int halfSize = input_data->rows(); /* N / 2 + 1 */
     if (halfSize <= 2)
         return;
     int fullSize = 2 * (halfSize - 1);
-    Eigen::Matrix<double, -1, 1> original = *input_data;
+    Eigen::VectorXd original = *input_data;
     input_data->conservativeResize(fullSize);
     for (int i = 1; i < halfSize - 1; i++)
     {
@@ -349,9 +349,9 @@ void vuprs::CompleteSymmetric(Eigen::Matrix<double, -1, 1> *input_data)
     }
 }
 
-Eigen::Matrix<Eigen::dcomplex, -1, 1> vuprs::GenerateComplexFrequencyList(int data_number, double fs)
+Eigen::VectorXcd vuprs::GenerateComplexFrequencyList(int data_number, double fs)
 {
-    Eigen::Matrix<Eigen::dcomplex, -1, 1> retVector;
+    Eigen::VectorXcd retVector;
     int frequencyNumber = data_number / 2 + 1;
     retVector.resize(frequencyNumber, 1);
     retVector.setZero();
@@ -363,9 +363,9 @@ Eigen::Matrix<Eigen::dcomplex, -1, 1> vuprs::GenerateComplexFrequencyList(int da
     return retVector;
 }
 
-Eigen::Matrix<double, -1, 1> vuprs::GenerateRealFrequencyList(int data_number, double fs)
+Eigen::VectorXd vuprs::GenerateRealFrequencyList(int data_number, double fs)
 {
-    Eigen::Matrix<double, -1, 1> retVector;
+    Eigen::VectorXd retVector;
     int frequencyNumber = data_number / 2 + 1;
     retVector.resize(frequencyNumber, 1);
     retVector.setZero();
@@ -377,9 +377,9 @@ Eigen::Matrix<double, -1, 1> vuprs::GenerateRealFrequencyList(int data_number, d
     return retVector;
 }
 
-Eigen::Matrix<double, -1, 1> vuprs::GetWindow(vuprs::WindowType type, int signal_length)
+Eigen::VectorXd vuprs::GetWindow(vuprs::WindowType type, int signal_length)
 {
-    Eigen::Matrix<double, -1, 1> w(signal_length);
+    Eigen::VectorXd w(signal_length);
 
     switch (type)
     {
@@ -420,7 +420,7 @@ Eigen::Matrix<double, -1, 1> vuprs::GetWindow(vuprs::WindowType type, int signal
     return w;
 }
 
-void vuprs::ApplyBandpassWindow(Eigen::Matrix<Eigen::dcomplex, -1, 1> *Hd,
+void vuprs::ApplyBandpassWindow(Eigen::VectorXcd *Hd,
                                 double f_low,
                                 double f_high,
                                 double fs,

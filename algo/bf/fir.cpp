@@ -13,7 +13,7 @@ vuprs::FIRCalculator::FIRCalculator()
     this->freq_range_u = 1000000.0;
     this->last_signal_points = 0;
     this->config_done = false;
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(std::thread::hardware_concurrency());
+    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
 }
 
 void vuprs::FIRCalculator::SetThreadPool(std::shared_ptr<vuprs::ThreadPool> pool)
@@ -72,7 +72,7 @@ void vuprs::FIRCalculator::SetFrequencyRange(double lo, double hi)
     this->freq_range_u = hi;
 }
 
-bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &response,
+bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::MatrixXcd &response,
                                                                   double fs)
 {
     PARAM_CHECK(this->config_done, "bf", " Config not complete.");
@@ -95,16 +95,16 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
     {
         manager.SetParameters(N, false); /* set to: N & ifft */
     }
-    /* Raised-cosine bandpass transition: 40 DFT bins (same as the simulation default). */
-    const double bandpass_transition = 40.0 * fs / static_cast<double>(N);
+    /* Raised-cosine bandpass transition (same width as the simulation default). */
+    const double bandpass_transition = FIR_BANDPASS_TRANSITION_BINS * fs / static_cast<double>(N);
     for (int i = 0; i < M; i++)
     {
         futures.emplace_back(this->thread_pool->enqueue(
             [&, i]()
             {
-                Eigen::Matrix<Eigen::dcomplex, -1, 1> Hd = response.row(i).transpose();
+                Eigen::VectorXcd Hd = response.row(i).transpose();
                 /* Response row i is already the coefficient bank of ADC channel i. */
-                Eigen::Matrix<Eigen::dcomplex, -1, 1> h(N, 1);
+                Eigen::VectorXcd h(N, 1);
                 std::vector<double> h_real_vec;
                 /* add filter */
                 vuprs::ApplyBandpassWindow(&Hd,
@@ -119,12 +119,12 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 this->fft_managers[i].DoDFT(Hd.data(), h.data());
                 h /= (double)N;
                 /* Get Real */
-                Eigen::Matrix<double, -1, 1> h_real = h.real();
+                Eigen::VectorXd h_real = h.real();
                 /* IFFT shift */
                 vuprs::ifftshift(&h_real);
                 /* resize to L */
                 Eigen::Index start = (N - this->fir_length) / 2;
-                Eigen::Matrix<double, -1, 1> h_cut = h_real.segment(start, this->fir_length);
+                Eigen::VectorXd h_cut = h_real.segment(start, this->fir_length);
                 /* Add window */
                 vuprs::AddWindow<double>(&h_cut, vuprs::WindowType::SIG_WINDOW__HANN);
                 h_cut.array() -= h_cut.mean(); /* Delete DC gain */

@@ -90,12 +90,12 @@ void vuprs::MelFilterBank::SetFilterParameters(double f_l,
     this->L = L;
 }
 
-Eigen::Matrix<double, -1, 1> vuprs::MelFilterBank::ComputeBandEnergy(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &signal, bool log) const
+Eigen::VectorXd vuprs::MelFilterBank::ComputeBandEnergy(const Eigen::VectorXcd &signal, bool log) const
 {
     PARAM_CHECK(!this->filter_first_alloc, "inference", "Cannot compute band energy from empty filters.");
     PARAM_CHECK(signal.rows() == this->filters.cols(), "inference", "Matrix shape mismatch");
-    Eigen::Matrix<double, -1, 1> power = signal.array().abs2();
-    Eigen::Matrix<double, -1, 1> energy = this->filters * power;
+    Eigen::VectorXd power = signal.array().abs2();
+    Eigen::VectorXd energy = this->filters * power;
     if (log)
     {
         return (energy.array() + 1e-12).log10();
@@ -103,13 +103,13 @@ Eigen::Matrix<double, -1, 1> vuprs::MelFilterBank::ComputeBandEnergy(const Eigen
     return energy;
 }
 
-Eigen::Matrix<double, -1, 1> vuprs::MelFilterBank::ComputeMFCC(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &signal,
-                                                               bool include0,
-                                                               bool freq_domain,
-                                                               vuprs::WindowType w_type)
+Eigen::VectorXd vuprs::MelFilterBank::ComputeMFCC(const Eigen::VectorXcd &signal,
+                                                  bool include0,
+                                                  bool freq_domain,
+                                                  vuprs::WindowType w_type)
 {
-    Eigen::Matrix<double, -1, 1> energy;
-    Eigen::Matrix<double, -1, 1> mfcc;
+    Eigen::VectorXd energy;
+    Eigen::VectorXd mfcc;
     if (freq_domain)
     {
         PARAM_CHECK(signal.rows() == this->filters.cols(), "inference", "Matrix shape mismatch");
@@ -121,9 +121,9 @@ Eigen::Matrix<double, -1, 1> vuprs::MelFilterBank::ComputeMFCC(const Eigen::Matr
         /* Apply window to signal */
         Eigen::dcomplex mean = signal.mean();
         /* - average */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> windowed_signal = (signal.array() - mean).matrix();
+        Eigen::VectorXcd windowed_signal = (signal.array() - mean).matrix();
         windowed_signal = vuprs::AddWindow(windowed_signal, w_type);
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> freq_signal(this->N);
+        Eigen::VectorXcd freq_signal(this->N);
         /* FFT */
         this->fft_manager.DoDFT(windowed_signal.data(), freq_signal.data());
         /* Cut first half (frequency in range 0 - fs/2) */
@@ -159,20 +159,20 @@ void vuprs::SignalExtractor::SetParameters(uint32_t dims, uint32_t frames, doubl
     }
 }
 
-void vuprs::SignalExtractor::InputFrameSignal(const Eigen::Matrix<double, -1, 1> &frame_signal, double fs)
+void vuprs::SignalExtractor::InputFrameSignal(const Eigen::VectorXd &frame_signal, double fs)
 {
     uint32_t N = frame_signal.rows();
-    Eigen::Matrix<Eigen::dcomplex, -1, 1> s_complex = (frame_signal.array() - this->signal_average).cast<std::complex<double>>();
+    Eigen::VectorXcd s_complex = (frame_signal.array() - this->signal_average).cast<std::complex<double>>();
     this->mel.SetFilterParameters(this->f_l,
                                   this->f_u,
                                   fs,
                                   N,
                                   this->dims,
                                   this->dims);
-    Eigen::Matrix<double, -1, 1> mfcc = this->mel.ComputeMFCC(s_complex, /* complex signal (set imag part to 0) */
-                                                              false,     /* do not include MFCC[0] */
-                                                              false,     /* time domain */
-                                                              vuprs::WindowType::SIG_WINDOW__HANN);
+    Eigen::VectorXd mfcc = this->mel.ComputeMFCC(s_complex, /* complex signal (set imag part to 0) */
+                                                 false,     /* do not include MFCC[0] */
+                                                 false,     /* time domain */
+                                                 vuprs::WindowType::SIG_WINDOW__HANN);
     this->extract_tensor_pool.col(this->circular_ptr) = mfcc;
     this->circular_ptr++;
     this->circular_ptr %= this->pool_size;
@@ -185,7 +185,7 @@ uint32_t vuprs::SignalExtractor::FrameLengthSamples(double fs) const
     return 2 * N_half_frame;
 }
 
-void vuprs::SignalExtractor::InputSignal(const Eigen::Matrix<double, -1, 1> &signal, double fs)
+void vuprs::SignalExtractor::InputSignal(const Eigen::VectorXd &signal, double fs)
 {
     PARAM_CHECK(fs > 0.0, "inference", "fs must greater than 0.");
     uint32_t N_total = signal.rows();
@@ -205,7 +205,7 @@ void vuprs::SignalExtractor::InputSignal(const Eigen::Matrix<double, -1, 1> &sig
     uint32_t frame_number = (N_total >= N_frame) ? ((N_total - N_frame) / N_half_frame + 1) : 0;
     for (uint32_t i = 0; i < frame_number; ++i)
     {
-        Eigen::Matrix<double, -1, 1> segment_signal = signal.segment(i * N_half_frame, N_frame);
+        Eigen::VectorXd segment_signal = signal.segment(i * N_half_frame, N_frame);
         this->InputFrameSignal(segment_signal, fs);
     }
     /* Mark as flushed once we have enough frames for a full tensor extraction */
@@ -219,7 +219,7 @@ void vuprs::SignalExtractor::GetExtractTensor(Eigen::Matrix<uint8_t, -1, -1> *te
 {
     RUNTIME_CHECK(this->Flushed(), "inference", "Cannot read tensor from extractor (not flushed).");
     tensor->resize(this->dims, this->frames);
-    Eigen::Matrix<double, -1, -1> tensor_d;
+    Eigen::MatrixXd tensor_d;
     if (this->circular_ptr >= this->frames)
     {
         tensor_d = this->extract_tensor_pool.middleCols(this->circular_ptr - this->frames,

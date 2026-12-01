@@ -20,10 +20,10 @@ namespace vuprs
      */
     struct ScanCovarianceSnapshot
     {
-        vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> covariance; /* In-band covariance matrices, size = f_count */
-        Eigen::Matrix<double, -1, 1> frequency_list;                                  /* In-band bin frequencies, size = f_count */
-        double fs;                                                                    /* Sampling frequency at snapshot time */
-        int update_count = 0;                                                         /* Covariance update count at snapshot time, capped at M */
+        aligned_vector<Eigen::MatrixXcd> covariance; /* In-band covariance matrices, size = f_count */
+        Eigen::VectorXd frequency_list;              /* In-band bin frequencies, size = f_count */
+        double fs;                                   /* Sampling frequency at snapshot time */
+        int update_count = 0;                        /* Covariance update count at snapshot time, capped at M */
     };
 
     /**
@@ -38,7 +38,7 @@ namespace vuprs
     private:
         std::unique_ptr<BeamFormingAlgo> strategy_; /* replaceable algorithm (owns only algorithm-specific caches) */
         std::shared_ptr<ThreadPool> thread_pool;    /* Owned fallback; replaced by SetThreadPool() */
-        vuprs::FIRCalculator fir_;                  /* FIR filter bank generated from the beam forming weights */
+        FIRCalculator fir_;                         /* FIR filter bank generated from the beam forming weights */
         double covariance_snap_window_size;
         double adjacent_freq_average_index;
         double adjacent_freq_average_index_1;
@@ -53,35 +53,40 @@ namespace vuprs
         bool is_signal_empty, is_cov_matrix_empty;
         int covariance_update_count = 0; /* Number of UpdateCovarianceMatrix() calls since reset, capped at M (element count); solving is enabled once it reaches M */
         std::mutex mut_scan;
-        Eigen::Matrix<double, -1, -1> scan_timedelay;                                          /* Size: M x numScans, real time delay T{m, s} = pos{m}.dot(pv{s}) / v, controlled by mut_scan */
-        vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> scan_weight_cache;   /* Size: numScans x numBands(in-band), scan weight W{f, s} = exp(-j * 2 * pi * f * T{m, s}), controlled by mut_scan */
-        bool scan_cache_valid;                                                                 /* Scan weight cache valid flag, controlled by mut_scan */
-        double scan_cache_fs;                                                                  /* Cache key: sampling frequency, controlled by mut_scan */
-        double scan_cache_wave_velocity;                                                       /* Cache key: wave velocity, controlled by mut_scan */
-        std::vector<double> scan_cache_alt;                                                    /* Cache key: altitude list, controlled by mut_scan */
-        std::vector<double> scan_cache_az;                                                     /* Cache key: azimuth list, controlled by mut_scan */
-        Eigen::Matrix<double, -1, 1> scan_cache_freq_list;                                     /* Cache key: in-band frequency list, controlled by mut_scan */
-        vuprs::BeamFormingArray array;                                                         /* beamforming array (also provides scan geometry) */
-        Eigen::Matrix<Eigen::dcomplex, -1, -1> snap_signal_matrix_freq_domain;                 /* Size: (M) x (N / 2 + 1) */
-        Eigen::Matrix<Eigen::dcomplex, -1, -1> steering_vectors;                               /* Size: (M) x (N / 2 + 1) */
-        Eigen::Matrix<Eigen::dcomplex, -1, -1> result_weight_vectors;                          /* Size: (M) x (N / 2 + 1) */
-        Eigen::Matrix<double, -1, 1> signal_frequency_list;                                    /* [F0, F1, ..., FN/2] Size: (N / 2 + 1) */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> signal_frequency_list_complex;                   /* [jF0, jF1, ..., jFN/2] Size: (N / 2 + 1) */
-        Eigen::Matrix<Eigen::dcomplex, -1, -1> pre_delay_exp_arg;                              /* Predelay exp matrix */
-        double fs;                                                                             /* Current sampling frequency */
-        int signal_points;                                                                     /* Current signal points */
-        double work_freq_lo = 0.0;                                                             /* Work band lower boundary (Hz), <= 0 means no lower bound */
-        double work_freq_hi = 0.0;                                                             /* Work band upper boundary (Hz), <= 0 means no upper bound */
-        int work_bin_lo = 0;                                                                   /* First in-band bin (inclusive, includes FIR transition band) */
-        int work_bin_hi = -1;                                                                  /* Last in-band bin (inclusive, includes FIR transition band) */
-        std::vector<int> element_predelay_count;                                               /* Predelay count (size = M) */
-        std::vector<double> element_predelay_time;                                             /* Predelay time = count * Ts (size = M) */
-        vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> mean_cov_matrix;     /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
-        vuprs::AlignedEigenVector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> estimate_cov_matrix; /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
-        std::vector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> covariance_update_scratch;         /* Size: n_chunks, one M x M scratch per worker chunk (UpdateCovarianceMatrix), algorithm thread only */
-        std::vector<Eigen::Matrix<double, 1, -1>> scan_partial_power;                          /* Reused per-chunk partial sums (ScanForPositionPower), scan thread only */
-        Eigen::Matrix<double, 1, -1> scan_total_power;                                         /* Reused total power accumulator (ScanForPositionPower), scan thread only */
-        std::vector<Eigen::Matrix<Eigen::dcomplex, -1, -1>> scan_rw_scratch;                   /* Reused R * W temp per chunk (ScanForPositionPower), scan thread only */
+        Eigen::MatrixXd scan_timedelay;                          /* Size: M x numScans, real time delay T{m, s} = pos{m}.dot(pv{s}) / v, controlled by mut_scan */
+        aligned_vector<Eigen::MatrixXcd> scan_weight_cache;      /* Size: numScans x numBands(in-band), scan weight W{f, s} = exp(-j * 2 * pi * f * T{m, s}), controlled by mut_scan */
+        bool scan_cache_valid;                                   /* Scan weight cache valid flag, controlled by mut_scan */
+        double scan_cache_fs;                                    /* Cache key: sampling frequency, controlled by mut_scan */
+        double scan_cache_wave_velocity;                         /* Cache key: wave velocity, controlled by mut_scan */
+        std::vector<double> scan_cache_alt;                      /* Cache key: altitude list, controlled by mut_scan */
+        std::vector<double> scan_cache_az;                       /* Cache key: azimuth list, controlled by mut_scan */
+        Eigen::VectorXd scan_cache_freq_list;                    /* Cache key: in-band frequency list, controlled by mut_scan */
+        BeamFormingArray array;                                  /* beamforming array (also provides scan geometry) */
+        Eigen::MatrixXcd snap_signal_matrix_freq_domain;         /* Size: (M) x (N / 2 + 1) */
+        Eigen::MatrixXcd steering_vectors;                       /* Size: (M) x (N / 2 + 1) */
+        Eigen::MatrixXcd result_weight_vectors;                  /* Size: (M) x (N / 2 + 1) */
+        Eigen::VectorXd signal_frequency_list;                   /* [F0, F1, ..., FN/2] Size: (N / 2 + 1) */
+        Eigen::VectorXcd signal_frequency_list_complex;          /* [jF0, jF1, ..., jFN/2] Size: (N / 2 + 1) */
+        Eigen::MatrixXcd pre_delay_exp_arg;                      /* Predelay exp matrix */
+        double fs;                                               /* Current sampling frequency */
+        int signal_points;                                       /* Current signal points */
+        double work_freq_lo = 0.0;                               /* Work band lower boundary (Hz), <= 0 means no lower bound */
+        double work_freq_hi = 0.0;                               /* Work band upper boundary (Hz), <= 0 means no upper bound */
+        int work_bin_lo = 0;                                     /* First in-band bin (inclusive, includes FIR transition band) */
+        int work_bin_hi = -1;                                    /* Last in-band bin (inclusive, includes FIR transition band) */
+        std::vector<int> element_predelay_count;                 /* Predelay count (size = M) */
+        std::vector<double> element_predelay_time;               /* Predelay time = count * Ts (size = M) */
+        aligned_vector<Eigen::MatrixXcd> mean_cov_matrix;        /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
+        aligned_vector<Eigen::MatrixXcd> estimate_cov_matrix;    /* Size: N / 2 + 1, cov_matrix[i] is the mean cov matrix in band [i] */
+        std::vector<Eigen::MatrixXcd> covariance_update_scratch; /* Size: n_chunks, one M x M scratch per worker chunk (UpdateCovarianceMatrix), algorithm thread only */
+
+        std::vector<Eigen::RowVectorXd> scan_partial_power;                                 /* Reused per-chunk partial sums (ScanForPositionPower), scan thread only */
+        Eigen::RowVectorXd scan_total_power;                                                /* Reused total power accumulator (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::MatrixXcd> scan_rw_scratch;                                      /* Reused R * W temp per chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd>> scan_eig_solver_cache; /* One preallocated eigensolver per worker chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::LDLT<Eigen::MatrixXcd>> scan_ldlt_cache;                         /* One preallocated LDLT solver per worker chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::MatrixXcd> scan_loaded_scratch;                                  /* Reused R + load * I per chunk (ScanForPositionPower), scan thread only */
+        std::vector<Eigen::RowVectorXd> scan_denominator_scratch;                           /* Reused W^H R^-1 W denominator per chunk (ScanForPositionPower), scan thread only */
 
         void UpdatePredelayExpMatrix();
 
@@ -163,7 +168,7 @@ namespace vuprs
          * @note Will not update covariance matrix.
          * @note Takes ownership of the channel buffers (zero-copy).
          */
-        void InputSignal(vuprs::SignalData &&signal);
+        void InputSignal(SignalData &&signal);
 
         /* STEP 3: UPDATE COVARIANCE MATRIX */
 
@@ -196,7 +201,7 @@ namespace vuprs
          *
          * @param dst output weight vector list.
          */
-        void GetWeightVectorValues(Eigen::Matrix<Eigen::dcomplex, -1, -1> *dst) const;
+        void GetWeightVectorValues(Eigen::MatrixXcd *dst) const;
 
         /**
          * @brief Get expected frequency response of FIR filter bank.
@@ -206,7 +211,7 @@ namespace vuprs
          * @param dst output expected frequency response.
          * @param consider_predelay if consider predelay in frequency response.
          */
-        void GetFIRExpectedFrequencyResponse(Eigen::Matrix<Eigen::dcomplex, -1, -1> *dst,
+        void GetFIRExpectedFrequencyResponse(Eigen::MatrixXcd *dst,
                                              bool consider_predelay) const;
 
         /** @brief Set covariance matrix fitting parameters. */

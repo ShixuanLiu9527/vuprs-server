@@ -24,21 +24,21 @@ namespace vuprs
     class BeamFormingElement
     {
     private:
-        vuprs::FFTWManagerComplex fft_manager;
+        FFTWManagerComplex fft_manager;
 
         void AddWindowForSignal();
 
     public:
-        Eigen::Matrix<double, 3, 1> position_vector; /* [x; y; z], relative to the reference point, unit: m */
-        double time_delay = 0.0;                     /* time delay of signal, relative to the reference point, unit: sec */
-        std::string adc_channel = "";                /* "" = empty */
+        Eigen::Vector3d position_vector; /* [x; y; z], relative to the reference point, unit: m */
+        double time_delay = 0.0;         /* time delay of signal, relative to the reference point, unit: sec */
+        std::string adc_channel = "";    /* "" = empty */
 
         double fs = 0.0;            /* sampling frequency for this signal, unit: Hz */
         double sampling_time = 0.0; /* sampling time for this signal, unit: sec */
 
-        std::vector<std::complex<double>> element_signal_time_domain;                /* raw data */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> windowed_signal_eigen;                 /* windowed raw data */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> element_signal_frequency_domain_eigen; /* First half in frequency domain */
+        std::vector<std::complex<double>> element_signal_time_domain; /* raw data */
+        Eigen::VectorXcd windowed_signal_eigen;                       /* windowed raw data */
+        Eigen::VectorXcd element_signal_frequency_domain_eigen;       /* First half in frequency domain */
 
         BeamFormingElement();
 
@@ -77,7 +77,7 @@ namespace vuprs
     class BeamFormingArrayBase
     {
     protected:
-        vuprs::AlignedEigenVector<vuprs::BeamFormingElement> element_array;
+        aligned_vector<BeamFormingElement> element_array;
         double max_element_position_error = 0.0; /* all elements share the same position error radius, unit: m */
 
     public:
@@ -111,9 +111,9 @@ namespace vuprs
          * @param az azimuth list (degree).
          * @param wave_velocity velocity of wave, unit: m/sec.
          */
-        Eigen::Matrix<double, -1, -1> GetTimeDelay(const std::vector<double> &alt,
-                                                   const std::vector<double> &az,
-                                                   double wave_velocity) const;
+        Eigen::MatrixXd GetTimeDelay(const std::vector<double> &alt,
+                                     const std::vector<double> &az,
+                                     double wave_velocity) const;
 
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     };
@@ -126,8 +126,8 @@ namespace vuprs
     class BeamFormingArray : public BeamFormingArrayBase
     {
     private:
-        std::shared_ptr<vuprs::ThreadPool> thread_pool; /* Owned fallback; replaced by SetThreadPool() */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> time_delay_vector;
+        std::shared_ptr<ThreadPool> thread_pool; /* Owned fallback; replaced by SetThreadPool() */
+        Eigen::VectorXcd time_delay_vector;
         double fs = 0.0;             /* sampling frequency for this signal, unit: Hz */
         double sampling_time = 0.0;  /* sampling time for this signal, unit: sec */
         int signal_point_counts = 0; /* sampling points for this signal */
@@ -141,7 +141,7 @@ namespace vuprs
          *
          * @note Used for the per-element FFT work. Must not be called while FFT tasks are running.
          */
-        void SetThreadPool(std::shared_ptr<vuprs::ThreadPool> pool);
+        void SetThreadPool(std::shared_ptr<ThreadPool> pool);
 
         /**
          * @brief Calculate time delay for this array.
@@ -162,7 +162,7 @@ namespace vuprs
          *
          * @param adc_data adc data (channel buffers are moved out)
          */
-        void InputElementSignal(vuprs::SignalData &&adc_data);
+        void InputElementSignal(SignalData &&adc_data);
 
         /**
          * @brief Calculate steering vector.
@@ -176,7 +176,7 @@ namespace vuprs
          *
          * @retval Steering vector.
          */
-        Eigen::Matrix<Eigen::dcomplex, -1, 1> GetSteeringVector(double frequency) const;
+        Eigen::VectorXcd GetSteeringVector(double frequency) const;
 
         /**
          * @brief Calculate steering vector for total frequency domain.
@@ -191,7 +191,7 @@ namespace vuprs
          *
          * @retval matrix: [steering vector for f1, steering vector for f2, ...].
          */
-        void GetSteeringVectorMatrix(Eigen::Matrix<Eigen::dcomplex, -1, -1> *matrix) const;
+        void GetSteeringVectorMatrix(Eigen::MatrixXcd *matrix) const;
 
         /**
          * @brief Get array signal matrix (M x N), each column is a snapshot (M is element counts).
@@ -207,7 +207,7 @@ namespace vuprs
          * @retval frequency_domain = true: Array signal matrix (frequency domain, size = (M) x (N / 2 + 1)).
          * @retval frequency_domain = false: Array signal matrix (time domain, size = (M)x(N))
          */
-        void GetArraySignalMatrix(Eigen::Matrix<Eigen::dcomplex, -1, -1> *signal_matrix,
+        void GetArraySignalMatrix(Eigen::MatrixXcd *signal_matrix,
                                   double *fs = nullptr,
                                   bool frequency_domain = true);
 
@@ -223,8 +223,8 @@ namespace vuprs
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
     };
 
-    bool SaveToCSV(const Eigen::Matrix<double, -1, 1> &data, const std::string &filename);
-    bool SaveToCSV_complex(const Eigen::Matrix<Eigen::dcomplex, -1, 1> &data, const std::string &filename);
+    bool SaveToCSV(const Eigen::VectorXd &data, const std::string &filename);
+    bool SaveToCSV_complex(const Eigen::VectorXcd &data, const std::string &filename);
 }
 
 #endif

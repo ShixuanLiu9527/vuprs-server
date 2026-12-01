@@ -16,6 +16,9 @@ namespace vuprs
         double region_hi;                   /* upper boundary */
         double jumpout;                     /* jumpout threshold */
         int max_iteration;                  /* max iteration counts */
+
+        IterationConfig() : func(nullptr), diff(nullptr),
+                            region_lo(0.0), region_hi(0.0), jumpout(1e-10), max_iteration(2000) {}
     };
 
     /** @brief Clamp value into [lo, hi]. */
@@ -34,7 +37,7 @@ namespace vuprs
      * @param alt altitude in degrees.
      * @param az azimuth in degrees.
      */
-    Eigen::Matrix<double, 3, 1> AltAz2PointingVector(double alt, double az);
+    Eigen::Vector3d AltAz2PointingVector(double alt, double az);
 
     /**
      * @brief Pointing vector to Alt, Az.
@@ -43,10 +46,7 @@ namespace vuprs
      * @param alt output alt in degrees.
      * @param az output az in degrees.
      */
-    void PointingVector2AltAz(const Eigen::Matrix<double, 3, 1> &vec, double *alt, double *az);
-
-    /** @brief Set IterationConfig obj to default value. */
-    void SetIterationConfigDefault(IterationConfig *config);
+    void PointingVector2AltAz(const Eigen::Vector3d &vec, double *alt, double *az);
 
     /**
      * @brief Secant iteration for 1D function.
@@ -58,7 +58,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool SecantIteration1D(const vuprs::IterationConfig &config, double *result);
+    bool SecantIteration1D(const IterationConfig &config, double *result);
 
     /**
      * @brief Newton iteration for 1D function.
@@ -70,7 +70,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool NewtonIteration1D(const vuprs::IterationConfig &config, double *result);
+    bool NewtonIteration1D(const IterationConfig &config, double *result);
 
     /**
      * @brief Robust newton iteration for 1D function.
@@ -82,7 +82,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool RobustNewtonIteration1D(const vuprs::IterationConfig &config, double *result);
+    bool RobustNewtonIteration1D(const IterationConfig &config, double *result);
 
     /**
      * @brief Bisection iteration for 1D function.
@@ -94,7 +94,7 @@ namespace vuprs
      *
      * @throw std::runtime_error
      */
-    bool BisectionIteration1D(const vuprs::IterationConfig &config, double *result);
+    bool BisectionIteration1D(const IterationConfig &config, double *result);
 
     /**
      * @brief Eigenvalue decomposition for covariance matrix.
@@ -103,9 +103,9 @@ namespace vuprs
      * @param eigenvalues output eigenvalues [eig1, eig2, ..., eigM].T
      * @param eigenvectors output eigenvectors [eigenvector1, eigenvector2, ..., eigenvectorM] (size = M x M).
      */
-    void EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &cov_matrix,
-                                 Eigen::Matrix<double, -1, 1> *eigenvalues,
-                                 Eigen::Matrix<Eigen::dcomplex, -1, -1> *eigenvectors);
+    void EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
+                                 Eigen::VectorXd *eigenvalues,
+                                 Eigen::MatrixXcd *eigenvectors);
 
     /**
      * @brief Eigenvalue decomposition for covariance matrix (external solver).
@@ -115,10 +115,10 @@ namespace vuprs
      * @param eigenvalues output eigenvalues [eig1, eig2, ..., eigM].T
      * @param eigenvectors output eigenvectors [eigenvector1, eigenvector2, ..., eigenvectorM] (size = M x M).
      */
-    void EigenvalueDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &cov_matrix,
+    void EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
                                  Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &solver,
-                                 Eigen::Matrix<double, -1, 1> *eigenvalues,
-                                 Eigen::Matrix<Eigen::dcomplex, -1, -1> *eigenvectors);
+                                 Eigen::VectorXd *eigenvalues,
+                                 Eigen::MatrixXcd *eigenvectors);
 
     /**
      * @brief Cholesky decomposition for covariance matrix.
@@ -126,8 +126,8 @@ namespace vuprs
      * @param R input covariance matrix.
      * @param G output lower triangular matrix G, where R = G * G.H
      */
-    void CholeskyDecomposition(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &R,
-                               Eigen::Matrix<Eigen::dcomplex, -1, -1> *G);
+    void CholeskyDecomposition(const Eigen::MatrixXcd &R,
+                               Eigen::MatrixXcd *G);
 
     /**
      * @brief Get FIR exp matrix (E).
@@ -142,7 +142,7 @@ namespace vuprs
      */
     void Get_FIR_EXPMatrix(int L_fir,
                            int N_points,
-                           Eigen::Matrix<Eigen::dcomplex, -1, -1> *exp_matrix,
+                           Eigen::MatrixXcd *exp_matrix,
                            bool use_positive_freq);
 
     /**
@@ -161,7 +161,7 @@ namespace vuprs
                        std::vector<double> *alt,
                        std::vector<double> *az);
 
-    double ConditionNumber(const Eigen::Matrix<Eigen::dcomplex, -1, -1> &R);
+    double ConditionNumber(const Eigen::MatrixXcd &R);
 }
 
 #endif
