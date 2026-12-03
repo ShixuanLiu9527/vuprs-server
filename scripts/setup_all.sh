@@ -200,14 +200,57 @@ if command -v ss >/dev/null 2>&1 &&
     exit 1
 fi
 
+wait_for_carrier()
+{
+    local iface="$1"
+    local tries="${2:-10}"
+    local i
+    for ((i = 0; i < tries; i++)); do
+        if [ "$(cat "/sys/class/net/${iface}/carrier" 2>/dev/null || echo 0)" = "1" ]; then
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+find_ethernet_connection()
+{
+    local iface="$1"
+    local name type iface_name
+    while IFS= read -r name; do
+        [ -z "${name}" ] && continue
+        type=$(nmcli -g connection.type connection show "${name}" 2>/dev/null)
+        iface_name=$(nmcli -g connection.interface-name connection show "${name}" 2>/dev/null)
+        if [ "${type}" = "802-3-ethernet" ] && [ "${iface_name}" = "${iface}" ]; then
+            printf '%s\n' "${name}"
+            return 0
+        fi
+    done < <(nmcli -t -f NAME connection show)
+    return 1
+}
+
+port_listening()
+{
+    ss -ltn 2>/dev/null | awk 'NR > 1 {print $4}' | grep -qE "[:.]${SERVER_PORT}$"
+}
+
 # 1. Configure the board IP.
+ip link set "${IFACE}" up 2>/dev/null || true
+if ! wait_for_carrier "${IFACE}" 10; then
+    echo -e "${YELLOW}Warning: no carrier detected on ${IFACE}; the link may stay disconnected.${NC}"
+fi
 if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager; then
     CONN=$(nmcli -t -f NAME,DEVICE connection show --active |
            awk -F: -v dev="${IFACE}" '$2 == dev {print $1; exit}')
     if [ -z "${CONN}" ]; then
-        echo -e "${RED}No active NetworkManager connection for ${IFACE}.${NC}"
-        nmcli -t -f NAME,DEVICE connection show
-        exit 1
+        CONN=$(find_ethernet_connection "${IFACE}" || true)
+    fi
+    if [ -z "${CONN}" ]; then
+        CONN="vuprs-${IFACE}"
+        echo -e "${BLUE}Creating NetworkManager connection ${CONN}...${NC}"
+        nmcli connection add type ethernet ifname "${IFACE}" con-name "${CONN}" \
+            ipv4.method manual ipv4.addresses "${BOARD_IP}/24" >/dev/null || exit 1
     fi
     echo -e "${BLUE}Configuring ${IFACE} with NetworkManager (${CONN})...${NC}"
     nmcli connection modify "${CONN}" \
@@ -215,15 +258,20 @@ if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManage
         ipv4.method manual \
         ipv4.addresses "${BOARD_IP}/24" \
         ipv4.gateway "" \
-        ipv4.dns ""
-    nmcli connection up "${CONN}"
+        ipv4.dns "" || exit 1
+    if ! nmcli connection up "${CONN}"; then
+        echo -e "${RED}Failed to activate ${CONN} on ${IFACE}.${NC}"
+        nmcli device status || true
+        nmcli connection show "${CONN}" || true
+        exit 1
+    fi
 else
     echo -e "${BLUE}Configuring ${IFACE} with /etc/network/interfaces...${NC}"
     INTERFACE="${IFACE}" STATIC_IP="${BOARD_IP}" NETMASK="${NETMASK}" GATEWAY="" DNS="" \
         bash "${SCRIPT_DIR}/net_config.sh"
 fi
 
-for _ in {1..10}; do
+for _ in {1..15}; do
     if ip -4 addr show dev "${IFACE}" 2>/dev/null | grep -q "inet ${BOARD_IP}/"; then
         break
     fi
@@ -232,6 +280,8 @@ done
 if ! ip -4 addr show dev "${IFACE}" 2>/dev/null | grep -q "inet ${BOARD_IP}/"; then
     echo -e "${RED}Board IP ${BOARD_IP} was not applied to ${IFACE}.${NC}"
     ip -4 addr show dev "${IFACE}" || true
+    command -v nmcli >/dev/null 2>&1 && nmcli device status || true
+    command -v nmcli >/dev/null 2>&1 && nmcli connection show || true
     exit 1
 fi
 echo -e "${GREEN}Board IP is ${BOARD_IP}/24 on ${IFACE}.${NC}"
@@ -264,14 +314,30 @@ else
     VERIFY_FAILED=1
 fi
 if [ "${DO_START}" -eq 1 ]; then
-    if systemctl is-active --quiet vuprs-server.service; then
+    SERVER_ACTIVE=0
+    for _ in {1..10}; do
+        if systemctl is-active --quiet vuprs-server.service; then
+            SERVER_ACTIVE=1
+            break
+        fi
+        sleep 0.5
+    done
+    if [ "${SERVER_ACTIVE}" -eq 1 ]; then
         echo -e "  ${GREEN}OK${NC} vuprs-server.service is running"
     else
         echo -e "  ${RED}FAIL${NC} vuprs-server.service (journalctl -u vuprs-server -n 50)"
         VERIFY_FAILED=1
     fi
     if command -v ss >/dev/null 2>&1; then
-        if ss -ltn 2>/dev/null | awk 'NR > 1 {print $4}' | grep -qE "[:.]${SERVER_PORT}$"; then
+        PORT_OK=0
+        for _ in {1..30}; do
+            if port_listening; then
+                PORT_OK=1
+                break
+            fi
+            sleep 0.5
+        done
+        if [ "${PORT_OK}" -eq 1 ]; then
             echo -e "  ${GREEN}OK${NC} TCP ${SERVER_PORT} is listening"
         else
             echo -e "  ${RED}FAIL${NC} TCP ${SERVER_PORT} is not listening"
@@ -281,11 +347,20 @@ if [ "${DO_START}" -eq 1 ]; then
 else
     echo -e "  ${YELLOW}vuprs-server.service installed but not started (--no-start)${NC}"
 fi
-if command -v ss >/dev/null 2>&1 &&
-   ss -lun 2>/dev/null | grep -qE ':(67)([[:space:]]|$)'; then
-    echo -e "  ${GREEN}OK${NC} DHCP is listening on UDP 67"
-else
-    echo -e "  ${YELLOW}WARN${NC} no UDP 67 listener"
+if command -v ss >/dev/null 2>&1; then
+    DHCP_OK=0
+    for _ in {1..10}; do
+        if ss -lun 2>/dev/null | grep -qE ':(67)([[:space:]]|$)'; then
+            DHCP_OK=1
+            break
+        fi
+        sleep 0.5
+    done
+    if [ "${DHCP_OK}" -eq 1 ]; then
+        echo -e "  ${GREEN}OK${NC} DHCP is listening on UDP 67"
+    else
+        echo -e "  ${YELLOW}WARN${NC} no UDP 67 listener"
+    fi
 fi
 
 echo

@@ -513,7 +513,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             this->scan_cache_az = az;
             this->scan_cache_freq_list = snapshot.frequency_list;
         }
-        /* STEP 2: Chunked parallel power calculation.
+        /* STEP 2: Chunked parallel power calculation. */
         /* - CBF:   power(f, s) = W^H R W / M^2; - */
         /* - Capon: power(f, s) = 1 / (W^H R^-1 W), falling back to CBF per bin. - */
         /* - Each chunk accumulates into a reused buffer, then a single reduction is done. - */
