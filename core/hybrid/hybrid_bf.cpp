@@ -34,6 +34,7 @@ vuprs::HybridBeamformer::HybridBeamformer()
         this->scan_points_in_hemisphere = DEFAULT_SCANNING_POINTS_IN_HALF;
         this->scan_alt_min = DEFAULT_SCANNING_ALTITUDE_MIN;
         this->scan_wave_velocity = DEFAULT_WAVE_VELOCITY;
+        this->scan_use_mvdr_dl = true;
         vuprs::FibonacciGrid(this->scan_points_in_hemisphere,
                              this->scan_alt_min,
                              &this->scan_alt,
@@ -207,10 +208,12 @@ bool vuprs::HybridBeamformer::ScanOptions(const ScanningConfig &config, double w
         std::lock_guard<std::mutex> lock(this->mut_scan_opt); /* LOCK */
         if (config.points_in_hemisphere != this->scan_points_in_hemisphere ||
             config.alt_min != this->scan_alt_min ||
+            config.use_mvdr_dl != this->scan_use_mvdr_dl ||
             wave_velocity != this->scan_wave_velocity)
         {
             this->scan_points_in_hemisphere = config.points_in_hemisphere;
             this->scan_alt_min = config.alt_min;
+            this->scan_use_mvdr_dl = config.use_mvdr_dl;
             vuprs::FibonacciGrid(this->scan_points_in_hemisphere,
                                  this->scan_alt_min,
                                  &this->scan_alt,
@@ -579,6 +582,7 @@ void vuprs::HybridBeamformer::thread_scan()
     std::shared_ptr<const vuprs::ScanCovarianceSnapshot> cov_snapshot;
     std::vector<double> alt, az, _scan_result;
     double wave_velocity = 0.0, power_range = 0.0, alt_min = 0.0;
+    bool use_mvdr_dl = true;
     int points_in_hemisphere = 0;
     size_t points_count = 0;
     uint16_t normalized_power = 0;
@@ -611,6 +615,7 @@ void vuprs::HybridBeamformer::thread_scan()
             alt = this->scan_alt;
             az = this->scan_az;
             wave_velocity = this->scan_wave_velocity;
+            use_mvdr_dl = this->scan_use_mvdr_dl;
             points_in_hemisphere = this->scan_points_in_hemisphere;
             alt_min = this->scan_alt_min;
             this->scan_options_initialized.store(true);
@@ -638,6 +643,7 @@ void vuprs::HybridBeamformer::thread_scan()
                                                               alt,
                                                               az,
                                                               wave_velocity,
+                                                              use_mvdr_dl,
                                                               regenerate,
                                                               true,
                                                               *cov_snapshot);

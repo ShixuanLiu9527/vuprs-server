@@ -124,4 +124,5 @@ void vuprs::ScanningConfigMask::Reset(bool val)
 {
     this->m_alt_min = val;
     this->m_points_in_hemisphere = val;
+    this->m_use_mvdr_dl = val;
 }

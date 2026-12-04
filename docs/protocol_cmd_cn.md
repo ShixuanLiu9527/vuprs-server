@@ -84,11 +84,11 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | 修改指向 |
 | `change_algorithm_parameters` | 部分字段 | 修改并重启 |
 | `read_algorithm_parameters` | `{}` | 读取参数 |
-| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | 开启扫描并推送扫描帧 |
+| `enable_scan` | `{"points":"70","alt_min":"15.0","algorithm":"mvdr_dl"}` | 开启扫描并推送扫描帧 |
 | `disable_scan` | `{}` | 关闭扫描 |
 | `get_status` | `{}` | 运行/连接/推理/扫描状态, 推理 tensor 长度 |
 
-所有数值参数仍使用 JSON 字符串.
+所有数值参数仍使用 JSON 字符串. `enable_scan` 可选 `algorithm` (`"mvdr_dl"` 默认, 或 `"cbf"`). MVDR-DL 在求解失败时逐频点回退 CBF. `get_status` 通过 `scan_algorithm` 返回当前值.
 
 `ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
 

@@ -96,6 +96,7 @@ namespace vuprs
         std::vector<double> scan_alt, scan_az;                       /* controlled by mut_scan_opt */
         int scan_points_in_hemisphere;                               /* controlled by mut_scan_opt */
         double scan_wave_velocity, scan_alt_min;                     /* controlled by mut_scan_opt */
+        bool scan_use_mvdr_dl;                                       /* controlled by mut_scan_opt */
         std::atomic<uint64_t> scan_generation{0};                    /* incremented when a new covariance snapshot is ready (at most SCAN_MAX_RATE_HZ per second) */
         std::atomic<uint64_t> scan_options_generation{0};            /* incremented when points/alt_min/wave velocity change */
         std::mutex mut_scan_snapshot;                                /* protects scan_snapshot */

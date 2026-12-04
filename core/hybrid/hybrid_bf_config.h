@@ -89,6 +89,7 @@ namespace vuprs
     {
         bool m_points_in_hemisphere;
         bool m_alt_min;
+        bool m_use_mvdr_dl;
         ScanningConfigMask() { this->Reset(false); }
         void Reset(bool val = false);
     };
@@ -97,13 +98,16 @@ namespace vuprs
     {
         int points_in_hemisphere;
         double alt_min;
+        bool use_mvdr_dl;
         ScanningConfigMask mask;
         ScanningConfig() : points_in_hemisphere(DEFAULT_SCANNING_POINTS_IN_HALF),
-                           alt_min(DEFAULT_SCANNING_ALTITUDE_MIN) {}
+                           alt_min(DEFAULT_SCANNING_ALTITUDE_MIN),
+                           use_mvdr_dl(true) {}
         void operator+=(const ScanningConfig &other)
         {
             this->points_in_hemisphere = other.mask.m_points_in_hemisphere ? other.points_in_hemisphere : this->points_in_hemisphere;
             this->alt_min = other.mask.m_alt_min ? other.alt_min : this->alt_min;
+            this->use_mvdr_dl = other.mask.m_use_mvdr_dl ? other.use_mvdr_dl : this->use_mvdr_dl;
         }
         void ResetMask(bool val = false) { this->mask.Reset(val); }
     };
