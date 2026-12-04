@@ -84,11 +84,11 @@ Commands:
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | change the pointing direction |
 | `change_algorithm_parameters` | partial fields | modify and restart |
 | `read_algorithm_parameters` | `{}` | read parameters |
-| `enable_scan` | `{"points":"70","alt_min":"15.0"}` | enable scanning and push scan frames |
+| `enable_scan` | `{"points":"70","alt_min":"15.0","algorithm":"mvdr_dl"}` | enable scanning and push scan frames |
 | `disable_scan` | `{}` | disable scanning |
 | `get_status` | `{}` | running/connection/inference/scan status, inference tensor length |
 
-All numeric parameters still use JSON strings.
+All numeric parameters still use JSON strings. `enable_scan` accepts an optional `algorithm` (`"mvdr_dl"` by default, or `"cbf"`). MVDR-DL falls back to CBF per bin when the loaded solve fails. `get_status` reports the active value as `scan_algorithm`.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (element count, `0` when not ready) and `inference_format` (`"q31"`). Clients should query this length before receiving inference data.
 

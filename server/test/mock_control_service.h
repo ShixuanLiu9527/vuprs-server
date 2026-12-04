@@ -179,8 +179,22 @@ namespace vuprs
                     }
                     if (points <= 0 || points > 10000 || !std::isfinite(alt_min) || alt_min <= 10.0 || alt_min > 90.0)
                         return Err(ControlError::INVALID_PARAMS, "scan parameters out of range (alt_min must be > 10 deg)");
+                    bool use_mvdr_dl = true;
+                    if (params.contains("algorithm"))
+                    {
+                        if (!params["algorithm"].is_string())
+                            return Err(ControlError::INVALID_PARAMS, "invalid scan algorithm");
+                        const std::string algorithm = params["algorithm"].get<std::string>();
+                        if (algorithm == "mvdr_dl")
+                            use_mvdr_dl = true;
+                        else if (algorithm == "cbf")
+                            use_mvdr_dl = false;
+                        else
+                            return Err(ControlError::INVALID_PARAMS, "invalid scan algorithm");
+                    }
                     this->scan_points_ = points;
                     this->scan_alt_min_ = alt_min;
+                    this->scan_use_mvdr_dl_ = use_mvdr_dl;
                     this->scan_enabled_ = true;
                     return Ok();
                 }
@@ -201,6 +215,7 @@ namespace vuprs
                     result.params["scan_enabled"] = this->scan_enabled_.load() ? "1" : "0";
                     result.params["scan_points"] = std::to_string(this->scan_points_.load());
                     result.params["scan_alt_min"] = std::to_string(this->scan_alt_min_.load());
+                    result.params["scan_algorithm"] = this->scan_use_mvdr_dl_.load() ? "mvdr_dl" : "cbf";
                     result.params["inference_ready"] = "0";
                     result.params["inference_tensor_length"] = "0";
                     result.params["inference_format"] = "q31";
@@ -299,6 +314,7 @@ namespace vuprs
             std::atomic<bool> scan_enabled_{false};
             std::atomic<int> scan_points_{100};
             std::atomic<double> scan_alt_min_{15.0};
+            std::atomic<bool> scan_use_mvdr_dl_{true};
             std::atomic<double> fs_{50000.0};
             std::atomic<double> wave_velocity_{346.0};
             std::atomic<double> freq_lo_{500.0};

@@ -289,6 +289,7 @@ namespace vuprs
          * @param alt altitude list (degree).
          * @param az azimuth list (degree).
          * @param wave_velocity wave velocity (m/s).
+         * @param use_mvdr_dl true: MVDR with diagonal loading; false: CBF.
          * @param need_regenerate true: regenerate scan weights, false: do not regenerate scan weights.
          * @param log true: log, false: do not log.
          * @param snapshot covariance snapshot captured by SnapshotScanCovariance().
@@ -302,6 +303,7 @@ namespace vuprs
                                   const std::vector<double> &alt,
                                   const std::vector<double> &az,
                                   double wave_velocity,
+                                  bool use_mvdr_dl,
                                   bool need_regenerate,
                                   bool log,
                                   const ScanCovarianceSnapshot &snapshot);

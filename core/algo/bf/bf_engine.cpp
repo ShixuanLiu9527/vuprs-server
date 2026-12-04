@@ -456,6 +456,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                                                     const std::vector<double> &alt,
                                                     const std::vector<double> &az,
                                                     double wave_velocity,
+                                                    bool use_mvdr_dl,
                                                     bool need_regenerate,
                                                     bool log,
                                                     const ScanCovarianceSnapshot &snapshot)
@@ -468,8 +469,8 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
     int M = this->array.size();               /* Element counts */
     int k = alt.size();                       /* Scan points counts */
     int f_count = snapshot.covariance.size(); /* In-band frequency counts */
-    /* M updates make the covariance full rank; switch to the high-resolution Capon spectrum. */
-    const bool use_capon = snapshot.update_count >= M;
+    /* M updates make the covariance full rank; fall back to CBF until then. */
+    const bool use_capon = use_mvdr_dl && snapshot.update_count >= M;
     /* Reuse per-call accumulators (single scan caller at a time). */
     Eigen::RowVectorXd &total_power = this->scan_total_power; /* Total power for each scan position */
     if (total_power.cols() != k)

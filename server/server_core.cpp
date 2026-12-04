@@ -543,12 +543,26 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
             points <= 0 || points > MAX_SCANNING_POINTS_IN_HALF ||
             alt_min <= MIN_SCANNING_ALTITUDE_DEG || alt_min > 90.0)
             return Error(ControlError::INVALID_PARAMS, "invalid scan parameters (alt_min must be > 10 deg)");
+        bool use_mvdr_dl = true;
+        if (params.contains("algorithm"))
+        {
+            if (!params["algorithm"].is_string())
+                return Error(ControlError::INVALID_PARAMS, "invalid scan algorithm");
+            const std::string algorithm = params["algorithm"].get<std::string>();
+            if (algorithm == "mvdr_dl")
+                use_mvdr_dl = true;
+            else if (algorithm == "cbf")
+                use_mvdr_dl = false;
+            else
+                return Error(ControlError::INVALID_PARAMS, "invalid scan algorithm");
+        }
         ScanningConfig scan_config;
         {
             std::lock_guard<std::mutex> lock(this->mut_scan_config_); /* LOCK */
             scan_config = this->scan_config_;
             scan_config.points_in_hemisphere = points;
             scan_config.alt_min = alt_min;
+            scan_config.use_mvdr_dl = use_mvdr_dl;
         }
         HybridBeamformerConfig config;
         {
@@ -594,6 +608,7 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
             std::lock_guard<std::mutex> lock(this->mut_scan_config_); /* LOCK */
             result.params["scan_points"] = std::to_string(this->scan_config_.points_in_hemisphere);
             result.params["scan_alt_min"] = std::to_string(this->scan_config_.alt_min);
+            result.params["scan_algorithm"] = this->scan_config_.use_mvdr_dl ? "mvdr_dl" : "cbf";
         }
         result.params["scan_enabled"] = this->beamformer_.ScanSwitch() ? "1" : "0";
         result.params["inference_ready"] = this->beamformer_.InferenceReady() ? "1" : "0";
