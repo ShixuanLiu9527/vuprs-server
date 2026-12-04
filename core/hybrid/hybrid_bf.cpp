@@ -884,12 +884,14 @@ void vuprs::HybridBeamformer::thread_read_bf()
             continue;
         }
         /* - Read all blocks from FPGA DDR - */
-        const int prev_idx = (curr_idx + desc_count - 1) % desc_count;
-        int pending = (last_read_idx < 0) ? 1 : (prev_idx - last_read_idx + desc_count) % desc_count;
-        int start_idx = (last_read_idx < 0) ? prev_idx : (last_read_idx + 1) % desc_count;
+        /* S2MM_CURDESC advances on prefetch of the next descriptor, so curr_idx - 1 is still
+         * being written; only curr_idx - 2 is guaranteed complete in cyclic mode. */
+        const int completed_idx = (curr_idx + desc_count - 2) % desc_count;
+        int pending = (last_read_idx < 0) ? 1 : (completed_idx - last_read_idx + desc_count) % desc_count;
+        int start_idx = (last_read_idx < 0) ? completed_idx : (last_read_idx + 1) % desc_count;
         for (int i = 0; i < pending; i++)
             process_desc(ref_descs[(start_idx + i) % desc_count]);
-        last_read_idx = prev_idx;
+        last_read_idx = completed_idx;
     }
 }
 
