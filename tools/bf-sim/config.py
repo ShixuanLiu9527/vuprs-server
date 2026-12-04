@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_ARRAY_CONFIG = REPO_ROOT / "configs" / "array_config.json"
 DEFAULT_HYBRID_CONFIG = REPO_ROOT / "configs" / "hybrid_default_config.json"
 DEFAULT_FIR_CONFIG = REPO_ROOT / "configs" / "fir_config.json"

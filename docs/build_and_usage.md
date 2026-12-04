@@ -57,7 +57,7 @@ Build artifacts:
 ```text
 build/
 ├── server                    # Server executable
-├── fpga/cli/fpga_tool        # FPGA debug tool
+├── tools/fpga-cli/fpga_tool  # FPGA debug tool
 ├── xdma/xdma.ko              # XDMA kernel driver
 ├── 3rdparty/fftw3/           # FFTW shared libraries
 └── scripts/                  # Board-side scripts (net_config, setup_dhcp, setup_all, etc.)
@@ -251,7 +251,7 @@ Load the XDMA driver first, then run `fpga_tool`:
 
 ```bash
 sudo bash ./mount_xdma.sh
-./build/fpga/cli/fpga_tool
+./build/tools/fpga-cli/fpga_tool
 ```
 
 See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
