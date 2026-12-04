@@ -57,7 +57,7 @@ sudo bash ./build.sh clean-server
 ```text
 build/
 ├── server                    # 服务器可执行文件
-├── fpga/cli/fpga_tool        # FPGA 调试工具
+├── tools/fpga-cli/fpga_tool  # FPGA 调试工具
 ├── xdma/xdma.ko              # XDMA 内核驱动
 ├── 3rdparty/fftw3/           # FFTW 动态库
 └── scripts/                  # 板端脚本(net_config, setup_dhcp, setup_all 等)
@@ -251,7 +251,7 @@ ctest --test-dir build -R vuprs_net_tests --output-on-failure
 
 ```bash
 sudo bash ./mount_xdma.sh
-./build/fpga/cli/fpga_tool
+./build/tools/fpga-cli/fpga_tool
 ```
 
 详细命令见 [`ug-fpga-tool_cn.md`](ug-fpga-tool_cn.md).

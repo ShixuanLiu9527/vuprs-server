@@ -19,41 +19,47 @@ endif()
 
 add_subdirectory(3rdparty/eigen)
 add_subdirectory(3rdparty/fftw3)
-add_subdirectory(fpga/cli)
+add_subdirectory(tools/fpga-cli)
 
-include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR}
+set(VUPRS_THIRD_PARTY_INCLUDES
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/nlohmann
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/eigen
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/fftw3/api
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/rknpu2/librknn_api/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/fpga
-    ${CMAKE_CURRENT_SOURCE_DIR}/server
-    ${CMAKE_CURRENT_SOURCE_DIR}/logger
-    ${CMAKE_CURRENT_SOURCE_DIR}/algo/bf
-    ${CMAKE_CURRENT_SOURCE_DIR}/algo/inference
-    ${CMAKE_CURRENT_SOURCE_DIR}/hybrid
-    ${CMAKE_CURRENT_SOURCE_DIR}/misc
 )
 
-# fpga/cli is a standalone executable, keep its sources out of the server target.
-file(GLOB_RECURSE FPGA_SRC "${CMAKE_CURRENT_SOURCE_DIR}/fpga/*.cpp")
-list(FILTER FPGA_SRC EXCLUDE REGEX "/cli/")
-file(GLOB_RECURSE MISC_SRC "${CMAKE_CURRENT_SOURCE_DIR}/misc/*.cpp")
-file(GLOB_RECURSE LOGGER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/logger/*.cpp")
-file(GLOB_RECURSE ALGORITHM_SRC "${CMAKE_CURRENT_SOURCE_DIR}/algo/*.cpp")
-file(GLOB_RECURSE SERVER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp")
-list(FILTER SERVER_SRC EXCLUDE REGEX "/net/")
-list(FILTER SERVER_SRC EXCLUDE REGEX "/test/")
-file(GLOB_RECURSE HYBRID_BF_SRC "${CMAKE_CURRENT_SOURCE_DIR}/hybrid/*.cpp")
+# Core library: FPGA access, DSP/beamforming, hybrid scheduler and infrastructure.
+file(GLOB_RECURSE FPGA_SRC "${CMAKE_CURRENT_SOURCE_DIR}/core/fpga/*.cpp")
+file(GLOB_RECURSE MISC_SRC "${CMAKE_CURRENT_SOURCE_DIR}/core/misc/*.cpp")
+file(GLOB_RECURSE LOGGER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/core/logger/*.cpp")
+file(GLOB_RECURSE ALGORITHM_SRC "${CMAKE_CURRENT_SOURCE_DIR}/core/algo/*.cpp")
+file(GLOB_RECURSE HYBRID_BF_SRC "${CMAKE_CURRENT_SOURCE_DIR}/core/hybrid/*.cpp")
+
+add_library(vuprs_core STATIC
+    ${FPGA_SRC}
+    ${MISC_SRC}
+    ${LOGGER_SRC}
+    ${ALGORITHM_SRC}
+    ${HYBRID_BF_SRC})
+target_include_directories(vuprs_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/core
+    ${VUPRS_THIRD_PARTY_INCLUDES})
+target_link_directories(vuprs_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/rknpu2/librknn_api/aarch64)
+target_link_libraries(vuprs_core PUBLIC Threads::Threads m fftw3 rknnrt)
+if(NOT MSVC)
+    target_compile_options(vuprs_core PRIVATE -Wall -Wextra)
+endif()
 
 # Standalone Asio-based network layer (host-buildable: no FPGA/RKNN dependency).
 file(GLOB_RECURSE NET_SRC "${CMAKE_CURRENT_SOURCE_DIR}/server/net/*.cpp")
 add_library(vuprs_net STATIC ${NET_SRC})
 target_include_directories(vuprs_net PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/core
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/asio/include)
 target_compile_definitions(vuprs_net PUBLIC ASIO_STANDALONE)
@@ -83,16 +89,12 @@ if(VUPRS_BUILD_NET_TOOLS)
     add_test(NAME vuprs_net_tests COMMAND vuprs_net_tests)
 endif()
 
-add_executable(server main.cpp
-    ${FPGA_SRC}
-    ${MISC_SRC}
-    ${LOGGER_SRC}
-    ${ALGORITHM_SRC}
-    ${SERVER_SRC}
-    ${HYBRID_BF_SRC})
+file(GLOB_RECURSE SERVER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/server/*.cpp")
+list(FILTER SERVER_SRC EXCLUDE REGEX "/net/")
+list(FILTER SERVER_SRC EXCLUDE REGEX "/test/")
+
+add_executable(server main.cpp ${SERVER_SRC})
+target_link_libraries(server PRIVATE vuprs_core vuprs_net)
 if(NOT MSVC)
     target_compile_options(server PRIVATE -Wall -Wextra)
 endif()
-target_link_directories(server PRIVATE
-${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/rknpu2/librknn_api/aarch64)
-target_link_libraries(server PRIVATE vuprs_net Threads::Threads m fftw3 rknnrt)

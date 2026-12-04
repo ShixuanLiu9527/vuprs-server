@@ -55,24 +55,29 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 ```text
 .
 ├── 3rdparty/     # 内置依赖: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime, spdlog
-├── algo/
-│   ├── bf/       # 波束形成引擎, 阵列模型, CBF/MVDR/DCRCB 算法, FIR 滤波器组
-│   ├── detector/ # 故障检测调度
-│   ├── dsp/      # FFTW3 封装与信号处理工具
-│   ├── inference/# 特征提取, RKNN 启动器, 后处理
-│   └── utils/    # 数学工具(迭代求解, 矩阵分解, 扫描网格等)
+├── core/         # vuprs_core 静态库
+│   ├── algo/
+│   │   ├── bf/       # 波束形成引擎, 阵列模型, CBF/MVDR/DCRCB 算法, FIR 滤波器组
+│   │   ├── detector/ # 故障检测调度
+│   │   ├── dsp/      # FFTW3 封装与信号处理工具
+│   │   ├── inference/# 特征提取, RKNN 启动器, 后处理
+│   │   └── utils/    # 数学工具(迭代求解, 矩阵分解, 扫描网格等)
+│   ├── fpga/     # XDMA 设备抽象与数据转换
+│   ├── hybrid/   # FPGA + ARM 混合波束形成调度
+│   ├── logger/   # 日志与运行时检查
+│   ├── misc/     # 对齐缓冲, 线程池, 文件/字符串工具, 限速器
+│   └── config.h  # 编译期全局配置
 ├── cmake/        # 交叉编译工具链
 ├── configs/      # JSON 配置模板
 ├── docs/         # 构建指南, 协议, FPGA 工具及中文 README
-├── fpga/         # XDMA 设备抽象与数据转换; cli/ 下为 fpga_tool
-├── hybrid/       # FPGA + ARM 混合波束形成调度
-├── logger/       # 日志与运行时检查
-├── misc/         # 对齐缓冲, 线程池, 文件/字符串工具, 限速器
 ├── pcie/         # XDMA 内核驱动源码
 ├── scripts/      # 板端配置与启动脚本
-├── server/
+├── server/       # vuprs_net + 服务器应用
 │   ├── net/      # Standalone Asio 网络层
 │   └── test/     # Mock server 与网络测试
+├── tools/
+│   ├── bf-sim/   # Python 波束形成仿真
+│   └── fpga-cli/ # FPGA 调试工具
 ├── build.sh      # 驱动 + 服务器 + 工具构建脚本
 ├── CMakeLists.txt
 └── main.cpp      # 服务器入口
@@ -99,7 +104,7 @@ sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
 
 其他命令: `clean-all`, `clean-xdma`, `clean-server`, `help`.
 
-构建产物位于 `build/`(`server`, `fpga/cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
+构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
 
 ## 部署
 

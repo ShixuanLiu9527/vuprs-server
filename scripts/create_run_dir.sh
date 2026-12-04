@@ -12,7 +12,7 @@ BUILD_OUTPUT="${VUPRS_ROOT}/build"
 
 XDMA_DRIVER="${BUILD_OUTPUT}/xdma/xdma.ko"
 SERVER="${BUILD_OUTPUT}/server"
-FPGA_TOOL="${BUILD_OUTPUT}/fpga/cli/fpga_tool"
+FPGA_TOOL="${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool"
 CONFIGS="${VUPRS_ROOT}/configs"
 FFTW_OUTPUT_DIR="${BUILD_OUTPUT}/3rdparty/fftw3"
 RUN_SHELL="${SCRIPT_DIR}/run_server.sh"

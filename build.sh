@@ -92,10 +92,10 @@ deploy_run_dir()
 {
     local RUN_DIR_SCRIPT="${SCRIPT_DIR}/scripts/create_run_dir.sh"
     # Only deploy when all build outputs exist, otherwise remind the user.
-    if [ -f "${BUILD_OUTPUT}/xdma/xdma.ko" ] && [ -f "${BUILD_OUTPUT}/server" ] && [ -f "${BUILD_OUTPUT}/fpga/cli/fpga_tool" ]; then
+    if [ -f "${BUILD_OUTPUT}/xdma/xdma.ko" ] && [ -f "${BUILD_OUTPUT}/server" ] && [ -f "${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool" ]; then
         bash "${RUN_DIR_SCRIPT}" || exit 1
     else
-        echo -e "${BLUE}Note: skip generating vuprs, missing build outputs (build/xdma/xdma.ko, build/server or build/fpga/cli/fpga_tool).${NC}"
+        echo -e "${BLUE}Note: skip generating vuprs, missing build outputs (build/xdma/xdma.ko, build/server or build/tools/fpga-cli/fpga_tool).${NC}"
     fi
 }
 

@@ -20,19 +20,13 @@ endif()
 include_directories(
     ${PROJECT_ROOT}
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_ROOT}/core
     ${PROJECT_ROOT}/3rdparty/
     ${PROJECT_ROOT}/3rdparty/eigen
-    ${PROJECT_ROOT}/fpga
-    ${PROJECT_ROOT}/misc
 )
 
-# Exclude this CLI's own sources (globbed in via fpga/*.cpp).
-file(GLOB_RECURSE FPGA_SRC "${PROJECT_ROOT}/fpga/*.cpp")
-list(FILTER FPGA_SRC EXCLUDE REGEX "/cli/")
-file(GLOB_RECURSE MISC_SRC "${PROJECT_ROOT}/misc/*.cpp")
-
-message(STATUS "FPGA_SRC: ${FPGA_SRC}")
-message(STATUS "MISC_SRC: ${MISC_SRC}")
+file(GLOB_RECURSE FPGA_SRC "${PROJECT_ROOT}/core/fpga/*.cpp")
+file(GLOB_RECURSE MISC_SRC "${PROJECT_ROOT}/core/misc/*.cpp")
 
 add_executable(fpga_tool main.cpp fpga_tool.cpp ${FPGA_SRC} ${MISC_SRC})
 

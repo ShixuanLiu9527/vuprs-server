@@ -8,16 +8,16 @@ FIR filter bank, and the spatial scan.
 
 ```bash
 # Windows
-..\.venv\Scripts\python.exe -m pip install -r requirements.txt
-..\.venv\Scripts\python.exe main.py
+..\..\.venv\Scripts\python.exe -m pip install -r requirements.txt
+..\..\.venv\Scripts\python.exe main.py
 
 # Linux / macOS
-../.venv/bin/python -m pip install -r requirements.txt
-../.venv/bin/python main.py
+../../.venv/bin/python -m pip install -r requirements.txt
+../../.venv/bin/python main.py
 ```
 
-`main.py` reads `../configs/hybrid_default_config.json`,
-`../configs/fir_config.json` and `../configs/array_config.json`.  The scene
+`main.py` reads `../../configs/hybrid_default_config.json`,
+`../../configs/fir_config.json` and `../../configs/array_config.json`.  The scene
 uses 2 mm maximum microphone position errors; DCRCB uses a 2 mm steering-error
 radius by default.  Each run draws a random source direction, three directional
 noise sources (at least 30 deg apart) and an eight-plane-wave diffuse field;
