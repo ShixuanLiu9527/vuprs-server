@@ -1,6 +1,6 @@
 # VUPRS Board-side Server
 
-**Vehicle Underbody Positioning and Recognition System**
+**Vehicle Underbody Positioning and Recognition System · Linux Server**
 
 <img src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg?style=flat-square" alt="C++17" /> <img src="https://img.shields.io/badge/CMake-%E2%89%A5%203.10-064F8C.svg?style=flat-square" alt="CMake >= 3.10" /> <img src="https://img.shields.io/badge/platform-Linux%20%7C%20ARM64-lightgrey.svg?style=flat-square" alt="Platform" />
 
@@ -89,7 +89,7 @@ sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boo
 
 `setup_all.sh` performs plug-and-play board provisioning (static IP + dnsmasq DHCP + boot services); `build/scripts/` also contains the individual board scripts for manual use.
 
-## Configuration
+The runtime configuration files are:
 
 | File | Purpose |
 | :--- | :--- |
