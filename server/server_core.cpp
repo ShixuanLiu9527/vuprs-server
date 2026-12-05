@@ -385,6 +385,8 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
             algorithm = std::make_unique<BF_CBF>();
         else if (name == "dcrcb")
             algorithm = std::make_unique<BF_DCRCB>();
+        else if (name == "no_bf")
+            algorithm = std::make_unique<BF_None>();
         else
             return Error(ControlError::INVALID_PARAMS, "invalid beamformer");
         HybridBeamformerConfig config;

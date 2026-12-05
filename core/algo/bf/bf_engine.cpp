@@ -92,6 +92,11 @@ void vuprs::BeamFormingEngine::SetStrategy(std::unique_ptr<BeamFormingAlgo> stra
     this->strategy_ = std::move(strategy);
 }
 
+bool vuprs::BeamFormingEngine::BypassBeamforming() const
+{
+    return this->strategy_ != nullptr && this->strategy_->BypassBeamforming();
+}
+
 void vuprs::BeamFormingEngine::ResetAll()
 {
     this->fs = 0.0;

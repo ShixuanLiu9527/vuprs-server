@@ -80,7 +80,7 @@ Commands:
 | `start` | `{}` | start the beamformer |
 | `stop` | `{}` | stop the beamformer |
 | `reset` | `{}` | restart with the current configuration after stopping |
-| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr/cbf/dcrcb` |
+| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr/cbf/dcrcb/no_bf` (`no_bf` outputs raw channel 0) |
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | change the pointing direction |
 | `change_algorithm_parameters` | partial fields | modify and restart |
 | `read_algorithm_parameters` | `{}` | read parameters |

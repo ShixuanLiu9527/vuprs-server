@@ -63,7 +63,7 @@ namespace vuprs
                     if (!params.contains("beamformer") || !params["beamformer"].is_string())
                         return Err(ControlError::INVALID_PARAMS, "missing beamformer");
                     const std::string name = params["beamformer"].get<std::string>();
-                    if (name != "mvdr" && name != "cbf" && name != "dcrcb")
+                    if (name != "mvdr" && name != "cbf" && name != "dcrcb" && name != "no_bf")
                         return Err(ControlError::INVALID_PARAMS, "invalid beamformer");
                     {
                         std::lock_guard<std::mutex> lock(this->mut_);

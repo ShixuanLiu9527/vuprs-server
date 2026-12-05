@@ -108,6 +108,9 @@ namespace vuprs
          */
         void SetStrategy(std::unique_ptr<BeamFormingAlgo> strategy);
 
+        /** @brief True when the current strategy performs no beamforming (raw-channel pass-through). */
+        bool BypassBeamforming() const;
+
         /* STEP 1: CONFIG */
 
         /**

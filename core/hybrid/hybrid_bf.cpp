@@ -319,6 +319,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     std::vector<int> predelay_count;
     int desc_cycle_us;
     uint32_t fir_len;
+    double fir_initial_scale = 0.0;
     bool retval = true;
     HYBRID_LOG(V_DEBUG) << "Start hybrid beamformer with parameters:";
     HYBRID_LOG(V_DEBUG) << "Bandpass frequency range [" + std::to_string(config.bf_freq__lo) + ", " +
@@ -390,6 +391,13 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
         /* - Get zero FIR coefficients */
         this->bf->GetZeroFIRCoefficients(&fir_coefficients);
         fir_len = this->bf->FIRLength();
+        if (this->bf->BypassBeamforming())
+        {
+            PARAM_CHECK(!fir_coefficients.empty() && !fir_coefficients[0].empty(),
+                        "hybrid_bf", " FIR bank is empty.");
+            fir_coefficients[0][0] = 1.0;
+            fir_initial_scale = 1.0;
+        }
     }
     PARAM_CHECK(fir_len >= this->bf->FIRMinimumLength() && fir_len <= this->bf->FIRMaximumLength(),
                 "hybrid_bf", " FIR length out of the configured range.");
@@ -417,10 +425,10 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     retval &= vuprs::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
     /* - FPGA config step 3 - Enable FIR */
     retval &= vuprs::FPGA_API__FIR__RunningControl(this->controller.get(), true);
-    /* - FPGA config step 4 - Update FIR coefficients with 0 */
+    /* - FPGA config step 4 - Load pass-through or zero FIR coefficients */
     retval &= vuprs::FPGA_API__FIR__SetLengthAndCoefficients(this->controller.get(),
                                                              &fir_coefficients,
-                                                             0.0,
+                                                             fir_initial_scale,
                                                              fir_len);
     /* - FPGA config step 5 - Start ADC */
     retval &= vuprs::FPGA_API__ADC__StartADC(this->controller.get(), config.fs);
@@ -956,6 +964,7 @@ void vuprs::HybridBeamformer::thread_algorithm()
 {
     vuprs::SignalData signal;
     std::vector<std::vector<double>> fir_coefficients; /* Coefficient of FIR filter bank, [channel][point] */
+    const bool bypass_beamforming = this->bf != nullptr && this->bf->BypassBeamforming();
     /* Scan snapshot throttle: first capture happens immediately. */
     vuprs::RateLimiter scan_snapshot_limiter(std::chrono::microseconds(1000000 / SCAN_MAX_RATE_HZ));
 #if VUPRS_DEBUG
@@ -1019,35 +1028,41 @@ void vuprs::HybridBeamformer::thread_algorithm()
             {
                 scan_snapshot_limiter.Reset(); /* Scan off: next enable captures immediately. */
             }
-            /* - Check calculate enabled */
-            RUNTIME_CHECK(this->bf->CalculateEnable(), "hybrid_bf", " Beam forming algorithm cannot calculate.");
-            /* Step 3: Calculate beamforming */
-            this->bf->CalculateBeamforming();
-            /* Step 4: Generate FIR coefficients from the current weights */
-            this->bf->SolveFIRCoefficients(this->hw_fs.load(), &fir_coefficients);
+            if (!bypass_beamforming)
+            {
+                /* - Check calculate enabled */
+                RUNTIME_CHECK(this->bf->CalculateEnable(), "hybrid_bf", " Beam forming algorithm cannot calculate.");
+                /* Step 3: Calculate beamforming */
+                this->bf->CalculateBeamforming();
+                /* Step 4: Generate FIR coefficients from the current weights */
+                this->bf->SolveFIRCoefficients(this->hw_fs.load(), &fir_coefficients);
+            }
         }
         catch (const std::exception &e)
         {
             HYBRID_LOG(V_ERROR) << "Error in [HybridBeamformer::thread_algorithm] " << e.what();
             continue;
         }
+        if (!bypass_beamforming)
+        {
 #if VUPRS_DEBUG
-        printf("[debug] max FIR coefficient = %.8f\n", this->bf->MaxAbsoluteFIRCoefficient());
-        debug_file_group++;
-        if (debug_file_group >= DEBUG_DATA_GROUP_COUNT)
-            debug_file_group = 0;
+            printf("[debug] max FIR coefficient = %.8f\n", this->bf->MaxAbsoluteFIRCoefficient());
+            debug_file_group++;
+            if (debug_file_group >= DEBUG_DATA_GROUP_COUNT)
+                debug_file_group = 0;
 #endif
-        /* Issue coefficients to FIR */
-        try
-        {
-            auto status = vuprs::FPGA_API__FIR__SetCoefficients(this->controller.get(),
-                                                                &fir_coefficients,
-                                                                this->bf->MaxAbsoluteFIRCoefficient());
-            RUNTIME_CHECK(status, "hybrid_bf", "FPGA operation failed.");
-        }
-        catch (const std::exception &e)
-        {
-            HYBRID_LOG(V_ERROR) << "Error in [HybridBeamformer::thread_algorithm] " << e.what();
+            /* Issue coefficients to FIR */
+            try
+            {
+                auto status = vuprs::FPGA_API__FIR__SetCoefficients(this->controller.get(),
+                                                                    &fir_coefficients,
+                                                                    this->bf->MaxAbsoluteFIRCoefficient());
+                RUNTIME_CHECK(status, "hybrid_bf", "FPGA operation failed.");
+            }
+            catch (const std::exception &e)
+            {
+                HYBRID_LOG(V_ERROR) << "Error in [HybridBeamformer::thread_algorithm] " << e.what();
+            }
         }
     }
 }
