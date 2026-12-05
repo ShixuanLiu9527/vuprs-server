@@ -83,6 +83,24 @@ namespace vuprs
                                            const aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
                                            const Eigen::VectorXd &signal_frequency_list,
                                            Eigen::MatrixXcd *result_weight_vectors) = 0;
+
+        /** @brief True when the FIR bank bypasses beamforming and outputs one raw channel. */
+        virtual bool BypassBeamforming() const { return false; }
+    };
+
+    /** @brief Pass-through strategy: no weight solve, raw channel 0 on FIR bank 0. */
+    class BF_None : public BeamFormingAlgo
+    {
+    public:
+        void Prepare(int, int) override {}
+
+        void CalculateOneFrequency(int, int, const BeamFormingArray &,
+                                   const Eigen::MatrixXcd &,
+                                   const aligned_vector<Eigen::MatrixXcd> &,
+                                   const Eigen::VectorXd &,
+                                   Eigen::MatrixXcd *) override {}
+
+        bool BypassBeamforming() const override { return true; }
     };
 
     class BF_DCRCB : public BeamFormingAlgo

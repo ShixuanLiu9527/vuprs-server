@@ -80,7 +80,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 | `start` | `{}` | 启动波束形成器 |
 | `stop` | `{}` | 停止波束形成器 |
 | `reset` | `{}` | 停止后按当前配置重启 |
-| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr/cbf/dcrcb` |
+| `change_beamformer` | `{"beamformer":"mvdr"}` | `mvdr/cbf/dcrcb/no_bf` (`no_bf` 直通输出通道 0 原始采样) |
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | 修改指向 |
 | `change_algorithm_parameters` | 部分字段 | 修改并重启 |
 | `read_algorithm_parameters` | `{}` | 读取参数 |
