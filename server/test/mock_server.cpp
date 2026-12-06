@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -16,6 +17,23 @@ static std::atomic<bool> g_running{true};
 static void OnSignal(int)
 {
     g_running = false;
+}
+
+static int ScanPointCount(int points_half, double alt_min_deg)
+{
+    constexpr double pi = 3.14159265358979323846;
+    const int total = 2 * points_half + 1;
+    const int start = (total + 1) / 2;
+    int count = 0;
+    for (int i = 0; i < total - start + 1; i++)
+    {
+        const int n = start + i;
+        const double z = 2.0 * static_cast<double>(n) / static_cast<double>(total) - 1.0;
+        const double alt = std::asin(std::max(-1.0, std::min(1.0, z))) * 180.0 / pi;
+        if (alt >= alt_min_deg)
+            count++;
+    }
+    return count;
 }
 
 static void PrintUsage(const char *program)
@@ -106,7 +124,8 @@ int main(int argc, char *argv[])
                 if (service->IsScanEnabled() && now >= next_scan)
                 {
                     next_scan = now + std::chrono::seconds(1);
-                    const size_t data_points = 75;
+                    const size_t data_points = static_cast<size_t>(
+                        ScanPointCount(service->ScanPoints(), service->ScanAltMin()));
                     auto values = std::make_shared<std::vector<uint16_t>>(data_points);
                     for (size_t i = 0; i < data_points; i++)
                         (*values)[i] = static_cast<uint16_t>((i * 257 + scan_sequence * 31) % 65536);
