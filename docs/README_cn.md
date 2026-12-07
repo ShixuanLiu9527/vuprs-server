@@ -1,4 +1,4 @@
-# VUPRS 板端服务器
+# <img src="./logo_silver.svg" alt="VUPRS logo" width="24" height="24" /> VUPRS 板端服务器
 
 **Vehicle Underbody Positioning and Recognition System**
 
@@ -13,7 +13,7 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 - **网络服务** - 单端口 TCP 提供控制消息与波束形成, 扫描, 推理数据.
 
 <div align="center">
-  <img src="server_structure.png" alt="VUPRS 板端服务器架构" style="width:800px; height:auto;" />
+  <img src="server_structure.png" alt="VUPRS 板端服务器架构" width="700" />
 </div>
 
 相关仓库: [vuprs](https://github.com/ShixuanLiu9527/vuprs.git)

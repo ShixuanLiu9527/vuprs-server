@@ -1,4 +1,4 @@
-# VUPRS Board-side Server
+# <img src="docs/logo_silver.svg" alt="VUPRS logo" width="24" height="24" /> VUPRS Board-side Server
 
 **Vehicle Underbody Positioning and Recognition System · Linux Server**
 
@@ -13,7 +13,7 @@ VUPRS Board-side Server is the Linux server component of an under-vehicle acoust
 - **Network service** - a single TCP port for control messages and beamforming, scan and inference data.
 
 <div align="center">
-  <img src="./docs/server_structure.png" alt="VUPRS board-side server architecture" style="width:700px; height:auto;" />
+  <img src="./docs/server_structure.png" alt="VUPRS board-side server architecture" width="700" />
 </div>
 
 Related project: [vuprs](https://github.com/ShixuanLiu9527/vuprs.git)
