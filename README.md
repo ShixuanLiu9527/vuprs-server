@@ -1,4 +1,4 @@
-# <img src="docs/logo_silver.svg" alt="VUPRS logo" width="30" height="30" /> VUPRS Board-side Server
+# <img src="docs/logo_silver.svg" alt="VUPRS logo" width="28" height="28" /> VUPRS Board-side Server
 
 **Vehicle Underbody Positioning and Recognition System · Linux Server**
 

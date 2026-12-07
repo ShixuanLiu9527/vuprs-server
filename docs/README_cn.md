@@ -1,4 +1,4 @@
-# <img src="./logo_silver.svg" alt="VUPRS logo" width="30" height="30" /> VUPRS 板端服务器
+# <img src="./logo_silver.svg" alt="VUPRS logo" width="28" height="28" /> VUPRS 板端服务器
 
 **Vehicle Underbody Positioning and Recognition System**
 
