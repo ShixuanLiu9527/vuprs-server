@@ -170,6 +170,16 @@ void vuprs::net::Session::HandleControlRequest()
         }
         params = request["params"];
     }
+    if (cmd == "ping")
+    {
+        /* Answered on the network thread so a busy control worker cannot delay heartbeats. */
+        ControlResult result;
+        result.ok = true;
+        result.error = static_cast<int>(ControlError::OK);
+        result.params["server_time_ns"] = std::to_string(NowNs());
+        this->EnqueueControlResponse(request_id, cmd, std::move(result));
+        return;
+    }
     if (!this->worker_)
     {
         ControlResult result;

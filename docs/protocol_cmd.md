@@ -77,6 +77,7 @@ Commands:
 | Command | params | Description |
 | :--- | :--- | :--- |
 | `ack` | `{}` | protocol version, server version, capabilities, inference tensor length |
+| `ping` | `{}` | heartbeat; returns `server_time_ns` |
 | `start` | `{}` | start the beamformer |
 | `stop` | `{}` | stop the beamformer |
 | `reset` | `{}` | restart with the current configuration after stopping |
@@ -91,6 +92,14 @@ Commands:
 All numeric parameters still use JSON strings. `enable_scan` accepts an optional `algorithm` (`"mvdr_dl"` by default, or `"cbf"`). MVDR-DL falls back to CBF per bin when the loaded solve fails. `get_status` reports the active value as `scan_algorithm`.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (element count, `0` when not ready) and `inference_format` (`"q31"`). Clients should query this length before receiving inference data.
+
+`ping` is the client heartbeat. It is answered immediately on the network thread, not queued behind `start/stop` or other control work, with a response such as:
+
+```json
+{"ok":true,"cmd":"ping","error":0,"info":"","params":{"server_time_ns":"1765180800123456789"}}
+```
+
+Clients should send `ping` periodically (for example every 2 s) and treat several consecutive missing or late replies as a broken connection, then reconnect. The server does not initiate pings.
 
 ## 5. BF_DATA
 
@@ -153,7 +162,7 @@ The first 32 bytes of the payload are the data header, followed by `tensor_lengt
 - The control response queue holds 16 by default; when full, the connection is closed.
 - A new client connection replaces the old client.
 - `get_status` returns the running state, connection state, inference availability, etc.; queue depth/drop statistics can be extended as needed.
-- Control commands are executed serially on a dedicated worker thread, so `start/stop` do not block network reads/writes.
+- Control commands are executed serially on a dedicated worker thread, so `start/stop` do not block network reads/writes. `ping` is the exception: it is answered directly on the network thread.
 
 ## 9. Server Implementation Locations
 

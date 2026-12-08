@@ -2,6 +2,7 @@
 #define VUPRS_MOCK_CONTROL_SERVICE_H
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <string>
@@ -41,6 +42,14 @@ namespace vuprs
                         {"inference_enabled", "0"},
                         {"max_scan_points", "10000"},
                         {"max_wave_velocity", "100000.0"}});
+                    return result;
+                }
+                if (cmd == "ping")
+                {
+                    ControlResult result = Ok();
+                    const auto now = std::chrono::system_clock::now().time_since_epoch();
+                    result.params["server_time_ns"] = std::to_string(
+                        std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
                     return result;
                 }
                 if (cmd == "start")
