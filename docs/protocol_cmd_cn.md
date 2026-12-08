@@ -77,6 +77,7 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 | 命令 | params | 说明 |
 | :--- | :--- | :--- |
 | `ack` | `{}` | 协议版本, 服务器版本, 能力, 推理 tensor 长度 |
+| `ping` | `{}` | 心跳, 返回 `server_time_ns` |
 | `start` | `{}` | 启动波束形成器 |
 | `stop` | `{}` | 停止波束形成器 |
 | `reset` | `{}` | 停止后按当前配置重启 |
@@ -91,6 +92,14 @@ magic/version 错误, 未知类型, 方向错误, payload 超限时会关闭连�
 所有数值参数仍使用 JSON 字符串. `enable_scan` 可选 `algorithm` (`"mvdr_dl"` 默认, 或 `"cbf"`). MVDR-DL 在求解失败时逐频点回退 CBF. `get_status` 通过 `scan_algorithm` 返回当前值.
 
 `ack` 和 `get_status` 的 `params` 返回 `inference_tensor_length` (元素个数, 未就绪为 `0`) 和 `inference_format` (`"q31"`). 客户端应在接收推理数据前查询该长度.
+
+`ping` 是客户端心跳命令. 它在网络线程中立即回复, 不会排在 `start/stop` 等控制命令之后, 响应示例:
+
+```json
+{"ok":true,"cmd":"ping","error":0,"info":"","params":{"server_time_ns":"1765180800123456789"}}
+```
+
+客户端应周期性发送 `ping` (例如每 2 秒一次), 连续多次未收到或延迟过大时视为连接异常并重连. 服务端不主动发送心跳.
 
 ## 5. BF_DATA
 
@@ -153,7 +162,7 @@ payload 前 32 字节为数据头, 随后是 `tensor_length` 个 little-endian `
 - 控制响应队列默认 16; 满时关闭连接.
 - 新客户端连接替换旧客户端.
 - `get_status` 返回运行状态, 连接状态, 推理是否可用等; 队列深度/丢帧统计可按需扩展.
-- 控制命令在独立 worker 线程串行执行, `start/stop` 不会阻塞网络读写.
+- 控制命令在独立 worker 线程串行执行, `start/stop` 不会阻塞网络读写. `ping` 例外: 它在网络线程直接回复.
 
 ## 9. 服务端实现位置
 

@@ -223,6 +223,17 @@ namespace
             CHECK(response["params"]["limits"]["max_scan_points"].get<std::string>() == "10000");
         }
 
+        send_request(99, R"({"cmd":"ping","params":{}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.type == vuprs::net::MessageType::CONTROL_RESPONSE);
+        CHECK(header.request_id == 99);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["cmd"].get<std::string>() == "ping");
+            CHECK(!response["params"]["server_time_ns"].get<std::string>().empty());
+        }
+
         send_request(2, R"({"cmd":"validate_config","params":{"fs":"100000.0","wave_velocity":"346.0","lower_frequency":"500.0","upper_frequency":"3000.0","snapshot_window_size":"200.0","covariance_average_index":"0.8"}})");
         CHECK(read_one(&header, &payload));
         CHECK(header.request_id == 2);
