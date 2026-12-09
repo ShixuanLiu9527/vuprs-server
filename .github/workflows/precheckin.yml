@@ -1,0 +1,46 @@
+name: Pre-checkin
+
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: precheckin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  precheckin:
+    name: Pre-checkin
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install aarch64 cross toolchain
+        uses: ./.github/actions/install-aarch64-toolchain
+
+      - name: Build and package
+        env:
+          # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
+          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+        run: bash scripts/package_release.sh
+
+      - name: Upload pre-checkin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vuprs-server-precheck
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+          retention-days: 7

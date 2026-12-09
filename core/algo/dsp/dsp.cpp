@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstring>
 #include "algo/dsp/dsp.h"
 #include "logger/check.h"
@@ -198,9 +199,12 @@ void vuprs::FFT(const Eigen::VectorXcd &input_data,
         /* Do fft */
         fftw_execute(plan);
         output_data->resize(data_size, 1);
-        std::memcpy(output_data->data(),
-                    output,
-                    data_size * sizeof(std::complex<double>));
+        /* fftw_complex is layout-compatible with std::complex<double>; copy
+         * through the complex assignment operator to avoid -Wclass-memaccess
+         * on a non-trivial type. */
+        std::copy_n(reinterpret_cast<std::complex<double> *>(output),
+                    data_size,
+                    output_data->data());
         if (inverse)
         {
             (*output_data) = (*output_data) / (double)data_size;
@@ -254,9 +258,12 @@ void vuprs::FFT(const std::vector<std::complex<double>> &input_data,
         /* Do fft */
         fftw_execute(plan);
         output_data->resize(data_size);
-        std::memcpy(output_data->data(),
-                    output,
-                    data_size * sizeof(std::complex<double>));
+        /* fftw_complex is layout-compatible with std::complex<double>; copy
+         * through the complex assignment operator to avoid -Wclass-memaccess
+         * on a non-trivial type. */
+        std::copy_n(reinterpret_cast<std::complex<double> *>(output),
+                    data_size,
+                    output_data->data());
         if (inverse)
         {
             for (uint64_t i = 0; i < data_size; i++)

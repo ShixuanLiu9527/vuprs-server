@@ -26,6 +26,7 @@ scripts/
 │   ├── setup_dhcp.sh
 │   ├── install_server_service.sh
 │   └── mount_xdma.sh
+├── precheckin.sh               # run/wait for the pre-checkin workflow
 ├── package_release.sh          # build the release tarball
 ├── release.sh                  # create and push the release tag
 └── verify_release.sh           # release preflight checks
@@ -38,9 +39,10 @@ scripts/
 | `scripts/prepare/create_run_dir.sh` | Generate the `vuprs/` runtime directory from build outputs. | `build.sh`, `package_release.sh` |
 | `scripts/prepare/copy_board_scripts.sh` | Copy the scripts from `scripts/runtime/` to an output directory. | `build.sh`, `create_run_dir.sh` |
 | `scripts/runtime/*.sh` | Board-side runtime scripts. They are copied, not executed, during a build. | `copy_board_scripts.sh` |
-| `scripts/package_release.sh` | Build and package the aarch64 release tarball. | GitHub workflow, or manually |
-| `scripts/verify_release.sh` | Check tag, project version, release notes and the prebuilt module. | GitHub workflow, `release.sh` |
+| `scripts/package_release.sh` | Build and package the aarch64 release tarball. | GitHub workflows, or manually |
+| `scripts/verify_release.sh` | Check tag, project version, release notes and the prebuilt module. | Release workflow, `release.sh` |
 | `scripts/release.sh` | Create and push an annotated release tag. | Developer |
+| `scripts/precheckin.sh` | Wait for the Pre-checkin workflow run for the current commit. | Developer |
 
 ## 2. Local Build (Development VM)
 
@@ -162,7 +164,7 @@ workflow.
 │   └── set VUPRS_C_COMPILER, VUPRS_CXX_COMPILER
 ├── scripts/package_release.sh
 │   ├── derive version from the tag or CMakeLists.txt
-│   ├── default VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc
+│   ├── default VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
 │   ├── scripts/build/build_server.sh
 │   │   └── cmake -S . -B build-release (toolchain env overrides)
 │   ├── scripts/prepare/create_run_dir.sh
@@ -188,13 +190,16 @@ target kernel tree. The kernel module in the package is
 | C compiler | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-gcc` |
 | C++ compiler | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-g++` |
 | C++ runtime | `-static-libstdc++ -static-libgcc` |
+| Shared-library symbols | `-Wl,--allow-shlib-undefined` (`librknnrt.so` resolves its C++ symbols from the target libstdc++ at runtime) |
 | Filesystem library | `-lstdc++fs` (GCC 8 keeps it separate) |
 | Build directory | `build-release/` |
 | Staging directory | `build-release/staging/vuprs/` |
 
 The toolchain archive is cached by the workflow. The compiler paths are passed
 through `VUPRS_C_COMPILER` and `VUPRS_CXX_COMPILER`, which the toolchain file
-prefers over its local defaults.
+prefers over its local defaults. The cache and install steps are shared with
+the pre-checkin workflow through
+[`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain).
 
 ### 3.4 Release artifacts
 
@@ -208,7 +213,38 @@ The same files are uploaded as a GitHub Actions workflow artifact. The tarball
 contains the same `vuprs/` layout as a local build; only the compiler and link
 settings differ.
 
-## 4. Shared Steps and Differences
+## 4. Pre-checkin Build
+
+Pull requests to `main` run
+[`.github/workflows/precheckin.yml`](../.github/workflows/precheckin.yml).
+It uses the same toolchain action and `scripts/package_release.sh` as the
+release workflow, but it does not verify a release tag and does not publish a
+release. A successful run means the server and the package build before merge.
+
+The job reports the **`Pre-checkin`** status check. It is advisory, not a merge
+requirement: run `scripts/precheckin.sh` before requesting a merge. The
+workflow also runs on `merge_group`, so it automatically re-checks a merge
+queue if one is enabled.
+
+From the branch with an open pull request:
+
+```bash
+# Wait for the run of the latest pushed commit
+bash ./scripts/precheckin.sh
+
+# Push the branch first, then wait
+bash ./scripts/precheckin.sh --push
+```
+
+The workflow uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
+`vuprs-server-precheck` artifact. It can also be started manually from the
+Actions tab (`workflow_dispatch`).
+
+The toolchain install/cache steps live in
+[`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)
+and are shared by both workflows.
+
+## 5. Shared Steps and Differences
 
 Shared scripts:
 
@@ -229,7 +265,7 @@ scripts/verify_release.sh
 | VMware share copy | Enabled when mounted | Disabled with `--no-share` |
 | Final output | `build/` + `vuprs/` | `dist/*.tar.gz` + `SHA256SUMS.txt` |
 
-## 5. Runtime Compatibility Notes
+## 6. Runtime Compatibility Notes
 
 The local and CI binaries are not byte-identical because they use different
 compilers and link modes:
@@ -257,7 +293,7 @@ getconf GNU_LIBC_VERSION
 If the board version is lower than the binary requirement, rebuild with a
 toolchain matching the board rootfs or use the locally built package.
 
-## 6. Quick Reference
+## 7. Quick Reference
 
 ```bash
 # Local: kernel module + server + fpga_tool + vuprs/
