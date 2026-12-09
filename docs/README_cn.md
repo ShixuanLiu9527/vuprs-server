@@ -95,14 +95,12 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 
 ## 构建与发布
 
-本地构建与 GitHub Release 共用同一套 `scripts/` 流程, 最终生成相同的 `vuprs/` 运行目录; 区别只在于内核模块的来源和交付方式:
+**本地构建仅用于开发调试. 正式版本或板端部署请使用官方 Release 包.**
 
-| 流程 | 内核模块 | userspace | 产物 |
-| :--- | :--- | :--- | :--- |
-| 本地构建 | 由 `scripts/build/build_xdma.sh` 针对目标内核编译 | 由 `scripts/build/build_server.sh` 交叉编译 | `build/` 与 `<repo>/vuprs/` |
-| 发布包 | 使用预编译的 `.github/prebuilt/xdma.ko` | 同样使用 `build_server.sh` | `VUPRS-Server-<version>-aarch64.tar.gz` |
-
-发布下载: **[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases)**
+官方 Release 由 `v*` tag 自动构建并发布在
+[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
+本地构建会针对目标内核编译 XDMA 模块; 发布包使用预编译的
+`.github/prebuilt/xdma.ko`, userspace 部分复用同一套构建脚本.
 
 ### 本地构建
 

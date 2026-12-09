@@ -60,16 +60,13 @@ Processing pipeline:
 
 ## Build and Release
 
-Local builds and GitHub releases share the same `scripts/` pipeline and produce
-the same `vuprs/` runtime layout. They differ only in where the kernel module
-comes from and how the result is delivered:
+**Local builds are intended for development and debugging. For production or
+board deployment, use the official release package.**
 
-| Flow | Kernel module | Userspace | Output |
-| :--- | :--- | :--- | :--- |
-| Local build | Compiled by `scripts/build/build_xdma.sh` against the target kernel | Cross-compiled by `scripts/build/build_server.sh` | `build/` and `<repo>/vuprs/` |
-| Release package | Prebuilt `.github/prebuilt/xdma.ko` | Same `build_server.sh` | `VUPRS-Server-<version>-aarch64.tar.gz` |
-
-Release downloads: **[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases)**
+Official releases are built automatically from `v*` tags and published on
+[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
+Local builds compile the XDMA module against the target kernel; release packages
+use the prebuilt `.github/prebuilt/xdma.ko` and the same userspace build scripts.
 
 ### Local Build
 
