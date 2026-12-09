@@ -96,7 +96,7 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 ## 构建
 
 1. 在 [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake) 中设置交叉编译器路径.
-2. 在 [`build.sh`](../build.sh) 中设置 `XDMA__ARCH`, `XDMA__CROSS_COMPILE`, `XDMA__KERNEL_DIR`.
+2. 在 [`build.sh`](../build.sh) 中设置 `XDMA_ARCH`, `XDMA_CROSS_COMPILE`, `XDMA_KERNEL_DIR`.
 3. 编译:
 
 ```bash

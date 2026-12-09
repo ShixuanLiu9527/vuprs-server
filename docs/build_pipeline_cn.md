@@ -48,14 +48,13 @@ scripts/
 本地入口是仓库根目录的 [`build.sh`](../build.sh). 顶部三个变量用于配置内核模块:
 
 ```bash
-XDMA__ARCH="arm64"
-XDMA__CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
-XDMA__KERNEL_DIR="/path/to/rk356x/kernel"
+export XDMA_ARCH="arm64"
+export XDMA_CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
+export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 ```
 
-`build.sh` 会把它们映射为 `XDMA_ARCH`, `XDMA_CROSS_COMPILE`,
-`XDMA_KERNEL_DIR` 环境变量, 传给 `build_xdma.sh`. 当前仓库把
-`XDMA__CROSS_COMPILE` 指向 RK356x 预编译的 Linaro 6.3.1 工具链, 因此内核模块与
+`build.sh` 直接 export 这些变量, 由 `build_xdma.sh` 读取. 当前仓库把
+`XDMA_CROSS_COMPILE` 指向 RK356x 预编译的 Linaro 6.3.1 工具链, 因此内核模块与
 userspace server 使用不同的工具链.
 
 userspace 编译使用

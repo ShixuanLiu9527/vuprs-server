@@ -29,9 +29,9 @@ set(CMAKE_CXX_COMPILER "/usr/local/arm/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-l
 编辑 [`build.sh`](../build.sh) 顶部的三个变量:
 
 ```shell
-XDMA__ARCH="arm64"
-XDMA__CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
-XDMA__KERNEL_DIR="/path/to/rk356x/kernel"
+export XDMA_ARCH="arm64"
+export XDMA_CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
+export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 ```
 
 ## 4. 构建
@@ -258,7 +258,7 @@ sudo bash ./mount_xdma.sh
 
 ## 11. 常见问题
 
-- **`build.sh` 报内核路径错误**: 确认 `XDMA__KERNEL_DIR` 指向已配置, 已编译的目标内核源码树.
+- **`build.sh` 报内核路径错误**: 确认 `XDMA_KERNEL_DIR` 指向已配置, 已编译的目标内核源码树.
 - **驱动加载失败**: 确认以 root 执行, 且 PCIe 设备已被系统识别; 可先执行 `rmmod xdma` 再重试.
 - **启动时找不到动态库**: 确认 `vuprs/fftw3/` 与 `vuprs/rknpu2/` 存在; `run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
 - **推理始终未启动**: 检查 `configs/rknn_config.json` 中的模型路径, 以及 DMA buffer 长度是否足够容纳一帧推理数据.

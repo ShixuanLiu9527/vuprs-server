@@ -29,9 +29,9 @@ set(CMAKE_CXX_COMPILER "/usr/local/arm/gcc-linaro-7.5.0-2019.12-x86_64_aarch64-l
 Edit the three variables at the top of [`build.sh`](../build.sh):
 
 ```shell
-XDMA__ARCH="arm64"
-XDMA__CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
-XDMA__KERNEL_DIR="/path/to/rk356x/kernel"
+export XDMA_ARCH="arm64"
+export XDMA_CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
+export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 ```
 
 ## 4. Build
@@ -258,7 +258,7 @@ See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 
 ## 11. FAQ
 
-- **`build.sh` reports a kernel path error**: make sure `XDMA__KERNEL_DIR` points to a configured, compiled target kernel source tree.
+- **`build.sh` reports a kernel path error**: make sure `XDMA_KERNEL_DIR` points to a configured, compiled target kernel source tree.
 - **Driver fails to load**: make sure you are running as root and that the PCIe device is recognized by the system; you can run `rmmod xdma` first and then retry.
 - **Shared libraries not found at startup**: make sure `vuprs/fftw3/` and `vuprs/rknpu2/` exist; `run_server.sh` sets `LD_LIBRARY_PATH` automatically.
 - **Inference never starts**: check the model path in `configs/rknn_config.json`, and whether the DMA buffer length is sufficient to hold one frame of inference data.

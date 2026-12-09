@@ -61,7 +61,7 @@ Processing pipeline:
 ## Build
 
 1. Set the compiler paths in [`cmake/rk3568_toolchain.cmake`](./cmake/rk3568_toolchain.cmake).
-2. Set `XDMA__ARCH`, `XDMA__CROSS_COMPILE` and `XDMA__KERNEL_DIR` in [`build.sh`](./build.sh).
+2. Set `XDMA_ARCH`, `XDMA_CROSS_COMPILE` and `XDMA_KERNEL_DIR` in [`build.sh`](./build.sh).
 3. Build:
 
 ```bash

@@ -14,9 +14,9 @@
 
 # ---------------------------------- XDMA MAKE Config --------------------------------------------
 
-XDMA__ARCH="arm64"
-XDMA__CROSS_COMPILE="/home/lsx/source/linux/rk356x_linux/prebuilts/gcc/linux-x86/aarch64/gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-"
-XDMA__KERNEL_DIR="/home/lsx/source/linux/rk356x_linux/kernel"
+export XDMA_ARCH="arm64"
+export XDMA_CROSS_COMPILE="/home/lsx/source/linux/rk356x_linux/prebuilts/gcc/linux-x86/aarch64/gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu/bin/aarch64-linux-gnu-"
+export XDMA_KERNEL_DIR="/home/lsx/source/linux/rk356x_linux/kernel"
 
 # ------------------------------------------------------------------------------------------------
 
@@ -29,13 +29,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"  # Current dir
 BUILD_OUTPUT="${SCRIPT_DIR}/build"  # Build dir
 XDMA_OUTPUT_DIR="${BUILD_OUTPUT}/xdma"
 BOARD_SCRIPTS_OUTPUT="${BUILD_OUTPUT}/scripts"
+export XDMA_OUTPUT_DIR
 
 build_xdma()
 {
-    XDMA_ARCH="${XDMA__ARCH}" \
-    XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
-    XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
-    XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
     bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" build || exit 1
 }
 
@@ -58,10 +55,6 @@ copy_board_scripts()
 clean_xdma()
 {
     echo -e "${BLUE}Cleaning XDMA Driver...${NC}"
-    XDMA_ARCH="${XDMA__ARCH}" \
-    XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
-    XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
-    XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
     bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" clean
 }
 

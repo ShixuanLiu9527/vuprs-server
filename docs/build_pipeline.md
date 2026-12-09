@@ -50,16 +50,15 @@ The local entry point is the repository-root [`build.sh`](../build.sh). Its
 top section configures the kernel module build:
 
 ```bash
-XDMA__ARCH="arm64"
-XDMA__CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
-XDMA__KERNEL_DIR="/path/to/rk356x/kernel"
+export XDMA_ARCH="arm64"
+export XDMA_CROSS_COMPILE="/path/to/aarch64-linux-gnu-"
+export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 ```
 
-`build.sh` maps these values to the `XDMA_ARCH`, `XDMA_CROSS_COMPILE` and
-`XDMA_KERNEL_DIR` environment variables consumed by `build_xdma.sh`. The
-repository currently points `XDMA__CROSS_COMPILE` at the RK356x prebuilt Linaro
-6.3.1 toolchain, so the kernel module and the userspace server use different
-toolchains.
+`build.sh` exports these variables directly, and `build_xdma.sh` reads them.
+The repository currently points `XDMA_CROSS_COMPILE` at the RK356x prebuilt
+Linaro 6.3.1 toolchain, so the kernel module and the userspace server use
+different toolchains.
 
 The userspace build uses [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake).
 Its default compiler paths are the local Linaro 7.5.0 toolchain. The release
