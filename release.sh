@@ -15,12 +15,12 @@
 # local and/or remote tag and recreate it for the same version.
 #
 # Usage:
-#   scripts/release.sh v1.0.0
-#   scripts/release.sh v1.0.0 --force
+#   ./release.sh v1.0.0
+#   ./release.sh v1.0.0 --force
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ROOT_DIR="${SCRIPT_DIR}"
 cd "${ROOT_DIR}"
 
 TAG=""
@@ -95,7 +95,7 @@ fi
 
 # 2. Run the same repository checks as the GitHub release workflow.
 echo "Verifying release prerequisites for ${TAG}..."
-if ! bash "${SCRIPT_DIR}/verify_release.sh" --tag "${TAG}"; then
+if ! bash "${SCRIPT_DIR}/scripts/verify_release.sh" --tag "${TAG}"; then
     fail "Release check failed."
 fi
 

@@ -300,10 +300,10 @@ git checkout main
 git pull --rebase
 
 # 2. 执行与 CI 相同的检查, 创建附注 tag 并推送
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
 
-`scripts/release.sh` 要求当前分支为干净的 `main`, 会先执行发布检查, 默认拒绝
+`release.sh` 要求当前分支为干净的 `main`, 会先执行发布检查, 默认拒绝
 移动已存在的 tag (需要覆盖时使用 `--force`), 并且只推送该 tag.
 
 ### GitHub Actions 流程

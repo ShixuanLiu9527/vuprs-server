@@ -303,10 +303,10 @@ git checkout main
 git pull --rebase
 
 # 2. Run the same checks as CI, create the annotated tag and push it
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
 
-`scripts/release.sh` requires a clean `main` branch, runs the release checks,
+`release.sh` requires a clean `main` branch, runs the release checks,
 refuses to move an existing tag unless `--force` is passed, and pushes only the
 tag.
 

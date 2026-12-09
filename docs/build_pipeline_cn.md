@@ -11,6 +11,8 @@
 ## 1. 脚本结构
 
 ```text
+precheckin.sh                   # 触发/等待 PR 预检 workflow
+release.sh                      # 创建并推送发布 tag
 scripts/
 ├── build/
 │   ├── build_xdma.sh           # 本地 XDMA 内核模块编译/清理
@@ -25,9 +27,7 @@ scripts/
 │   ├── setup_dhcp.sh
 │   ├── install_server_service.sh
 │   └── mount_xdma.sh
-├── precheckin.sh               # 触发/等待 PR 预检 workflow
 ├── package_release.sh          # 生成发布 tar 包
-├── release.sh                  # 创建并推送发布 tag
 └── verify_release.sh           # 发布前检查
 ```
 
@@ -40,8 +40,8 @@ scripts/
 | `scripts/runtime/*.sh` | 板端运行脚本, 构建时只拷贝, 不执行. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | 编译并打包 aarch64 发布 tar 包. | GitHub workflows, 也可手动执行 |
 | `scripts/verify_release.sh` | 检查 tag, 工程版本, 发布说明与预编译模块. | Release workflow, `release.sh` |
-| `scripts/release.sh` | 创建并推送附注 tag. | 开发者 |
-| `scripts/precheckin.sh` | 等待当前提交的 Pre-checkin workflow 结果. | 开发者 |
+| `release.sh` | 创建并推送附注 tag. | 开发者 |
+| `precheckin.sh` | 等待当前提交的 Pre-checkin workflow 结果. | 开发者 |
 
 ## 2. 本地构建(开发虚拟机)
 
@@ -143,7 +143,7 @@ on:
 推荐的开发者流程:
 
 ```bash
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
 
 `release.sh` 要求当前是干净的 `main` 分支, 执行与 CI 相同的发布检查, 创建附注
@@ -217,17 +217,17 @@ workflow 会缓存工具链压缩包. 编译器路径通过 `VUPRS_C_COMPILER` �
 tag, 也不发布 Release. 预检通过表示 server 和打包流程在合入前可以正常构建.
 
 该任务上报 **`Pre-checkin`** 状态检查. 该检查仅作参考, 不强制阻止合入; 建议在
-申请合入前运行 `scripts/precheckin.sh`. 如果启用了合并队列, workflow 也会在
+申请合入前运行 `precheckin.sh`. 如果启用了合并队列, workflow 也会在
 `merge_group` 上运行并重新检查.
 
 在已有 PR 的分支上:
 
 ```bash
 # 等待当前已推送提交的预检
-bash ./scripts/precheckin.sh
+bash ./precheckin.sh
 
 # 先推送分支再等待
-bash ./scripts/precheckin.sh --push
+bash ./precheckin.sh --push
 ```
 
 workflow 会把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt` 上传为
@@ -298,5 +298,5 @@ bash ./scripts/package_release.sh
 bash ./scripts/verify_release.sh v1.0.0
 
 # 打 tag 并推送, 触发 release workflow
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
