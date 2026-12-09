@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(vuprs)
+project(vuprs VERSION 1.0.0)
 
 # Set C++ standard
 

@@ -71,7 +71,10 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 ├── configs/      # JSON 配置模板
 ├── docs/         # 构建指南, 协议, FPGA 工具及中文 README
 ├── pcie/         # XDMA 内核驱动源码
-├── scripts/      # 板端配置与启动脚本
+├── scripts/      # 构建/准备/发布脚本
+│   ├── build/    # 编译脚本
+│   ├── prepare/  # 运行目录准备脚本
+│   └── runtime/  # 板端配置与启动脚本
 ├── server/       # vuprs_net + 服务器应用
 │   ├── net/      # Standalone Asio 网络层
 │   └── test/     # Mock server 与网络测试
@@ -90,26 +93,56 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 - **依赖库**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime, spdlog 已内置于 `3rdparty/`, 无需系统安装.
 - **硬件**: 运行 VUPRS 比特流的 XC7A100T FPGA, 支持 XDMA 的 PCIe 链路, 以及客户端网络接口.
 
-## 构建
+## 构建与发布
+
+**本地构建仅用于开发调试. 正式版本或板端部署请使用官方 Release 包.**
+
+官方 Release 由 `v*` tag 自动构建并发布在
+[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
+本地构建会针对目标内核编译 XDMA 模块; 发布包使用预编译的
+`.github/prebuilt/xdma.ko`, userspace 部分复用同一套构建脚本.
+
+### 本地构建
 
 1. 在 [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake) 中设置交叉编译器路径.
-2. 在 [`build.sh`](../build.sh) 中设置 `XDMA__ARCH`, `XDMA__CROSS_COMPILE`, `XDMA__KERNEL_DIR`.
+2. 在 [`build.sh`](../build.sh) 中设置 `XDMA_ARCH`, `XDMA_CROSS_COMPILE`, `XDMA_KERNEL_DIR`.
 3. 编译:
 
 ```bash
-sudo bash ./build.sh all       # XDMA 驱动 + 服务器 + FPGA 工具
-sudo bash ./build.sh xdma      # 仅 XDMA 驱动
-sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
+sudo bash ./build.sh --all       # XDMA 驱动 + 服务器 + FPGA 工具
+sudo bash ./build.sh --xdma      # 仅 XDMA 驱动
+sudo bash ./build.sh --server    # 仅服务器 + FPGA 工具
 ```
 
-其他命令: `clean-all`, `clean-xdma`, `clean-server`, `help`.
+其他命令: `--clean-all`, `--clean-xdma`, `--clean-server`, `--help`.
 
-构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
+构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`) 和 `<repo>/vuprs/`. 完整流程见 [构建与使用](build_and_usage_cn.md).
+
+### 发布包
+
+推送 `v*` tag 会启动 [`.github/workflows/server-release.yml`](../.github/workflows/server-release.yml), 完成 tag 与发布说明检查, 交叉编译服务器, 使用预编译 XDMA 模块生成 `vuprs/`, 并在 [GitHub Releases 页面](https://github.com/ShixuanLiu9527/vuprs-server/releases) 发布:
+
+- `VUPRS-Server-<version>-aarch64.tar.gz` — 运行包, 其中 `vuprs/` 目录结构与本地构建一致.
+- `SHA256SUMS.txt` — tar 包的 SHA-256 校验和.
+
+创建并推送发布 tag:
+
+```bash
+bash ./scripts/release.sh v1.0.0
+```
+
+在本地复现发布包(使用预编译模块和同一套准备脚本):
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+完整调用关系, 工具链差异与兼容性检查见 [构建流程](build_pipeline_cn.md).
 
 ## 部署
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh          # 生成 vuprs/ 运行目录
+sudo bash ./scripts/prepare/create_run_dir.sh  # 生成 vuprs/ 运行目录
 # 将模型放到 vuprs/model/model.rknn
 cd vuprs/
 sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开机服务
@@ -117,7 +150,7 @@ sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开�
 # sudo bash ./run_server.sh
 ```
 
-`create_run_dir.sh` 会把服务器, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和板端脚本打包到 `vuprs/`. 模型路径由 `configs/rknn_config.json` 配置.
+`create_run_dir.sh` 会在仓库根目录生成 `vuprs/`(已被 Git 忽略), 并把服务器, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和板端脚本打包进去. 模型路径由 `configs/rknn_config.json` 配置.
 
 `setup_all.sh` 负责插线即用配置(静态 IP + dnsmasq DHCP + 开机服务); `build/scripts/` 也保留了各个独立板端脚本, 便于手动执行.
 
@@ -150,6 +183,7 @@ sudo bash ./mount_xdma.sh
 ## 文档
 
 - [构建与使用指南](build_and_usage_cn.md)
+- [构建流程](build_pipeline_cn.md) - 本地构建与 GitHub Release 流程.
 - [网络协议](protocol_cmd_cn.md)
 - [FPGA 工具手册](ug-fpga-tool_cn.md)
 

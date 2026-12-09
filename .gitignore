@@ -1,7 +1,8 @@
 .vscode/
 .venv/
 vuprs/
-build*/
+dist/
+/build*/
 /net_config.sh
 /mount_xdma.sh
 pcie/xdma/*.o

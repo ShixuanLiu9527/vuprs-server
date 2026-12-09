@@ -1,0 +1,74 @@
+name: Server release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify version and release notes
+        run: bash scripts/verify_release.sh
+
+      - name: Cache aarch64 toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/arm-gnu-toolchain-8.3-2019.03
+          key: arm-gnu-toolchain-8.3-2019.03-x86_64-aarch64-linux-gnu
+
+      - name: Install aarch64 cross toolchain
+        run: |
+          set -euo pipefail
+          TOOLCHAIN_ROOT="${HOME}/toolchains/arm-gnu-toolchain-8.3-2019.03"
+          if [[ ! -x "${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" ]]; then
+            mkdir -p "${TOOLCHAIN_ROOT}"
+            curl -fsSL \
+              "https://developer.arm.com/-/media/Files/downloads/gnu-a/8.3-2019.03/binrel/gcc-arm-8.3-2019.03-x86_64-aarch64-linux-gnu.tar.xz" \
+              -o "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz"
+            tar -xJf "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz" \
+              -C "${TOOLCHAIN_ROOT}" --strip-components=1
+            rm -f "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz"
+          fi
+          echo "VUPRS_C_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-gcc" >> "${GITHUB_ENV}"
+          echo "VUPRS_CXX_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" >> "${GITHUB_ENV}"
+          echo "${TOOLCHAIN_ROOT}/bin" >> "${GITHUB_PATH}"
+
+      - name: Build and package
+        env:
+          # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
+          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+        run: bash scripts/package_release.sh
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vuprs-server-${{ github.ref_name }}
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: VUPRS Server ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

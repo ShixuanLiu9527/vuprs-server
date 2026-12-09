@@ -58,26 +58,57 @@ Processing pipeline:
 - **Dependencies**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime and spdlog are vendored under `3rdparty/`; no system installation is required.
 - **Hardware**: XC7A100T FPGA with the VUPRS bitstream, XDMA-capable PCIe link and a network interface for clients.
 
-## Build
+## Build and Release
+
+**Local builds are intended for development and debugging. For production or
+board deployment, use the official release package.**
+
+Official releases are built automatically from `v*` tags and published on
+[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
+Local builds compile the XDMA module against the target kernel; release packages
+use the prebuilt `.github/prebuilt/xdma.ko` and the same userspace build scripts.
+
+### Local Build
 
 1. Set the compiler paths in [`cmake/rk3568_toolchain.cmake`](./cmake/rk3568_toolchain.cmake).
-2. Set `XDMA__ARCH`, `XDMA__CROSS_COMPILE` and `XDMA__KERNEL_DIR` in [`build.sh`](./build.sh).
+2. Set `XDMA_ARCH`, `XDMA_CROSS_COMPILE` and `XDMA_KERNEL_DIR` in [`build.sh`](./build.sh).
 3. Build:
 
 ```bash
-sudo bash ./build.sh all       # XDMA driver + server + FPGA tool
-sudo bash ./build.sh xdma      # driver only
-sudo bash ./build.sh server    # server + FPGA tool only
+sudo bash ./build.sh --all       # XDMA driver + server + FPGA tool
+sudo bash ./build.sh --xdma      # driver only
+sudo bash ./build.sh --server    # server + FPGA tool only
 ```
 
-Other commands: `clean-all`, `clean-xdma`, `clean-server` and `help`.
+Other commands: `--clean-all`, `--clean-xdma`, `--clean-server` and `--help`.
 
-Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
+Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`) and to `<repo>/vuprs/`. `build.sh` only orchestrates [`scripts/build/`](./scripts/build/), [`scripts/prepare/`](./scripts/prepare/) and [`scripts/runtime/`](./scripts/runtime/). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
+
+### Release Package
+
+Pushing a `v*` tag starts [`.github/workflows/server-release.yml`](.github/workflows/server-release.yml), which verifies the tag and release notes, cross-compiles the server, stages `vuprs/` with the prebuilt XDMA module, and publishes the following files on the [GitHub Releases page](https://github.com/ShixuanLiu9527/vuprs-server/releases):
+
+- `VUPRS-Server-<version>-aarch64.tar.gz` — runtime package whose `vuprs/` tree matches the local build output.
+- `SHA256SUMS.txt` — SHA-256 checksum of the archive.
+
+Create and push a release tag:
+
+```bash
+bash ./scripts/release.sh v1.0.0
+```
+
+Reproduce the release package on the local VM (uses the prebuilt module and the same staging scripts):
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+See [Build Pipeline](docs/build_pipeline.md) for the complete script call graph, toolchain differences and compatibility checks.
 
 ## Deployment
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh          # generate vuprs/ runtime directory
+sudo bash ./scripts/prepare/create_run_dir.sh  # generate vuprs/ runtime directory
 # place the model at vuprs/model/model.rknn
 cd vuprs/
 sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boot services
@@ -85,7 +116,7 @@ sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boo
 # sudo bash ./run_server.sh
 ```
 
-`create_run_dir.sh` packages the server, `xdma.ko`, FFTW/RKNN libraries, configs and `run_server.sh` into `vuprs/`. The model path is configured in `configs/rknn_config.json`. `run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
+`create_run_dir.sh` writes the runtime directory to `<repo>/vuprs/` (git-ignored) and packages the server, `xdma.ko`, FFTW/RKNN libraries, configs and `run_server.sh` into it. The model path is configured in `configs/rknn_config.json`. `run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
 
 `setup_all.sh` performs plug-and-play board provisioning (static IP + dnsmasq DHCP + boot services); `build/scripts/` also contains the individual board scripts for manual use.
 
@@ -118,6 +149,7 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 ## Documentation
 
 - [Build and Usage Guide](docs/build_and_usage.md)
+- [Build Pipeline](docs/build_pipeline.md) - local build and GitHub release flows.
 - [Network Protocol](docs/protocol_cmd.md)
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 - [Beamforming Simulation](tools/bf-sim/README.md) - Python model, formulas and result figures.
