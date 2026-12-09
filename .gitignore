@@ -2,7 +2,7 @@
 .venv/
 vuprs/
 dist/
-build*/
+/build*/
 /net_config.sh
 /mount_xdma.sh
 pcie/xdma/*.o
