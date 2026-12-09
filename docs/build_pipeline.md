@@ -162,7 +162,7 @@ workflow.
 │   └── set VUPRS_C_COMPILER, VUPRS_CXX_COMPILER
 ├── scripts/package_release.sh
 │   ├── derive version from the tag or CMakeLists.txt
-│   ├── default VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc
+│   ├── default VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
 │   ├── scripts/build/build_server.sh
 │   │   └── cmake -S . -B build-release (toolchain env overrides)
 │   ├── scripts/prepare/create_run_dir.sh
@@ -188,6 +188,7 @@ target kernel tree. The kernel module in the package is
 | C compiler | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-gcc` |
 | C++ compiler | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-g++` |
 | C++ runtime | `-static-libstdc++ -static-libgcc` |
+| Shared-library symbols | `-Wl,--allow-shlib-undefined` (`librknnrt.so` resolves its C++ symbols from the target libstdc++ at runtime) |
 | Filesystem library | `-lstdc++fs` (GCC 8 keeps it separate) |
 | Build directory | `build-release/` |
 | Staging directory | `build-release/staging/vuprs/` |

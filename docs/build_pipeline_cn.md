@@ -160,7 +160,7 @@ tag 并只推送该 tag. tag 推送后会启动 workflow.
 │   └── 设置 VUPRS_C_COMPILER, VUPRS_CXX_COMPILER
 ├── scripts/package_release.sh
 │   ├── 从 tag 或 CMakeLists.txt 得到版本号
-│   ├── 默认设置 VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc
+│   ├── 默认设置 VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
 │   ├── scripts/build/build_server.sh
 │   │   └── cmake -S . -B build-release (通过环境变量覆盖工具链)
 │   ├── scripts/prepare/create_run_dir.sh
@@ -185,6 +185,7 @@ workflow 不会调用 `scripts/build/build_xdma.sh`, 也不需要目标内核源
 | C 编译器 | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-gcc` |
 | C++ 编译器 | ARM GNU 8.3-2019.03 `aarch64-linux-gnu-g++` |
 | C++ 运行时 | `-static-libstdc++ -static-libgcc` |
+| 共享库符号 | `-Wl,--allow-shlib-undefined`(`librknnrt.so` 的 C++ 符号在板端由 libstdc++ 解析) |
 | filesystem 库 | `-lstdc++fs`(GCC 8 中仍是独立库) |
 | 构建目录 | `build-release/` |
 | 暂存目录 | `build-release/staging/vuprs/` |

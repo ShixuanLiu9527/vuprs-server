@@ -131,7 +131,10 @@ fi
 # statically so the package does not depend on the target's libstdc++ version.
 if [ "${SKIP_BUILD}" -eq 0 ]; then
     if [ "${STATIC_LIBSTDCXX}" -eq 1 ] && [ -z "${VUPRS_EXE_LINKER_FLAGS:-}" ]; then
-        export VUPRS_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+        # librknnrt.so carries unresolved C++ symbols that the target's
+        # libstdc++.so.6 provides at runtime. Allow them at link time while
+        # the executable itself links libstdc++ and libgcc statically.
+        export VUPRS_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined"
     fi
     BUILD_DIR="${BUILD_DIR}" bash "${SCRIPT_DIR}/build/build_server.sh"
 fi
