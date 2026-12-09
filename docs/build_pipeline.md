@@ -221,9 +221,10 @@ It uses the same toolchain action and `scripts/package_release.sh` as the
 release workflow, but it does not verify a release tag and does not publish a
 release. A successful run means the server and the package build before merge.
 
-The job reports the **`Pre-checkin`** status check. The `main` branch requires
-this check before merging, and the workflow also runs on `merge_group` for
-merge queues, so a failing build cannot be merged.
+The job reports the **`Pre-checkin`** status check. It is advisory, not a merge
+requirement: run `scripts/precheckin.sh` before requesting a merge. The
+workflow also runs on `merge_group`, so it automatically re-checks a merge
+queue if one is enabled.
 
 From the branch with an open pull request:
 

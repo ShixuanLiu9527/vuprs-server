@@ -216,8 +216,9 @@ workflow 会缓存工具链压缩包. 编译器路径通过 `VUPRS_C_COMPILER` �
 它使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验发布
 tag, 也不发布 Release. 预检通过表示 server 和打包流程在合入前可以正常构建.
 
-该任务上报 **`Pre-checkin`** 状态检查. `main` 分支要求该检查通过后才能合入;
-workflow 也会在 `merge_group` 上运行, 因此合并队列中的构建失败同样会阻止合入.
+该任务上报 **`Pre-checkin`** 状态检查. 该检查仅作参考, 不强制阻止合入; 建议在
+申请合入前运行 `scripts/precheckin.sh`. 如果启用了合并队列, workflow 也会在
+`merge_group` 上运行并重新检查.
 
 在已有 PR 的分支上:
 
