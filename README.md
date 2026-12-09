@@ -74,7 +74,7 @@ Other commands: `clean-all`, `clean-xdma`, `clean-server` and `help`.
 
 Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
 
-`build.sh` is a thin local wrapper: the individual steps live in [`scripts/`](./scripts/) (`build_xdma.sh`, `build_server.sh`, `copy_board_scripts.sh`, `create_run_dir.sh`), and the release flow reuses the same server/package scripts.
+`build.sh` is a thin local wrapper: compilation lives in [`scripts/build/`](./scripts/build/), runtime board scripts in [`scripts/runtime/`](./scripts/runtime/), runtime-directory preparation in [`scripts/prepare/`](./scripts/prepare/), and release tooling stays directly under [`scripts/`](./scripts/).
 
 ### Release Package
 
@@ -97,7 +97,7 @@ See [Automated GitHub Release](docs/build_and_usage.md#12-automated-github-relea
 ## Deployment
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh          # generate vuprs/ runtime directory
+sudo bash ./scripts/prepare/create_run_dir.sh  # generate vuprs/ runtime directory
 # place the model at vuprs/model/model.rknn
 cd vuprs/
 sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boot services
@@ -105,7 +105,7 @@ sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boo
 # sudo bash ./run_server.sh
 ```
 
-`create_run_dir.sh` packages the server, `xdma.ko`, FFTW/RKNN libraries, configs and `run_server.sh` into `vuprs/`. The model path is configured in `configs/rknn_config.json`. `run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
+`create_run_dir.sh` writes the runtime directory to `<repo>/vuprs/` (git-ignored) and packages the server, `xdma.ko`, FFTW/RKNN libraries, configs and `run_server.sh` into it. The model path is configured in `configs/rknn_config.json`. `run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
 
 `setup_all.sh` performs plug-and-play board provisioning (static IP + dnsmasq DHCP + boot services); `build/scripts/` also contains the individual board scripts for manual use.
 

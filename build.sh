@@ -2,10 +2,12 @@
 # Local development VM entry point.
 #
 # This script only orchestrates the shared scripts under scripts/:
-#   build_xdma.sh          XDMA kernel module (local only; CI uses the prebuilt)
-#   build_server.sh        server + FPGA tool (also used by the release flow)
-#   copy_board_scripts.sh  board scripts copied to build/scripts/
-#   create_run_dir.sh      vuprs/ runtime directory
+#   build/build_xdma.sh           XDMA kernel module (local only; CI uses the
+#                                 prebuilt module in .github/prebuilt/)
+#   build/build_server.sh         server + FPGA tool (also used by the release
+#                                 flow)
+#   prepare/copy_board_scripts.sh board scripts copied to build/scripts/
+#   prepare/create_run_dir.sh     vuprs/ runtime directory
 #
 # The GitHub release workflow reuses build_server.sh and create_run_dir.sh
 # through scripts/package_release.sh and never compiles the kernel module.
@@ -34,21 +36,21 @@ build_xdma()
     XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
     XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
     XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
-    bash "${SCRIPT_DIR}/scripts/build_xdma.sh" build || exit 1
+    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" build || exit 1
 }
 
 build_server()
 {
     echo -e "${BLUE}Build Server & Tool...${NC}"
-    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build_server.sh" || exit 1
+    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build/build_server.sh" || exit 1
     echo -e "${GREEN}Build Server & Tool DONE${NC}"
 }
 
 copy_board_scripts()
 {
     echo -e "${BLUE}Copy board scripts to ${BOARD_SCRIPTS_OUTPUT}...${NC}"
-    bash "${SCRIPT_DIR}/scripts/copy_board_scripts.sh" \
-        --source "${SCRIPT_DIR}/scripts" \
+    bash "${SCRIPT_DIR}/scripts/prepare/copy_board_scripts.sh" \
+        --source "${SCRIPT_DIR}/scripts/runtime" \
         --output "${BOARD_SCRIPTS_OUTPUT}" || exit 1
     echo -e "${GREEN}Copy board scripts DONE${NC}"
 }
@@ -60,18 +62,18 @@ clean_xdma()
     XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
     XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
     XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
-    bash "${SCRIPT_DIR}/scripts/build_xdma.sh" clean
+    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" clean
 }
 
 clean_server()
 {
     echo -e "${BLUE}Cleaning Server & Tool...${NC}"
-    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build_server.sh" --clean || exit 1
+    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build/build_server.sh" --clean || exit 1
 }
 
 deploy_run_dir()
 {
-    local RUN_DIR_SCRIPT="${SCRIPT_DIR}/scripts/create_run_dir.sh"
+    local RUN_DIR_SCRIPT="${SCRIPT_DIR}/scripts/prepare/create_run_dir.sh"
     # Only deploy when all build outputs exist, otherwise remind the user.
     if [ -f "${BUILD_OUTPUT}/xdma/xdma.ko" ] && [ -f "${BUILD_OUTPUT}/server" ] && [ -f "${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool" ]; then
         bash "${RUN_DIR_SCRIPT}" || exit 1

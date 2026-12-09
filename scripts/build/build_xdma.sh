@@ -13,11 +13,11 @@
 #   XDMA_OUTPUT_DIR     Artifact directory (default: <repo>/build/xdma)
 #
 # Usage:
-#   scripts/build_xdma.sh [build|clean]
+#   scripts/build/build_xdma.sh [build|clean]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 XDMA_ARCH="${XDMA_ARCH:-arm64}"
 XDMA_CROSS_COMPILE="${XDMA_CROSS_COMPILE:-}"

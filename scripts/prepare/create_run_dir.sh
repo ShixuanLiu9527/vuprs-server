@@ -7,8 +7,9 @@ YELLOW='\033[1;33m'
 NC='\033[0m'  # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VUPRS_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 BUILD_OUTPUT="${VUPRS_ROOT}/build"
+RUNTIME_SCRIPTS_DIR="${VUPRS_ROOT}/scripts/runtime"
 OUTPUT_DIR="${VUPRS_ROOT}/vuprs"
 XDMA_KO_OVERRIDE=""
 DEPLOY_SHARE=1
@@ -67,7 +68,7 @@ SERVER="${BUILD_OUTPUT}/server"
 FPGA_TOOL="${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool"
 CONFIGS="${VUPRS_ROOT}/configs"
 FFTW_OUTPUT_DIR="${BUILD_OUTPUT}/3rdparty/fftw3"
-RUN_SHELL="${SCRIPT_DIR}/run_server.sh"
+RUN_SHELL="${RUNTIME_SCRIPTS_DIR}/run_server.sh"
 RKNPU2_LIB_DIR="${VUPRS_ROOT}/3rdparty/rknpu2/librknn_api/aarch64"
 VM_SHARE_DIR="/mnt/hgfs/share-win"  # VMware shared folder mount point
 
@@ -95,7 +96,7 @@ mkdir -p "${OUTPUT_DIR}/rknpu2"
 mkdir -p "${OUTPUT_DIR}/model"
 
 cp "${XDMA_DRIVER}" "${OUTPUT_DIR}/xdma.ko"
-bash "${SCRIPT_DIR}/copy_board_scripts.sh" --source "${SCRIPT_DIR}" --output "${OUTPUT_DIR}" || exit 1
+bash "${SCRIPT_DIR}/copy_board_scripts.sh" --source "${RUNTIME_SCRIPTS_DIR}" --output "${OUTPUT_DIR}" || exit 1
 cp "${SERVER}" "${OUTPUT_DIR}/server"
 cp "${RKNPU2_LIB_DIR}"/*.so "${OUTPUT_DIR}/rknpu2/"
 cp "${CONFIGS}/"* "${OUTPUT_DIR}/configs/"

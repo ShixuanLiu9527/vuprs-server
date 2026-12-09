@@ -63,15 +63,15 @@ build/
 └── scripts/                  # 板端脚本(net_config, setup_dhcp, setup_all 等)
 ```
 
-`build.sh` 只负责调度 `scripts/` 下的共享脚本: `build_xdma.sh` 在本地编译内核模块, `build_server.sh` 编译服务器和 FPGA 工具(发布流程也复用), `copy_board_scripts.sh` 把板端脚本复制到 `build/scripts/`, `create_run_dir.sh` 在构建产物齐全时生成运行目录.
+`build.sh` 只负责调度 `scripts/` 下的共享脚本: `scripts/build/build_xdma.sh` 在本地编译内核模块, `scripts/build/build_server.sh` 编译服务器和 FPGA 工具(发布流程也复用), `scripts/prepare/copy_board_scripts.sh` 把运行时脚本复制到 `build/scripts/`, `scripts/prepare/create_run_dir.sh` 在构建产物齐全时生成运行目录.
 
 ## 5. 生成运行目录
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh
+sudo bash ./scripts/prepare/create_run_dir.sh
 ```
 
-该脚本会生成 `vuprs/` 目录, 包含:
+该脚本会在仓库根目录(与 `build.sh` 同级)生成 `vuprs/` 目录, 包含:
 
 ```text
 vuprs/
@@ -95,7 +95,7 @@ vuprs/
 
 ## 6. 配置板端网络(可选)
 
-编辑 [`scripts/net_config.sh`](../scripts/net_config.sh) 中的网络参数. 直连默认值:
+编辑 [`scripts/runtime/net_config.sh`](../scripts/runtime/net_config.sh) 中的网络参数. 直连默认值:
 
 ```shell
 INTERFACE="eth0"
@@ -322,8 +322,8 @@ scripts/verify_release.sh (tag, 发布说明, 预编译模块)
         |
         v
 scripts/package_release.sh
-   - scripts/build_server.sh (编译 server + fpga_tool, 不编译内核模块)
-   - scripts/create_run_dir.sh (用预编译 xdma.ko 生成 vuprs/)
+   - scripts/build/build_server.sh (编译 server + fpga_tool, 不编译内核模块)
+   - scripts/prepare/create_run_dir.sh (用预编译 xdma.ko 生成 vuprs/)
    - tar czf + SHA256SUMS.txt
         |
         v
@@ -339,7 +339,7 @@ workflow 具有 `contents: write` 权限, 使用临时的 `GITHUB_TOKEN`, 不需
 发布产物:
 
 - `VUPRS-Server-<version>-aarch64.tar.gz` - `vuprs/` 运行目录, 与
-  `scripts/create_run_dir.sh` 在本地生成的目录结构一致.
+  `scripts/prepare/create_run_dir.sh` 在本地生成的目录结构一致.
 - `SHA256SUMS.txt` - tar 包的 SHA-256.
 - `docs/releases/<tag>.md` 中的发布说明.
 

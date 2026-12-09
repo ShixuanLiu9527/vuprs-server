@@ -71,7 +71,10 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 ├── configs/      # JSON 配置模板
 ├── docs/         # 构建指南, 协议, FPGA 工具及中文 README
 ├── pcie/         # XDMA 内核驱动源码
-├── scripts/      # 板端配置与启动脚本
+├── scripts/      # 构建/准备/发布脚本
+│   ├── build/    # 编译脚本
+│   ├── prepare/  # 运行目录准备脚本
+│   └── runtime/  # 板端配置与启动脚本
 ├── server/       # vuprs_net + 服务器应用
 │   ├── net/      # Standalone Asio 网络层
 │   └── test/     # Mock server 与网络测试
@@ -109,7 +112,7 @@ sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
 ## 部署
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh          # 生成 vuprs/ 运行目录
+sudo bash ./scripts/prepare/create_run_dir.sh  # 生成 vuprs/ 运行目录
 # 将模型放到 vuprs/model/model.rknn
 cd vuprs/
 sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开机服务
@@ -117,7 +120,7 @@ sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开�
 # sudo bash ./run_server.sh
 ```
 
-`create_run_dir.sh` 会把服务器, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和板端脚本打包到 `vuprs/`. 模型路径由 `configs/rknn_config.json` 配置.
+`create_run_dir.sh` 会在仓库根目录生成 `vuprs/`(已被 Git 忽略), 并把服务器, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和板端脚本打包进去. 模型路径由 `configs/rknn_config.json` 配置.
 
 `setup_all.sh` 负责插线即用配置(静态 IP + dnsmasq DHCP + 开机服务); `build/scripts/` 也保留了各个独立板端脚本, 便于手动执行.
 

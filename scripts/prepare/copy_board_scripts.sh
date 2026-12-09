@@ -6,13 +6,13 @@
 # board scripts is defined in one place.
 #
 # Usage:
-#   scripts/copy_board_scripts.sh [--source DIR] [--output DIR]
+#   scripts/prepare/copy_board_scripts.sh [--source DIR] [--output DIR]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-SOURCE_DIR="${ROOT_DIR}/scripts"
+SOURCE_DIR="${ROOT_DIR}/scripts/runtime"
 OUTPUT_DIR="${ROOT_DIR}/build/scripts"
 
 BOARD_SCRIPTS=(
@@ -29,8 +29,8 @@ usage()
     cat <<EOF
 Usage: $0 [--source DIR] [--output DIR]
 
-Copy the board-side scripts from SOURCE_DIR (default: <repo>/scripts) into
-OUTPUT_DIR (default: <repo>/build/scripts) and mark them executable.
+Copy the board-side scripts from SOURCE_DIR (default: <repo>/scripts/runtime)
+into OUTPUT_DIR (default: <repo>/build/scripts) and mark them executable.
 EOF
 }
 

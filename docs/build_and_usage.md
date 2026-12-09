@@ -63,15 +63,15 @@ build/
 └── scripts/                  # Board-side scripts (net_config, setup_dhcp, setup_all, etc.)
 ```
 
-`build.sh` only orchestrates the shared scripts under `scripts/`: `build_xdma.sh` compiles the kernel module locally, `build_server.sh` builds the server and FPGA tool (also used by the release workflow), `copy_board_scripts.sh` copies the board-side scripts to `build/scripts/`, and `create_run_dir.sh` generates the runtime directory when all build artifacts are present.
+`build.sh` only orchestrates the shared scripts under `scripts/`: `scripts/build/build_xdma.sh` compiles the kernel module locally, `scripts/build/build_server.sh` builds the server and FPGA tool (also used by the release workflow), `scripts/prepare/copy_board_scripts.sh` copies the runtime scripts to `build/scripts/`, and `scripts/prepare/create_run_dir.sh` generates the runtime directory when all build artifacts are present.
 
 ## 5. Generate the Runtime Directory
 
 ```bash
-sudo bash ./scripts/create_run_dir.sh
+sudo bash ./scripts/prepare/create_run_dir.sh
 ```
 
-This script generates the `vuprs/` directory, containing:
+This script generates the `vuprs/` directory at the repository root (next to `build.sh`), containing:
 
 ```text
 vuprs/
@@ -95,7 +95,7 @@ If the development machine has the VMware shared directory `/mnt/hgfs/share-win`
 
 ## 6. Configure Board-side Networking (Optional)
 
-Edit the network parameters in [`scripts/net_config.sh`](../scripts/net_config.sh). Default values for a direct connection:
+Edit the network parameters in [`scripts/runtime/net_config.sh`](../scripts/runtime/net_config.sh). Default values for a direct connection:
 
 ```shell
 INTERFACE="eth0"
@@ -326,8 +326,8 @@ Install or restore ARM GNU 8.3 aarch64 cross toolchain
         |
         v
 scripts/package_release.sh
-   - scripts/build_server.sh (server + fpga_tool, no kernel module)
-   - scripts/create_run_dir.sh (stage vuprs/ with the prebuilt xdma.ko)
+   - scripts/build/build_server.sh (server + fpga_tool, no kernel module)
+   - scripts/prepare/create_run_dir.sh (stage vuprs/ with the prebuilt xdma.ko)
    - tar czf + SHA256SUMS.txt
         |
         v
@@ -343,7 +343,7 @@ The workflow has `contents: write` permission and uses the temporary
 Release assets:
 
 - `VUPRS-Server-<version>-aarch64.tar.gz` - the `vuprs/` runtime directory
-  (the same layout produced by `scripts/create_run_dir.sh`).
+  (the same layout produced by `scripts/prepare/create_run_dir.sh`).
 - `SHA256SUMS.txt` - SHA-256 of the tarball.
 - Release notes from `docs/releases/<tag>.md`.
 

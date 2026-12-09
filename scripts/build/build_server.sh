@@ -23,11 +23,11 @@
 #                           GCC 8 toolchain (std::filesystem support).
 #
 # Usage:
-#   scripts/build_server.sh [--clean]
+#   scripts/build/build_server.sh [--clean]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
