@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  precheckin:
+    name: Pre-checkin
     runs-on: ubuntu-22.04
 
     steps:
