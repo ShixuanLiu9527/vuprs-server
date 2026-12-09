@@ -264,6 +264,122 @@ sudo bash ./mount_xdma.sh
 - **推理始终未启动**: 检查 `configs/rknn_config.json` 中的模型路径, 以及 DMA buffer 长度是否足够容纳一帧推理数据.
 - **配置文件路径**: `run_server.sh` 默认使用当前目录下的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
 
+## 12. GitHub 自动发布
+
+发布流程定义在
+[`.github/workflows/server-release.yml`](../.github/workflows/server-release.yml),
+运行在 GitHub 托管的 `ubuntu-22.04` runner 上, 不占用本地开发虚拟机.
+
+### 触发方式
+
+唯一的触发条件是推送以 `v` 开头的 tag:
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+```
+
+普通分支推送, Pull Request 或向 `main` 提交都**不会**触发发布.
+
+发布前由 `scripts/verify_release.sh` 检查以下条件:
+
+- tag 必须为 `v<version>`, 并与 `CMakeLists.txt` 中的
+  `project(vuprs VERSION ...)` 一致.
+- 发布说明文件 `docs/releases/<tag>.md` 必须存在.
+- 预编译内核模块 `.github/prebuilt/xdma.ko` 必须存在且为 aarch64 模块.
+
+例如版本 `1.0.0` 需要 tag `v1.0.0` 和文件 `docs/releases/v1.0.0.md`.
+
+### 开发者流程
+
+```bash
+# 1. 合并发布 PR 并更新 main
+git checkout main
+git pull --rebase
+
+# 2. 执行与 CI 相同的检查, 创建附注 tag 并推送
+bash ./scripts/release.sh v1.0.0
+```
+
+`scripts/release.sh` 要求当前分支为干净的 `main`, 会先执行发布检查, 默认拒绝
+移动已存在的 tag (需要覆盖时使用 `--force`), 并且只推送该 tag.
+
+### GitHub Actions 流程
+
+```text
+git push origin v1.0.0
+        |
+        v
+检出 tag 对应的提交
+        |
+        v
+scripts/verify_release.sh (tag, 发布说明, 预编译模块)
+        |
+        v
+安装或恢复 ARM GNU 8.3 aarch64 交叉工具链
+        |
+        v
+scripts/package_release.sh
+   - scripts/build_server.sh (编译 server + fpga_tool, 不编译内核模块)
+   - scripts/create_run_dir.sh (用预编译 xdma.ko 生成 vuprs/)
+   - tar czf + SHA256SUMS.txt
+        |
+        v
+上传 workflow artifact
+        |
+        v
+创建/更新 v1.0.0 的 GitHub Release
+```
+
+workflow 具有 `contents: write` 权限, 使用临时的 `GITHUB_TOKEN`, 不需要个人
+访问令牌.
+
+发布产物:
+
+- `VUPRS-Server-<version>-aarch64.tar.gz` - `vuprs/` 运行目录, 与
+  `scripts/create_run_dir.sh` 在本地生成的目录结构一致.
+- `SHA256SUMS.txt` - tar 包的 SHA-256.
+- `docs/releases/<tag>.md` 中的发布说明.
+
+同样的文件也会作为 GitHub Actions workflow artifact 上传.
+
+### 内核模块
+
+workflow 不编译 XDMA 内核模块, 也不需要目标内核源码树. 它直接打包
+`.github/prebuilt/xdma.ko` (内核 `4.19.232`, aarch64). 本地根目录 `build.sh`
+仍然是唯一编译内核模块的流程:
+
+```bash
+sudo bash ./build.sh xdma
+```
+
+板端内核变化时, 先在本地重新编译模块, 替换 `.github/prebuilt/xdma.ko`,
+再打 tag 发布.
+
+### 本地复现发布产物
+
+`scripts/package_release.sh` 与 workflow 使用同一脚本. 它编译到
+`build-release/` 并使用预编译模块, 不会影响本地已有的 `build/` 和 `vuprs/`:
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+如需使用本地编译的模块而不是预编译模块:
+
+```bash
+bash ./scripts/package_release.sh --xdma-ko ./build/xdma/xdma.ko
+```
+
+### 监控与重试
+
+- 在仓库的 **Actions** 页面查看运行状态和日志.
+- 在 **Releases** 页面查看已发布的版本和产物.
+- 临时失败时使用 **Re-run jobs** 重试, 不需要重新创建 tag.
+- 不要移动已发布的 tag. 源码变化时请创建新版本和新 tag.
+
 ---
 
 _Shixuan Liu 2025_

@@ -51,9 +51,9 @@ build_xdma()
 build_server()
 {
     echo -e "${BLUE}Build Server & Tool...${NC}"
-    cd "${BUILD_OUTPUT}" || exit 1
-    cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/rk3568_toolchain.cmake
-    make
+    # Shared with the release workflow; the kernel module is built separately
+    # by build_xdma() above and is never compiled by this function.
+    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build_server.sh" || exit 1
     echo -e "${GREEN}Build Server & Tool DONE${NC}"
 }
 

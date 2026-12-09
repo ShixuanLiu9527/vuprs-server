@@ -7,10 +7,62 @@ YELLOW='\033[1;33m'
 NC='\033[0m'  # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VUPRS_ROOT="${SCRIPT_DIR}/.."
+VUPRS_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BUILD_OUTPUT="${VUPRS_ROOT}/build"
+OUTPUT_DIR="${VUPRS_ROOT}/vuprs"
+XDMA_KO_OVERRIDE=""
+DEPLOY_SHARE=1
 
-XDMA_DRIVER="${BUILD_OUTPUT}/xdma/xdma.ko"
+usage()
+{
+    cat <<EOF
+Usage: $0 [options]
+
+Generate the vuprs/ runtime directory from build outputs.
+
+Options:
+  --build-dir DIR   Build directory (default: <repo>/build)
+  --xdma-ko FILE    XDMA module to package (default: <build-dir>/xdma/xdma.ko)
+  --output DIR      Runtime directory (default: <repo>/vuprs)
+  --no-share        Do not deploy to the VMware shared folder
+  -h, --help        Show this help
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --build-dir)
+            [ $# -ge 2 ] || { echo "Missing value for --build-dir" >&2; exit 2; }
+            BUILD_OUTPUT="$2"
+            shift 2
+            ;;
+        --xdma-ko)
+            [ $# -ge 2 ] || { echo "Missing value for --xdma-ko" >&2; exit 2; }
+            XDMA_KO_OVERRIDE="$2"
+            shift 2
+            ;;
+        --output)
+            [ $# -ge 2 ] || { echo "Missing value for --output" >&2; exit 2; }
+            OUTPUT_DIR="$2"
+            shift 2
+            ;;
+        --no-share)
+            DEPLOY_SHARE=0
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+XDMA_DRIVER="${XDMA_KO_OVERRIDE:-${BUILD_OUTPUT}/xdma/xdma.ko}"
 SERVER="${BUILD_OUTPUT}/server"
 FPGA_TOOL="${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool"
 CONFIGS="${VUPRS_ROOT}/configs"
@@ -35,8 +87,6 @@ for dir in "${FFTW_OUTPUT_DIR}" "${CONFIGS}" "${RKNPU2_LIB_DIR}"; do
 done
 
 # Copy file
-
-OUTPUT_DIR="${VUPRS_ROOT}/vuprs/"
 
 mkdir -p "${OUTPUT_DIR}"
 mkdir -p "${OUTPUT_DIR}/fftw3"
@@ -63,7 +113,9 @@ cp "${FFTW_OUTPUT_DIR}/libfftw3.so.3" "${OUTPUT_DIR}/fftw3/"
 cp "${FFTW_OUTPUT_DIR}/libfftw3.so.3.6.9" "${OUTPUT_DIR}/fftw3/"
 
 # Deploy vuprs/ and fpga_tool to the VMware shared folder (if mounted).
-if mountpoint -q "${VM_SHARE_DIR}"; then
+if [ "${DEPLOY_SHARE}" -eq 0 ]; then
+    echo -e "${BLUE}Skip deploy to VMware shared folder (--no-share).${NC}"
+elif mountpoint -q "${VM_SHARE_DIR}"; then
     # fpga_tool sits next to vuprs/ in the shared folder.
     if mkdir -p "${VM_SHARE_DIR}/vuprs" \
         && cp -rf "${OUTPUT_DIR}/." "${VM_SHARE_DIR}/vuprs/" \
@@ -78,5 +130,5 @@ else
 fi
 
 echo -e "${GREEN}Generate DONE${NC}"
-echo -e "${GREEN}You can find vuprs in ./vuprs${NC}"
+echo -e "${GREEN}You can find vuprs in ${OUTPUT_DIR}${NC}"
 echo -e "${BLUE}Note: Before running, you need to place the *.rknn in the directory: vuprs/model ${NC}"

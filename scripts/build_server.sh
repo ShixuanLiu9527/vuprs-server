@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Build the VUPRS server and FPGA tool with the aarch64 cross toolchain.
+#
+# This is the shared build step used by the local root build.sh and by
+# scripts/package_release.sh (and therefore the GitHub release workflow), so
+# both paths configure and compile the same CMake targets.
+#
+# The XDMA kernel module is NOT built here. It is built only by the local
+# root build.sh, which has access to the target kernel tree.
+#
+# Environment variables:
+#   BUILD_DIR               CMake build directory (default: <repo>/build)
+#   BUILD_TYPE              Optional CMake build type. When unset, the build
+#                           keeps the local default (no CMAKE_BUILD_TYPE), so
+#                           existing local outputs are unchanged.
+#   JOBS                    Parallel build jobs (default: nproc)
+#   CMAKE_TOOLCHAIN_FILE    Toolchain file (default: cmake/rk3568_toolchain.cmake)
+#   VUPRS_EXE_LINKER_FLAGS  Extra executable linker flags. The release build
+#                           sets -static-libstdc++ -static-libgcc here.
+#   VUPRS_CXX_STANDARD_LIBRARIES
+#                           Extra C++ standard libraries appended to the link
+#                           line. The release workflow sets -lstdc++fs for the
+#                           GCC 8 toolchain (std::filesystem support).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
+JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
+CMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE:-${ROOT_DIR}/cmake/rk3568_toolchain.cmake}"
+
+if [[ ! -f "${CMAKE_TOOLCHAIN_FILE}" ]]; then
+    echo "ERROR: toolchain file not found: ${CMAKE_TOOLCHAIN_FILE}" >&2
+    exit 1
+fi
+
+CMAKE_ARGS=()
+if [[ -n "${BUILD_TYPE:-}" ]]; then
+    CMAKE_ARGS+=("-DCMAKE_BUILD_TYPE=${BUILD_TYPE}")
+fi
+if [[ -n "${VUPRS_EXE_LINKER_FLAGS:-}" ]]; then
+    CMAKE_ARGS+=("-DCMAKE_EXE_LINKER_FLAGS=${VUPRS_EXE_LINKER_FLAGS}")
+fi
+if [[ -n "${VUPRS_CXX_STANDARD_LIBRARIES:-}" ]]; then
+    CMAKE_ARGS+=("-DCMAKE_CXX_STANDARD_LIBRARIES=${VUPRS_CXX_STANDARD_LIBRARIES}")
+fi
+
+mkdir -p "${BUILD_DIR}"
+
+echo "Configuring VUPRS server and FPGA tool..."
+echo "  build dir: ${BUILD_DIR}"
+echo "  toolchain: ${CMAKE_TOOLCHAIN_FILE}"
+cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
+    -DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}" \
+    ${CMAKE_ARGS[@]+"${CMAKE_ARGS[@]}"}
+
+echo "Building VUPRS server and FPGA tool (${JOBS} jobs)..."
+cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
+
+for artifact in "${BUILD_DIR}/server" "${BUILD_DIR}/tools/fpga-cli/fpga_tool"; do
+    if [[ ! -f "${artifact}" ]]; then
+        echo "ERROR: expected build artifact not found: ${artifact}" >&2
+        exit 1
+    fi
+done
+
+echo "Build server and FPGA tool DONE."

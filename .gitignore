@@ -1,6 +1,7 @@
 .vscode/
 .venv/
 vuprs/
+dist/
 build*/
 /net_config.sh
 /mount_xdma.sh

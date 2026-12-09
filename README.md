@@ -74,6 +74,24 @@ Other commands: `clean-all`, `clean-xdma`, `clean-server` and `help`.
 
 Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
 
+### Release Package
+
+Releases are built from `v*` tags by [`.github/workflows/server-release.yml`](.github/workflows/server-release.yml). The workflow does **not** compile the kernel module: it packages the prebuilt [`.github/prebuilt/xdma.ko`](.github/prebuilt/xdma.ko) together with the cross-compiled server. The release asset is `VUPRS-Server-<version>-aarch64.tar.gz`, whose `vuprs/` tree matches the local `create_run_dir.sh` output.
+
+To reproduce the release package on the local VM:
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+To create and push a release tag:
+
+```bash
+bash ./scripts/release.sh v1.0.0
+```
+
+See [Automated GitHub Release](docs/build_and_usage.md#12-automated-github-release) for the checks and workflow details.
+
 ## Deployment
 
 ```bash

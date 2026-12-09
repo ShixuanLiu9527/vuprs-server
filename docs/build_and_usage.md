@@ -264,6 +264,130 @@ See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 - **Inference never starts**: check the model path in `configs/rknn_config.json`, and whether the DMA buffer length is sufficient to hold one frame of inference data.
 - **Configuration file paths**: `run_server.sh` uses `./configs/` in the current directory by default; customize it by modifying the 7 path variables in the script.
 
+## 12. Automated GitHub Release
+
+The release workflow is defined in
+[`.github/workflows/server-release.yml`](../.github/workflows/server-release.yml).
+It runs on a GitHub-hosted `ubuntu-22.04` runner, not on the development VM.
+
+### Trigger
+
+The only trigger is a pushed Git tag whose name starts with `v`:
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+```
+
+A normal branch push, a pull request or a commit to `main` does **not** start a
+release.
+
+Release preconditions, checked by `scripts/verify_release.sh` before building:
+
+- The tag must be `v<version>` and match `project(vuprs VERSION ...)` in
+  `CMakeLists.txt`.
+- The release notes file must exist at `docs/releases/<tag>.md`.
+- The prebuilt kernel module `.github/prebuilt/xdma.ko` must exist and be an
+  aarch64 module.
+
+For example, version `1.0.0` requires tag `v1.0.0` and file
+`docs/releases/v1.0.0.md`.
+
+### Developer flow
+
+```bash
+# 1. Merge the release PR and update main
+git checkout main
+git pull --rebase
+
+# 2. Run the same checks as CI, create the annotated tag and push it
+bash ./scripts/release.sh v1.0.0
+```
+
+`scripts/release.sh` requires a clean `main` branch, runs the release checks,
+refuses to move an existing tag unless `--force` is passed, and pushes only the
+tag.
+
+### GitHub Actions flow
+
+```text
+git push origin v1.0.0
+        |
+        v
+Checkout the tagged commit
+        |
+        v
+scripts/verify_release.sh (tag, notes, prebuilt module)
+        |
+        v
+Install or restore ARM GNU 8.3 aarch64 cross toolchain
+        |
+        v
+scripts/package_release.sh
+   - scripts/build_server.sh (server + fpga_tool, no kernel module)
+   - scripts/create_run_dir.sh (stage vuprs/ with the prebuilt xdma.ko)
+   - tar czf + SHA256SUMS.txt
+        |
+        v
+Upload the workflow artifact
+        |
+        v
+Create/update the GitHub Release for v1.0.0
+```
+
+The workflow has `contents: write` permission and uses the temporary
+`GITHUB_TOKEN`; no personal access token is required.
+
+Release assets:
+
+- `VUPRS-Server-<version>-aarch64.tar.gz` - the `vuprs/` runtime directory
+  (the same layout produced by `scripts/create_run_dir.sh`).
+- `SHA256SUMS.txt` - SHA-256 of the tarball.
+- Release notes from `docs/releases/<tag>.md`.
+
+The same files are also uploaded as a GitHub Actions workflow artifact.
+
+### Kernel module
+
+The workflow never compiles the XDMA kernel module and does not need the
+target kernel tree. It packages the prebuilt module from
+`.github/prebuilt/xdma.ko` (kernel `4.19.232`, aarch64). The local root
+`build.sh` is still the only flow that compiles the module:
+
+```bash
+sudo bash ./build.sh xdma
+```
+
+When the board kernel changes, rebuild the module locally and replace
+`.github/prebuilt/xdma.ko` before tagging a release.
+
+### Reproduce the release package locally
+
+`scripts/package_release.sh` is the same script the workflow runs. It builds
+into `build-release/` and uses the prebuilt module, so it does not touch the
+local `build/` and `vuprs/` outputs:
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+To use a locally compiled module instead of the prebuilt one:
+
+```bash
+bash ./scripts/package_release.sh --xdma-ko ./build/xdma/xdma.ko
+```
+
+### Monitor and retry
+
+- Open the repository's **Actions** tab to watch the run and inspect logs.
+- Open the **Releases** page to see the published release and assets.
+- If a transient failure occurs, use **Re-run jobs**; the tag does not need to
+  be recreated.
+- Do not move a published tag. If the source changes, create a new version and
+  a new tag.
+
 ---
 
 _Shixuan Liu 2025_
