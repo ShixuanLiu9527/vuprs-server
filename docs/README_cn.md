@@ -153,6 +153,7 @@ sudo bash ./mount_xdma.sh
 ## 文档
 
 - [构建与使用指南](build_and_usage_cn.md)
+- [构建流程](build_pipeline_cn.md) - 本地构建与 GitHub Release 流程.
 - [网络协议](protocol_cmd_cn.md)
 - [FPGA 工具手册](ug-fpga-tool_cn.md)
 

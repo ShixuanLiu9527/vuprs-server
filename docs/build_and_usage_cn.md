@@ -63,7 +63,7 @@ build/
 └── scripts/                  # 板端脚本(net_config, setup_dhcp, setup_all 等)
 ```
 
-`build.sh` 只负责调度 `scripts/` 下的共享脚本: `scripts/build/build_xdma.sh` 在本地编译内核模块, `scripts/build/build_server.sh` 编译服务器和 FPGA 工具(发布流程也复用), `scripts/prepare/copy_board_scripts.sh` 把运行时脚本复制到 `build/scripts/`, `scripts/prepare/create_run_dir.sh` 在构建产物齐全时生成运行目录.
+`build.sh` 只负责调度 `scripts/` 下的共享脚本: `scripts/build/build_xdma.sh` 在本地编译内核模块, `scripts/build/build_server.sh` 编译服务器和 FPGA 工具(发布流程也复用), `scripts/prepare/copy_board_scripts.sh` 把运行时脚本复制到 `build/scripts/`, `scripts/prepare/create_run_dir.sh` 在构建产物齐全时生成运行目录. 完整调用关系, CI 流程和工具链差异见 [构建流程](build_pipeline_cn.md).
 
 ## 5. 生成运行目录
 

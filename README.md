@@ -138,6 +138,7 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 ## Documentation
 
 - [Build and Usage Guide](docs/build_and_usage.md)
+- [Build Pipeline](docs/build_pipeline.md) - local build and GitHub release flows.
 - [Network Protocol](docs/protocol_cmd.md)
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 - [Beamforming Simulation](tools/bf-sim/README.md) - Python model, formulas and result figures.

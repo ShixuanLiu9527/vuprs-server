@@ -63,7 +63,7 @@ build/
 └── scripts/                  # Board-side scripts (net_config, setup_dhcp, setup_all, etc.)
 ```
 
-`build.sh` only orchestrates the shared scripts under `scripts/`: `scripts/build/build_xdma.sh` compiles the kernel module locally, `scripts/build/build_server.sh` builds the server and FPGA tool (also used by the release workflow), `scripts/prepare/copy_board_scripts.sh` copies the runtime scripts to `build/scripts/`, and `scripts/prepare/create_run_dir.sh` generates the runtime directory when all build artifacts are present.
+`build.sh` only orchestrates the shared scripts under `scripts/`: `scripts/build/build_xdma.sh` compiles the kernel module locally, `scripts/build/build_server.sh` builds the server and FPGA tool (also used by the release workflow), `scripts/prepare/copy_board_scripts.sh` copies the runtime scripts to `build/scripts/`, and `scripts/prepare/create_run_dir.sh` generates the runtime directory when all build artifacts are present. See [Build Pipeline](build_pipeline.md) for the complete call graph, CI flow and toolchain differences.
 
 ## 5. Generate the Runtime Directory
 

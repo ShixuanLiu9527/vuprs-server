@@ -13,5 +13,5 @@ prebuilt module from `.github/prebuilt/xdma.ko` into `vuprs/`. The local root
 `build.sh` remains the only flow that compiles the module against the target
 kernel tree.
 
-See [the build and usage guide](../docs/build_and_usage.md#12-automated-github-release)
-for the release trigger, prerequisites and asset list.
+See [the build pipeline guide](../docs/build_pipeline.md) for the local build,
+release trigger, prerequisites and asset list.
