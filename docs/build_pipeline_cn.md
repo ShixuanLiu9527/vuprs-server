@@ -62,12 +62,12 @@ userspace 编译使用
 本地 Linaro 7.5.0 工具链. Release workflow 会通过 `VUPRS_C_COMPILER` 和
 `VUPRS_CXX_COMPILER` 覆盖这两个路径.
 
-### 2.2 `build.sh all`
+### 2.2 `build.sh --all`
 
 ```text
-build.sh all
+build.sh --all
 ├── build_xdma()
-│   └── scripts/build/build_xdma.sh build
+│   └── scripts/build/build_xdma.sh --build
 │       ├── cd pcie/xdma
 │       ├── make all ARCH=... CROSS_COMPILE=... BUILDSYSTEM_DIR=...
 │       └── 把 xdma.ko 和内核目标文件移动到 build/xdma/
@@ -95,17 +95,17 @@ build.sh all
 ```
 
 只有三个构建产物都存在时, `deploy_run_dir()` 才会生成 `vuprs/`. 因此单独执行
-`build.sh server` 而没有先执行 `build.sh xdma` 时, 会跳过运行目录生成并打印提示.
+`build.sh --server` 而没有先执行 `build.sh --xdma` 时, 会跳过运行目录生成并打印提示.
 
 ### 2.3 其他命令
 
 ```text
-build.sh xdma         -> build_xdma + copy_board_scripts
-build.sh server       -> build_server + deploy_run_dir + copy_board_scripts
-build.sh clean-xdma   -> scripts/build/build_xdma.sh clean
-build.sh clean-server -> scripts/build/build_server.sh --clean
-build.sh clean-all    -> clean-xdma + clean-server
-build.sh help         -> 帮助
+build.sh --xdma         -> build_xdma + copy_board_scripts
+build.sh --server       -> build_server + deploy_run_dir + copy_board_scripts
+build.sh --clean-xdma   -> scripts/build/build_xdma.sh --clean
+build.sh --clean-server -> scripts/build/build_server.sh --clean
+build.sh --clean-all    -> clean_xdma + clean_server
+build.sh --help         -> 帮助
 ```
 
 ### 2.4 本地产物
@@ -251,10 +251,10 @@ getconf GNU_LIBC_VERSION
 
 ```bash
 # 本地: 内核模块 + server + fpga_tool + vuprs/
-sudo bash ./build.sh all
+sudo bash ./build.sh --all
 
 # 本地: 只编译 server + fpga_tool
-sudo bash ./build.sh server
+sudo bash ./build.sh --server
 
 # 本地复现 CI 发布包(使用预编译内核模块)
 bash ./scripts/package_release.sh

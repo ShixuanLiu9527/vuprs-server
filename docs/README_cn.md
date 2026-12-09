@@ -100,12 +100,12 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 3. 编译:
 
 ```bash
-sudo bash ./build.sh all       # XDMA 驱动 + 服务器 + FPGA 工具
-sudo bash ./build.sh xdma      # 仅 XDMA 驱动
-sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
+sudo bash ./build.sh --all       # XDMA 驱动 + 服务器 + FPGA 工具
+sudo bash ./build.sh --xdma      # 仅 XDMA 驱动
+sudo bash ./build.sh --server    # 仅服务器 + FPGA 工具
 ```
 
-其他命令: `clean-all`, `clean-xdma`, `clean-server`, `help`.
+其他命令: `--clean-all`, `--clean-xdma`, `--clean-server`, `--help`.
 
 构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
 

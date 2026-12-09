@@ -39,17 +39,17 @@ export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 Run from the repository root:
 
 ```bash
-sudo bash ./build.sh all       # XDMA driver + server + FPGA tool
-sudo bash ./build.sh xdma      # XDMA driver only
-sudo bash ./build.sh server    # server + FPGA tool only
+sudo bash ./build.sh --all       # XDMA driver + server + FPGA tool
+sudo bash ./build.sh --xdma      # XDMA driver only
+sudo bash ./build.sh --server    # server + FPGA tool only
 ```
 
 Clean commands:
 
 ```bash
-sudo bash ./build.sh clean-all
-sudo bash ./build.sh clean-xdma
-sudo bash ./build.sh clean-server
+sudo bash ./build.sh --clean-all
+sudo bash ./build.sh --clean-xdma
+sudo bash ./build.sh --clean-server
 ```
 
 Build artifacts:
@@ -357,7 +357,7 @@ target kernel tree. It packages the prebuilt module from
 `build.sh` is still the only flow that compiles the module:
 
 ```bash
-sudo bash ./build.sh xdma
+sudo bash ./build.sh --xdma
 ```
 
 When the board kernel changes, rebuild the module locally and replace

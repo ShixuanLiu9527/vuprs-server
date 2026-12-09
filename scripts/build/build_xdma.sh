@@ -13,7 +13,7 @@
 #   XDMA_OUTPUT_DIR     Artifact directory (default: <repo>/build/xdma)
 #
 # Usage:
-#   scripts/build/build_xdma.sh [build|clean]
+#   scripts/build/build_xdma.sh [--build|--clean]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,19 +28,23 @@ XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR:-${ROOT_DIR}/build/xdma}"
 usage()
 {
     cat <<EOF
-Usage: $0 [build|clean]
+Usage: $0 [--build|--clean]
 
-Build or clean the XDMA kernel module. Configuration is read from the
-environment: XDMA_ARCH, XDMA_CROSS_COMPILE, XDMA_KERNEL_DIR, XDMA_SOURCE_DIR
-and XDMA_OUTPUT_DIR.
+Build or clean the XDMA kernel module (default: --build). Configuration is
+read from the environment: XDMA_ARCH, XDMA_CROSS_COMPILE, XDMA_KERNEL_DIR,
+XDMA_SOURCE_DIR and XDMA_OUTPUT_DIR.
 EOF
 }
 
 ACTION="build"
-if [ $# -gt 0 ]; then
+while [ $# -gt 0 ]; do
     case "$1" in
-        build|clean)
-            ACTION="$1"
+        --build)
+            ACTION="build"
+            shift
+            ;;
+        --clean)
+            ACTION="clean"
             shift
             ;;
         -h|--help)
@@ -48,17 +52,12 @@ if [ $# -gt 0 ]; then
             exit 0
             ;;
         *)
-            echo "Unknown action: $1" >&2
+            echo "Unknown option: $1" >&2
             usage >&2
             exit 2
             ;;
     esac
-fi
-if [ $# -gt 0 ]; then
-    echo "Unexpected argument: $1" >&2
-    usage >&2
-    exit 2
-fi
+done
 
 if [ ! -d "${XDMA_SOURCE_DIR}" ]; then
     echo "ERROR: XDMA source directory not found: ${XDMA_SOURCE_DIR}" >&2

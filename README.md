@@ -65,12 +65,12 @@ Processing pipeline:
 3. Build:
 
 ```bash
-sudo bash ./build.sh all       # XDMA driver + server + FPGA tool
-sudo bash ./build.sh xdma      # driver only
-sudo bash ./build.sh server    # server + FPGA tool only
+sudo bash ./build.sh --all       # XDMA driver + server + FPGA tool
+sudo bash ./build.sh --xdma      # driver only
+sudo bash ./build.sh --server    # server + FPGA tool only
 ```
 
-Other commands: `clean-all`, `clean-xdma`, `clean-server` and `help`.
+Other commands: `--clean-all`, `--clean-xdma`, `--clean-server` and `--help`.
 
 Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
 

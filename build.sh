@@ -33,7 +33,7 @@ export XDMA_OUTPUT_DIR
 
 build_xdma()
 {
-    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" build || exit 1
+    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" --build || exit 1
 }
 
 build_server()
@@ -55,7 +55,7 @@ copy_board_scripts()
 clean_xdma()
 {
     echo -e "${BLUE}Cleaning XDMA Driver...${NC}"
-    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" clean
+    bash "${SCRIPT_DIR}/scripts/build/build_xdma.sh" --clean
 }
 
 clean_server()
@@ -78,19 +78,19 @@ deploy_run_dir()
 show_help()
 {
     echo ""
-    echo "Usage $0 [OPTION]"
+    echo "Usage: $0 [OPTION]"
     echo "options:"
-    echo "  all          - compile XDMA Driver, Server and FPGA-Tool"
-    echo "  xdma         - compile XDMA Driver"
-    echo "  server       - compile XDMA Driver, Server and FPGA-Tool"
-    echo "  clean-all    - clean all complied files"
-    echo "  clean-xdma   - clean XDMA Driver complied files"
-    echo "  clean-server - clean Server and FPGA-Tool complied files"
-    echo "  help         - show help"
+    echo "  --all          compile XDMA Driver, Server and FPGA-Tool"
+    echo "  --xdma         compile XDMA Driver"
+    echo "  --server       compile Server and FPGA-Tool"
+    echo "  --clean-all    clean all compiled files"
+    echo "  --clean-xdma   clean XDMA Driver compiled files"
+    echo "  --clean-server clean Server and FPGA-Tool compiled files"
+    echo "  -h, --help     show help"
 }
 
 case "$1" in
-    all)
+    --all)
         build_xdma
         build_server
         deploy_run_dir
@@ -98,37 +98,43 @@ case "$1" in
         echo -e "${GREEN}You can find the output in ./build${NC}"
         ;;
 
-    xdma)
+    --xdma)
         build_xdma
         copy_board_scripts
         echo -e "${GREEN}You can find the output in ./build${NC}"
         ;;
 
-    server)
+    --server)
         build_server
         deploy_run_dir
         copy_board_scripts
         echo -e "${GREEN}You can find the output in ./build${NC}"
         ;;
 
-    clean-all)
+    --clean-all)
         clean_xdma
         clean_server
         echo -e "${GREEN}Clean DONE${NC}"
         ;;
 
-    clean-xdma)
+    --clean-xdma)
         clean_xdma
         echo -e "${GREEN}Clean DONE${NC}"
         ;;
 
-    clean-server)
+    --clean-server)
         clean_server
         echo -e "${GREEN}Clean DONE${NC}"
+        ;;
+
+    -h|--help|"")
+        show_help
         ;;
 
     *)
-        show_help
+        echo "Unknown option: $1" >&2
+        show_help >&2
+        exit 2
         ;;
 esac
 

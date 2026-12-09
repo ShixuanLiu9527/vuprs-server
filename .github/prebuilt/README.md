@@ -25,7 +25,7 @@ for a different kernel version fails with an `invalid module format` error.
 Rebuild the module in the local development VM:
 
 ```bash
-sudo bash ./build.sh xdma
+sudo bash ./build.sh --xdma
 sha256sum build/xdma/xdma.ko
 ```
 

@@ -39,17 +39,17 @@ export XDMA_KERNEL_DIR="/path/to/rk356x/kernel"
 在仓库根目录执行:
 
 ```bash
-sudo bash ./build.sh all       # XDMA 驱动 + 服务器 + FPGA 工具
-sudo bash ./build.sh xdma      # 仅 XDMA 驱动
-sudo bash ./build.sh server    # 仅服务器 + FPGA 工具
+sudo bash ./build.sh --all       # XDMA 驱动 + 服务器 + FPGA 工具
+sudo bash ./build.sh --xdma      # 仅 XDMA 驱动
+sudo bash ./build.sh --server    # 仅服务器 + FPGA 工具
 ```
 
 清理命令:
 
 ```bash
-sudo bash ./build.sh clean-all
-sudo bash ./build.sh clean-xdma
-sudo bash ./build.sh clean-server
+sudo bash ./build.sh --clean-all
+sudo bash ./build.sh --clean-xdma
+sudo bash ./build.sh --clean-server
 ```
 
 构建产物:
@@ -352,7 +352,7 @@ workflow 不编译 XDMA 内核模块, 也不需要目标内核源码树. 它直�
 仍然是唯一编译内核模块的流程:
 
 ```bash
-sudo bash ./build.sh xdma
+sudo bash ./build.sh --xdma
 ```
 
 板端内核变化时, 先在本地重新编译模块, 替换 `.github/prebuilt/xdma.ko`,

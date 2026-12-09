@@ -64,12 +64,12 @@ The userspace build uses [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolch
 Its default compiler paths are the local Linaro 7.5.0 toolchain. The release
 workflow overrides them through `VUPRS_C_COMPILER` and `VUPRS_CXX_COMPILER`.
 
-### 2.2 `build.sh all`
+### 2.2 `build.sh --all`
 
 ```text
-build.sh all
+build.sh --all
 ├── build_xdma()
-│   └── scripts/build/build_xdma.sh build
+│   └── scripts/build/build_xdma.sh --build
 │       ├── cd pcie/xdma
 │       ├── make all ARCH=... CROSS_COMPILE=... BUILDSYSTEM_DIR=...
 │       └── move xdma.ko and kernel objects to build/xdma/
@@ -96,18 +96,18 @@ build.sh all
 ```
 
 `deploy_run_dir()` only generates `vuprs/` when all three build artifacts
-exist. Running `build.sh server` without a previous `build.sh xdma` therefore
+exist. Running `build.sh --server` without a previous `build.sh --xdma` therefore
 skips runtime-directory generation and prints a note.
 
 ### 2.3 Other commands
 
 ```text
-build.sh xdma         -> build_xdma + copy_board_scripts
-build.sh server       -> build_server + deploy_run_dir + copy_board_scripts
-build.sh clean-xdma   -> scripts/build/build_xdma.sh clean
-build.sh clean-server -> scripts/build/build_server.sh --clean
-build.sh clean-all    -> clean-xdma + clean-server
-build.sh help         -> usage
+build.sh --xdma         -> build_xdma + copy_board_scripts
+build.sh --server       -> build_server + deploy_run_dir + copy_board_scripts
+build.sh --clean-xdma   -> scripts/build/build_xdma.sh --clean
+build.sh --clean-server -> scripts/build/build_server.sh --clean
+build.sh --clean-all    -> clean_xdma + clean_server
+build.sh --help         -> usage
 ```
 
 ### 2.4 Local artifacts
@@ -261,10 +261,10 @@ toolchain matching the board rootfs or use the locally built package.
 
 ```bash
 # Local: kernel module + server + fpga_tool + vuprs/
-sudo bash ./build.sh all
+sudo bash ./build.sh --all
 
 # Local: server + fpga_tool only
-sudo bash ./build.sh server
+sudo bash ./build.sh --server
 
 # Reproduce the CI release package locally (uses the prebuilt module)
 bash ./scripts/package_release.sh
