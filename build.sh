@@ -1,4 +1,14 @@
 #!/bin/bash
+# Local development VM entry point.
+#
+# This script only orchestrates the shared scripts under scripts/:
+#   build_xdma.sh          XDMA kernel module (local only; CI uses the prebuilt)
+#   build_server.sh        server + FPGA tool (also used by the release flow)
+#   copy_board_scripts.sh  board scripts copied to build/scripts/
+#   create_run_dir.sh      vuprs/ runtime directory
+#
+# The GitHub release workflow reuses build_server.sh and create_run_dir.sh
+# through scripts/package_release.sh and never compiles the kernel module.
 
 # ---------------------------------- XDMA MAKE Config --------------------------------------------
 
@@ -15,44 +25,21 @@ NC='\033[0m'  # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"  # Current dir
 BUILD_OUTPUT="${SCRIPT_DIR}/build"  # Build dir
-
-XDMA_SOURCE_DIR="${SCRIPT_DIR}/pcie/xdma"
-XDMA_OUTPUT_DIR="${SCRIPT_DIR}/build/xdma"
+XDMA_OUTPUT_DIR="${BUILD_OUTPUT}/xdma"
 BOARD_SCRIPTS_OUTPUT="${BUILD_OUTPUT}/scripts"
 
 build_xdma()
 {
-    echo ""
-    echo -e "${BLUE}XDMA driver setting:${NC}"
-    echo -e "  ARCH: ${GREEN}${XDMA__ARCH}${NC}"
-    echo -e "  CROSS_COMPILE: ${GREEN}${XDMA__CROSS_COMPILE}${NC}"
-    echo -e "  Kernel dir: ${GREEN}${XDMA__KERNEL_DIR}${NC}"
-    echo ""
-
-    echo -e "${BLUE}Build XDMA Driver...${NC}"
-    cd "${XDMA_SOURCE_DIR}" || exit 1
-    echo -e "${BLUE}Make all...${NC}"
-    make all ARCH="${XDMA__ARCH}" CROSS_COMPILE="${XDMA__CROSS_COMPILE}" BUILDSYSTEM_DIR="${XDMA__KERNEL_DIR}"
-
-    if [ ! -f "${XDMA_SOURCE_DIR}/xdma.ko" ]; then
-        echo -e "${RED}file not found: ${XDMA_SOURCE_DIR}/xdma.ko${NC}"
-        echo -e "${RED}Build XDMA Driver FAILED${NC}"
-        exit 1
-    fi
-
-    # 将构建产物统一移动到 build/xdma/ 下,保持源码目录干净
-    mv -f xdma.ko "${XDMA_OUTPUT_DIR}/xdma.ko" || exit 1
-    mv -f *.o *.mod *.mod.c *.mod.o .*.cmd modules.order Module.symvers "${XDMA_OUTPUT_DIR}/" 2>/dev/null
-    rm -rf "${XDMA_OUTPUT_DIR}/.tmp_versions"
-    mv -f .tmp_versions "${XDMA_OUTPUT_DIR}/" 2>/dev/null
-    echo -e "${GREEN}Build XDMA Driver DONE${NC}"
+    XDMA_ARCH="${XDMA__ARCH}" \
+    XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
+    XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
+    XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
+    bash "${SCRIPT_DIR}/scripts/build_xdma.sh" build || exit 1
 }
 
 build_server()
 {
     echo -e "${BLUE}Build Server & Tool...${NC}"
-    # Shared with the release workflow; the kernel module is built separately
-    # by build_xdma() above and is never compiled by this function.
     BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build_server.sh" || exit 1
     echo -e "${GREEN}Build Server & Tool DONE${NC}"
 }
@@ -60,32 +47,26 @@ build_server()
 copy_board_scripts()
 {
     echo -e "${BLUE}Copy board scripts to ${BOARD_SCRIPTS_OUTPUT}...${NC}"
-    mkdir -p "${BOARD_SCRIPTS_OUTPUT}"
-    for script in \
-        net_config.sh \
-        setup_dhcp.sh \
-        install_server_service.sh \
-        setup_all.sh \
-        mount_xdma.sh \
-        run_server.sh; do
-        cp -f "${SCRIPT_DIR}/scripts/${script}" "${BOARD_SCRIPTS_OUTPUT}/${script}" || exit 1
-    done
-    chmod +x "${BOARD_SCRIPTS_OUTPUT}"/*.sh
+    bash "${SCRIPT_DIR}/scripts/copy_board_scripts.sh" \
+        --source "${SCRIPT_DIR}/scripts" \
+        --output "${BOARD_SCRIPTS_OUTPUT}" || exit 1
     echo -e "${GREEN}Copy board scripts DONE${NC}"
 }
 
 clean_xdma()
 {
-    echo -e "${BLUE}Cleaning...${NC}"
-    cd "${XDMA_SOURCE_DIR}" || exit 1
-    make clean ARCH="${XDMA__ARCH}" CROSS_COMPILE="${XDMA__CROSS_COMPILE}" BUILDSYSTEM_DIR="${XDMA__KERNEL_DIR}"
-    rm -rf "${XDMA_OUTPUT_DIR}"
+    echo -e "${BLUE}Cleaning XDMA Driver...${NC}"
+    XDMA_ARCH="${XDMA__ARCH}" \
+    XDMA_CROSS_COMPILE="${XDMA__CROSS_COMPILE}" \
+    XDMA_KERNEL_DIR="${XDMA__KERNEL_DIR}" \
+    XDMA_OUTPUT_DIR="${XDMA_OUTPUT_DIR}" \
+    bash "${SCRIPT_DIR}/scripts/build_xdma.sh" clean
 }
 
 clean_server()
 {
-    cd "${SCRIPT_DIR}"
-    rm -rf "${BUILD_OUTPUT}"
+    echo -e "${BLUE}Cleaning Server & Tool...${NC}"
+    BUILD_DIR="${BUILD_OUTPUT}" bash "${SCRIPT_DIR}/scripts/build_server.sh" --clean || exit 1
 }
 
 deploy_run_dir()
@@ -113,10 +94,6 @@ show_help()
     echo "  help         - show help"
 }
 
-mkdir -p "${BUILD_OUTPUT}"
-mkdir -p "${XDMA_OUTPUT_DIR}"
-mkdir -p "${BOARD_SCRIPTS_OUTPUT}"
-
 case "$1" in
     all)
         build_xdma
@@ -138,7 +115,7 @@ case "$1" in
         copy_board_scripts
         echo -e "${GREEN}You can find the output in ./build${NC}"
         ;;
-    
+
     clean-all)
         clean_xdma
         clean_server
@@ -154,7 +131,7 @@ case "$1" in
         clean_server
         echo -e "${GREEN}Clean DONE${NC}"
         ;;
-    
+
     *)
         show_help
         ;;

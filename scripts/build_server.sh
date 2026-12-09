@@ -21,6 +21,9 @@
 #                           Extra C++ standard libraries appended to the link
 #                           line. The release workflow sets -lstdc++fs for the
 #                           GCC 8 toolchain (std::filesystem support).
+#
+# Usage:
+#   scripts/build_server.sh [--clean]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,6 +32,45 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 CMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE:-${ROOT_DIR}/cmake/rk3568_toolchain.cmake}"
+
+usage()
+{
+    cat <<EOF
+Usage: $0 [--clean]
+
+Configure and build the server and FPGA tool. --clean removes the build
+directory and exits without building.
+EOF
+}
+
+CLEAN_ONLY=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --clean)
+            CLEAN_ONLY=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ "${CLEAN_ONLY}" -eq 1 ]; then
+    if [ -z "${BUILD_DIR}" ] || [ "${BUILD_DIR}" = "/" ] || [ "${BUILD_DIR}" = "${ROOT_DIR}" ]; then
+        echo "ERROR: unsafe build directory: '${BUILD_DIR}'" >&2
+        exit 1
+    fi
+    rm -rf -- "${BUILD_DIR}"
+    echo "Cleaned ${BUILD_DIR}"
+    exit 0
+fi
 
 if [[ ! -f "${CMAKE_TOOLCHAIN_FILE}" ]]; then
     echo "ERROR: toolchain file not found: ${CMAKE_TOOLCHAIN_FILE}" >&2

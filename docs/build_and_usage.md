@@ -63,7 +63,7 @@ build/
 └── scripts/                  # Board-side scripts (net_config, setup_dhcp, setup_all, etc.)
 ```
 
-`build.sh` copies the board-side scripts to `build/scripts/`, and automatically invokes `create_run_dir.sh` to generate the runtime directory when all build artifacts are present.
+`build.sh` only orchestrates the shared scripts under `scripts/`: `build_xdma.sh` compiles the kernel module locally, `build_server.sh` builds the server and FPGA tool (also used by the release workflow), `copy_board_scripts.sh` copies the board-side scripts to `build/scripts/`, and `create_run_dir.sh` generates the runtime directory when all build artifacts are present.
 
 ## 5. Generate the Runtime Directory
 

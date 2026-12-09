@@ -63,7 +63,7 @@ build/
 └── scripts/                  # 板端脚本(net_config, setup_dhcp, setup_all 等)
 ```
 
-`build.sh` 会把板端脚本复制到 `build/scripts/`, 并在构建产物齐全时自动调用 `create_run_dir.sh` 生成运行目录.
+`build.sh` 只负责调度 `scripts/` 下的共享脚本: `build_xdma.sh` 在本地编译内核模块, `build_server.sh` 编译服务器和 FPGA 工具(发布流程也复用), `copy_board_scripts.sh` 把板端脚本复制到 `build/scripts/`, `create_run_dir.sh` 在构建产物齐全时生成运行目录.
 
 ## 5. 生成运行目录
 
