@@ -7,14 +7,14 @@
 # for HEAD, optionally pushes the branch, and waits for the result.
 #
 # Usage:
-#   scripts/precheckin.sh [--branch BRANCH] [--push]
+#   ./precheckin.sh [--branch BRANCH] [--push]
 #
 # Environment:
 #   GH_TOKEN   Passed through to gh for non-interactive authentication.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ROOT_DIR="${SCRIPT_DIR}"
 cd "${ROOT_DIR}"
 
 WORKFLOW="precheckin.yml"

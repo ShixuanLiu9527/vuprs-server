@@ -9,7 +9,7 @@ code.
   publishes the files as a GitHub Release.
 - `workflows/precheckin.yml` - builds and packages every pull request to
   `main` without publishing a release. It reports the advisory `Pre-checkin`
-  status check and also runs on `merge_group`. Use `scripts/precheckin.sh` to
+  status check and also runs on `merge_group`. Use `precheckin.sh` to
   wait for the run from the command line.
 - `actions/install-aarch64-toolchain/` - shared cache and installation steps
   for the ARM GNU 8.3 aarch64 cross toolchain.

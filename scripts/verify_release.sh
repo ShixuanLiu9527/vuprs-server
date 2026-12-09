@@ -5,7 +5,7 @@
 # release notes file docs/releases/<tag>.md exists, and that the prebuilt XDMA
 # module used by the workflow is present.
 #
-# This is the same check the GitHub release workflow runs. scripts/release.sh
+# This is the same check the GitHub release workflow runs. release.sh
 # calls it before pushing the tag, so the local preflight and CI cannot drift
 # apart.
 #

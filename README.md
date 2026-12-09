@@ -68,7 +68,7 @@ Official releases are built automatically from `v*` tags and published on
 Local builds compile the XDMA module against the target kernel; release packages
 use the prebuilt `.github/prebuilt/xdma.ko` and the same userspace build scripts.
 Pull requests run the same build as a pre-checkin check. It is advisory, not a
-merge requirement; run `bash ./scripts/precheckin.sh` before requesting a merge.
+merge requirement; run `bash ./precheckin.sh` before requesting a merge.
 
 ### Local Build
 
@@ -96,7 +96,7 @@ Pushing a `v*` tag starts [`.github/workflows/server-release.yml`](.github/workf
 Create and push a release tag:
 
 ```bash
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
 
 Reproduce the release package on the local VM (uses the prebuilt module and the same staging scripts):

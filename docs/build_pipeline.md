@@ -12,6 +12,8 @@ call each other. For board deployment and runtime usage see
 ## 1. Script Layout
 
 ```text
+precheckin.sh                   # run/wait for the pre-checkin workflow
+release.sh                      # create and push the release tag
 scripts/
 ├── build/
 │   ├── build_xdma.sh           # local XDMA kernel module build/clean
@@ -26,9 +28,7 @@ scripts/
 │   ├── setup_dhcp.sh
 │   ├── install_server_service.sh
 │   └── mount_xdma.sh
-├── precheckin.sh               # run/wait for the pre-checkin workflow
 ├── package_release.sh          # build the release tarball
-├── release.sh                  # create and push the release tag
 └── verify_release.sh           # release preflight checks
 ```
 
@@ -41,8 +41,8 @@ scripts/
 | `scripts/runtime/*.sh` | Board-side runtime scripts. They are copied, not executed, during a build. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | Build and package the aarch64 release tarball. | GitHub workflows, or manually |
 | `scripts/verify_release.sh` | Check tag, project version, release notes and the prebuilt module. | Release workflow, `release.sh` |
-| `scripts/release.sh` | Create and push an annotated release tag. | Developer |
-| `scripts/precheckin.sh` | Wait for the Pre-checkin workflow run for the current commit. | Developer |
+| `release.sh` | Create and push an annotated release tag. | Developer |
+| `precheckin.sh` | Wait for the Pre-checkin workflow run for the current commit. | Developer |
 
 ## 2. Local Build (Development VM)
 
@@ -144,7 +144,7 @@ on:
 The recommended developer flow is:
 
 ```bash
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
 
 `release.sh` requires a clean `main`, runs the same release checks as CI,
@@ -222,7 +222,7 @@ release workflow, but it does not verify a release tag and does not publish a
 release. A successful run means the server and the package build before merge.
 
 The job reports the **`Pre-checkin`** status check. It is advisory, not a merge
-requirement: run `scripts/precheckin.sh` before requesting a merge. The
+requirement: run `precheckin.sh` before requesting a merge. The
 workflow also runs on `merge_group`, so it automatically re-checks a merge
 queue if one is enabled.
 
@@ -230,10 +230,10 @@ From the branch with an open pull request:
 
 ```bash
 # Wait for the run of the latest pushed commit
-bash ./scripts/precheckin.sh
+bash ./precheckin.sh
 
 # Push the branch first, then wait
-bash ./scripts/precheckin.sh --push
+bash ./precheckin.sh --push
 ```
 
 The workflow uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
@@ -309,5 +309,5 @@ bash ./scripts/package_release.sh
 bash ./scripts/verify_release.sh v1.0.0
 
 # Tag and push to trigger the release workflow
-bash ./scripts/release.sh v1.0.0
+bash ./release.sh v1.0.0
 ```
