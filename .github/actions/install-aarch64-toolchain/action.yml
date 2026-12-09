@@ -1,0 +1,29 @@
+name: Install aarch64 cross toolchain
+description: Cache and install the ARM GNU 8.3 aarch64 cross toolchain
+
+runs:
+  using: composite
+  steps:
+    - name: Cache aarch64 toolchain
+      uses: actions/cache@v4
+      with:
+        path: ~/toolchains/arm-gnu-toolchain-8.3-2019.03
+        key: arm-gnu-toolchain-8.3-2019.03-x86_64-aarch64-linux-gnu
+
+    - name: Install aarch64 cross toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        TOOLCHAIN_ROOT="${HOME}/toolchains/arm-gnu-toolchain-8.3-2019.03"
+        if [[ ! -x "${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" ]]; then
+          mkdir -p "${TOOLCHAIN_ROOT}"
+          curl -fsSL \
+            "https://developer.arm.com/-/media/Files/downloads/gnu-a/8.3-2019.03/binrel/gcc-arm-8.3-2019.03-x86_64-aarch64-linux-gnu.tar.xz" \
+            -o "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz"
+          tar -xJf "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz" \
+            -C "${TOOLCHAIN_ROOT}" --strip-components=1
+          rm -f "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz"
+        fi
+        echo "VUPRS_C_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-gcc" >> "${GITHUB_ENV}"
+        echo "VUPRS_CXX_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" >> "${GITHUB_ENV}"
+        echo "${TOOLCHAIN_ROOT}/bin" >> "${GITHUB_PATH}"

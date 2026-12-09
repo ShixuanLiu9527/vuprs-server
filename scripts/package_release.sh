@@ -106,7 +106,9 @@ while [ $# -gt 0 ]; do
 done
 
 # Version: explicit argument, tag from the workflow, or CMakeLists.txt.
-if [ -z "${VERSION}" ] && [ -n "${TAG}" ]; then
+# Only tag-shaped GITHUB_REF_NAME values are used; pull_request refs are not
+# release tags and fall through to the CMake project version.
+if [ -z "${VERSION}" ] && [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     VERSION="${TAG#v}"
 fi
 if [ -z "${VERSION}" ]; then
