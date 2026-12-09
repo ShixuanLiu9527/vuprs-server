@@ -93,7 +93,18 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 - **依赖库**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime, spdlog 已内置于 `3rdparty/`, 无需系统安装.
 - **硬件**: 运行 VUPRS 比特流的 XC7A100T FPGA, 支持 XDMA 的 PCIe 链路, 以及客户端网络接口.
 
-## 构建
+## 构建与发布
+
+本地构建与 GitHub Release 共用同一套 `scripts/` 流程, 最终生成相同的 `vuprs/` 运行目录; 区别只在于内核模块的来源和交付方式:
+
+| 流程 | 内核模块 | userspace | 产物 |
+| :--- | :--- | :--- | :--- |
+| 本地构建 | 由 `scripts/build/build_xdma.sh` 针对目标内核编译 | 由 `scripts/build/build_server.sh` 交叉编译 | `build/` 与 `<repo>/vuprs/` |
+| 发布包 | 使用预编译的 `.github/prebuilt/xdma.ko` | 同样使用 `build_server.sh` | `VUPRS-Server-<version>-aarch64.tar.gz` |
+
+发布下载: **[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases)**
+
+### 本地构建
 
 1. 在 [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake) 中设置交叉编译器路径.
 2. 在 [`build.sh`](../build.sh) 中设置 `XDMA_ARCH`, `XDMA_CROSS_COMPILE`, `XDMA_KERNEL_DIR`.
@@ -107,7 +118,28 @@ sudo bash ./build.sh --server    # 仅服务器 + FPGA 工具
 
 其他命令: `--clean-all`, `--clean-xdma`, `--clean-server`, `--help`.
 
-构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). 完整流程见 [构建与使用](build_and_usage_cn.md).
+构建产物位于 `build/`(`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`) 和 `<repo>/vuprs/`. 完整流程见 [构建与使用](build_and_usage_cn.md).
+
+### 发布包
+
+推送 `v*` tag 会启动 [`.github/workflows/server-release.yml`](../.github/workflows/server-release.yml), 完成 tag 与发布说明检查, 交叉编译服务器, 使用预编译 XDMA 模块生成 `vuprs/`, 并在 [GitHub Releases 页面](https://github.com/ShixuanLiu9527/vuprs-server/releases) 发布:
+
+- `VUPRS-Server-<version>-aarch64.tar.gz` — 运行包, 其中 `vuprs/` 目录结构与本地构建一致.
+- `SHA256SUMS.txt` — tar 包的 SHA-256 校验和.
+
+创建并推送发布 tag:
+
+```bash
+bash ./scripts/release.sh v1.0.0
+```
+
+在本地复现发布包(使用预编译模块和同一套准备脚本):
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+完整调用关系, 工具链差异与兼容性检查见 [构建流程](build_pipeline_cn.md).
 
 ## 部署
 

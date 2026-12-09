@@ -58,7 +58,20 @@ Processing pipeline:
 - **Dependencies**: Asio, Eigen, FFTW3, nlohmann/json, RKNN Runtime and spdlog are vendored under `3rdparty/`; no system installation is required.
 - **Hardware**: XC7A100T FPGA with the VUPRS bitstream, XDMA-capable PCIe link and a network interface for clients.
 
-## Build
+## Build and Release
+
+Local builds and GitHub releases share the same `scripts/` pipeline and produce
+the same `vuprs/` runtime layout. They differ only in where the kernel module
+comes from and how the result is delivered:
+
+| Flow | Kernel module | Userspace | Output |
+| :--- | :--- | :--- | :--- |
+| Local build | Compiled by `scripts/build/build_xdma.sh` against the target kernel | Cross-compiled by `scripts/build/build_server.sh` | `build/` and `<repo>/vuprs/` |
+| Release package | Prebuilt `.github/prebuilt/xdma.ko` | Same `build_server.sh` | `VUPRS-Server-<version>-aarch64.tar.gz` |
+
+Release downloads: **[GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases)**
+
+### Local Build
 
 1. Set the compiler paths in [`cmake/rk3568_toolchain.cmake`](./cmake/rk3568_toolchain.cmake).
 2. Set `XDMA_ARCH`, `XDMA_CROSS_COMPILE` and `XDMA_KERNEL_DIR` in [`build.sh`](./build.sh).
@@ -72,27 +85,28 @@ sudo bash ./build.sh --server    # server + FPGA tool only
 
 Other commands: `--clean-all`, `--clean-xdma`, `--clean-server` and `--help`.
 
-Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
-
-`build.sh` is a thin local wrapper: compilation lives in [`scripts/build/`](./scripts/build/), runtime board scripts in [`scripts/runtime/`](./scripts/runtime/), runtime-directory preparation in [`scripts/prepare/`](./scripts/prepare/), and release tooling stays directly under [`scripts/`](./scripts/).
+Artifacts are written to `build/` (`server`, `tools/fpga-cli/fpga_tool`, `xdma/xdma.ko`, `3rdparty/fftw3/`, `scripts/`) and to `<repo>/vuprs/`. `build.sh` only orchestrates [`scripts/build/`](./scripts/build/), [`scripts/prepare/`](./scripts/prepare/) and [`scripts/runtime/`](./scripts/runtime/). See [Build & Usage](docs/build_and_usage.md) for a complete walkthrough.
 
 ### Release Package
 
-Releases are built from `v*` tags by [`.github/workflows/server-release.yml`](.github/workflows/server-release.yml). The workflow does **not** compile the kernel module: it packages the prebuilt [`.github/prebuilt/xdma.ko`](.github/prebuilt/xdma.ko) together with the cross-compiled server. The release asset is `VUPRS-Server-<version>-aarch64.tar.gz`, whose `vuprs/` tree matches the local `create_run_dir.sh` output.
+Pushing a `v*` tag starts [`.github/workflows/server-release.yml`](.github/workflows/server-release.yml), which verifies the tag and release notes, cross-compiles the server, stages `vuprs/` with the prebuilt XDMA module, and publishes the following files on the [GitHub Releases page](https://github.com/ShixuanLiu9527/vuprs-server/releases):
 
-To reproduce the release package on the local VM:
+- `VUPRS-Server-<version>-aarch64.tar.gz` — runtime package whose `vuprs/` tree matches the local build output.
+- `SHA256SUMS.txt` — SHA-256 checksum of the archive.
 
-```bash
-bash ./scripts/package_release.sh
-```
-
-To create and push a release tag:
+Create and push a release tag:
 
 ```bash
 bash ./scripts/release.sh v1.0.0
 ```
 
-See [Automated GitHub Release](docs/build_and_usage.md#12-automated-github-release) for the checks and workflow details.
+Reproduce the release package on the local VM (uses the prebuilt module and the same staging scripts):
+
+```bash
+bash ./scripts/package_release.sh
+```
+
+See [Build Pipeline](docs/build_pipeline.md) for the complete script call graph, toolchain differences and compatibility checks.
 
 ## Deployment
 
