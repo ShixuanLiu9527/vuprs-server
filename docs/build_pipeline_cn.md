@@ -235,10 +235,13 @@ precheckin --skip-test --docs-only
 `docs/` 下时才通过; 否则运行失败并上报失败状态. 工具链, 打包和 artifact 步骤
 都会跳过.
 
-workflow 会在检出的提交上写入 **`Pre-checkin`** commit status, 因此即使是
-`workflow_dispatch` 触发, 分支 ruleset 也可以要求该状态. `main` ruleset 要求
-最新提交上存在该状态, 新 push 会让旧检查失效, 必须重新评论 `precheckin` 或运行
-脚本, 通过后才能合入. workflow 不会自动重跑.
+workflow 会先在检出的提交上写入 **`Pre-checkin`** commit status, 状态为
+`pending`; 运行结束后再更新为 `success` 或 `failure`. 因此 Pull Request 的
+Checks 页面在运行过程中就能看到进度. 同时会创建 `Pre-checkin (details)`
+Check Run, 链接到同一次 Actions 运行.
+
+`main` ruleset 要求最新提交上存在该状态, 新 push 会让旧检查失效, 必须重新评论
+`precheckin` 或运行脚本, 通过后才能合入. workflow 不会自动重跑.
 
 在分支上:
 

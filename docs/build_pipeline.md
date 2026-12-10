@@ -240,12 +240,15 @@ passes only when every changed path is under `docs/`; otherwise the run fails
 and posts a failure status. The toolchain, package and artifact steps are
 skipped.
 
-The workflow posts a **`Pre-checkin`** commit status on the checked-out commit,
-so branch rulesets can require it even though the run is triggered by
-`workflow_dispatch`. The `main` ruleset requires this status on the latest
-commit, so a new push invalidates the previous run and blocks merging until
-Pre-checkin passes again on the new commit. The workflow does not re-run
-automatically; comment `precheckin` again or run the script.
+The workflow first posts a **`Pre-checkin`** commit status with state `pending`,
+then updates it to `success` or `failure` when the run finishes, so the pull
+request Checks view shows the run while it is in progress. It also creates a
+`Pre-checkin (details)` check run linked to the same Actions run.
+
+The `main` ruleset requires the `Pre-checkin` status on the latest commit, so a
+new push invalidates the previous run and blocks merging until Pre-checkin
+passes again on the new commit. The workflow does not re-run automatically;
+comment `precheckin` again or run the script.
 
 From a branch:
 

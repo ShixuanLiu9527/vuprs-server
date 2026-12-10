@@ -9,8 +9,9 @@ code.
   publishes the files as a GitHub Release.
 - `workflows/precheckin.yml` - builds and packages the server on demand
   without publishing a release. It is triggered by `precheckin.sh`, by
-  `precheckin-command.yml`, or manually from the Actions tab, and reports the
-  `Pre-checkin` status check required by the `main` ruleset.
+  `precheckin-command.yml`, or manually from the Actions tab. It reports a
+  pending `Pre-checkin` status while running, the final status required by the
+  `main` ruleset, and a `Pre-checkin (details)` check run linked to the run.
 - `workflows/precheckin-command.yml` - dispatches Pre-checkin when an
   authorized user comments `precheckin` on a pull request.
 - `actions/install-aarch64-toolchain/` - shared cache and installation steps
