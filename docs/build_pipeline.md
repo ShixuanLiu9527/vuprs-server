@@ -235,10 +235,12 @@ precheckin --skip-test --docs-only
 `--skip-test` and `--docs-only` are passed to the workflow as `skip_test` and
 `docs_only`. They currently have no effect and are reserved for future use.
 
-The job reports the **`Pre-checkin`** status check. The `main` ruleset requires
-this check on the latest commit, so a new push invalidates the previous run and
-blocks merging until Pre-checkin passes again on the new commit. The workflow
-does not re-run automatically; comment `precheckin` again or run the script.
+The workflow posts a **`Pre-checkin`** commit status on the checked-out commit,
+so branch rulesets can require it even though the run is triggered by
+`workflow_dispatch`. The `main` ruleset requires this status on the latest
+commit, so a new push invalidates the previous run and blocks merging until
+Pre-checkin passes again on the new commit. The workflow does not re-run
+automatically; comment `precheckin` again or run the script.
 
 From a branch:
 

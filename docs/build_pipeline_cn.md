@@ -232,9 +232,10 @@ precheckin --skip-test --docs-only
 `--skip-test` 和 `--docs-only` 会作为 `skip_test` / `docs_only` 传给 workflow,
 当前不改变行为, 保留给后续开发.
 
-该任务上报 **`Pre-checkin`** 状态检查. `main` ruleset 要求最新提交上存在该
-检查, 因此新 push 会让旧检查失效, 必须重新评论 `precheckin` 或运行脚本, 通过
-后才能合入. workflow 不会自动重跑.
+workflow 会在检出的提交上写入 **`Pre-checkin`** commit status, 因此即使是
+`workflow_dispatch` 触发, 分支 ruleset 也可以要求该状态. `main` ruleset 要求
+最新提交上存在该状态, 新 push 会让旧检查失效, 必须重新评论 `precheckin` 或运行
+脚本, 通过后才能合入. workflow 不会自动重跑.
 
 在分支上:
 
