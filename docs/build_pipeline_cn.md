@@ -229,8 +229,11 @@ precheckin --docs-only
 precheckin --skip-test --docs-only
 ```
 
-`--skip-test` 和 `--docs-only` 会作为 `skip_test` / `docs_only` 传给 workflow,
-当前不改变行为, 保留给后续开发.
+`--skip-test` 会作为 `skip_test` 传给 workflow, 当前不改变行为, 保留给后续开发.
+
+`--docs-only` 会跳过编译: 检查相对 `origin/main` 的 diff, 只有所有改动都在
+`docs/` 下时才通过; 否则运行失败并上报失败状态. 工具链, 打包和 artifact 步骤
+都会跳过.
 
 workflow 会在检出的提交上写入 **`Pre-checkin`** commit status, 因此即使是
 `workflow_dispatch` 触发, 分支 ruleset 也可以要求该状态. `main` ruleset 要求

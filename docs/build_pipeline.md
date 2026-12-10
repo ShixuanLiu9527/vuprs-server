@@ -232,8 +232,13 @@ precheckin --docs-only
 precheckin --skip-test --docs-only
 ```
 
-`--skip-test` and `--docs-only` are passed to the workflow as `skip_test` and
-`docs_only`. They currently have no effect and are reserved for future use.
+`--skip-test` is passed to the workflow as `skip_test` and currently has no
+effect; it is reserved for future use.
+
+`--docs-only` skips the build. It checks the diff against `origin/main` and
+passes only when every changed path is under `docs/`; otherwise the run fails
+and posts a failure status. The toolchain, package and artifact steps are
+skipped.
 
 The workflow posts a **`Pre-checkin`** commit status on the checked-out commit,
 so branch rulesets can require it even though the run is triggered by

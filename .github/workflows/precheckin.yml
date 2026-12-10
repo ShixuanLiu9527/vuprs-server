@@ -32,22 +32,46 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Show requested options
         run: |
           echo "skip_test=${{ inputs.skip_test }}"
           echo "docs_only=${{ inputs.docs_only }}"
 
+      - name: Verify docs-only change
+        if: ${{ inputs.docs_only }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          changed="$(git diff --name-only --no-renames origin/main...HEAD)"
+          if [ -z "${changed}" ]; then
+            echo "No changes against origin/main."
+            exit 0
+          fi
+          non_docs="$(printf '%s\n' "${changed}" | grep -v '^docs/' || true)"
+          if [ -n "${non_docs}" ]; then
+            echo "ERROR: docs_only was requested, but these non-docs files changed:" >&2
+            printf '%s\n' "${non_docs}" >&2
+            exit 1
+          fi
+          echo "Only docs/ files changed:"
+          printf '%s\n' "${changed}"
+
       - name: Install aarch64 cross toolchain
+        if: ${{ !inputs.docs_only }}
         uses: ./.github/actions/install-aarch64-toolchain
 
       - name: Build and package
+        if: ${{ !inputs.docs_only }}
         env:
           # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
           VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
         run: bash scripts/package_release.sh
 
       - name: Upload pre-checkin package
+        if: ${{ !inputs.docs_only }}
         uses: actions/upload-artifact@v4
         with:
           name: vuprs-server-precheck

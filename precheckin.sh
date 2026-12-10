@@ -32,7 +32,7 @@ Trigger the Pre-checkin workflow for the current commit and wait for it.
   --branch BRANCH  Branch to check (default: the current branch)
   --push           Push the branch to origin before triggering
   --skip-test      Reserved for future use (accepted and passed through)
-  --docs-only      Reserved for future use (accepted and passed through)
+  --docs-only      Skip the build; pass only when the diff against main is docs/ only
   -h, --help       Show this help
 EOF
 }
