@@ -67,8 +67,9 @@ Official releases are built automatically from `v*` tags and published on
 [GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
 Local builds compile the XDMA module against the target kernel; release packages
 use the prebuilt `.github/prebuilt/xdma.ko` and the same userspace build scripts.
-Pull requests run the same build as a pre-checkin check. It is advisory, not a
-merge requirement; run `bash ./precheckin.sh` before requesting a merge.
+Pre-checkin runs on demand: comment `precheckin` on the pull request or run
+`./precheckin.sh`; the latest commit must pass the `Pre-checkin` check before
+merging.
 
 ### Local Build
 

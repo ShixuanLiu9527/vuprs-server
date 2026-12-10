@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Run the Pre-checkin GitHub workflow for the current branch and wait.
+# Trigger the Pre-checkin GitHub workflow for a branch and wait.
 #
 # The workflow (.github/workflows/precheckin.yml) builds and packages the
-# server with the release scripts but does not publish a release. It runs
-# automatically for pull requests to main; this script finds the latest run
-# for HEAD, optionally pushes the branch, and waits for the result.
+# server with the release scripts but does not publish a release. It runs only
+# on demand: a `precheckin` pull-request comment, the Actions "Run workflow"
+# button, or this script.
 #
 # Usage:
-#   ./precheckin.sh [--branch BRANCH] [--push]
+#   ./precheckin.sh [--branch BRANCH] [--push] [--skip-test] [--docs-only]
 #
 # Environment:
 #   GH_TOKEN   Passed through to gh for non-interactive authentication.
@@ -20,15 +20,19 @@ cd "${ROOT_DIR}"
 WORKFLOW="precheckin.yml"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 PUSH=0
+SKIP_TEST=false
+DOCS_ONLY=false
 
 usage()
 {
     cat <<EOF
-Usage: $0 [--branch BRANCH] [--push]
+Usage: $0 [--branch BRANCH] [--push] [--skip-test] [--docs-only]
 
-Wait for the Pre-checkin workflow run for the current commit.
+Trigger the Pre-checkin workflow for the current commit and wait for it.
   --branch BRANCH  Branch to check (default: the current branch)
-  --push           Push the branch to origin before waiting
+  --push           Push the branch to origin before triggering
+  --skip-test      Reserved for future use (accepted and passed through)
+  --docs-only      Skip the build; pass only when the diff against main is docs/ only
   -h, --help       Show this help
 EOF
 }
@@ -42,6 +46,14 @@ while [ $# -gt 0 ]; do
             ;;
         --push)
             PUSH=1
+            shift
+            ;;
+        --skip-test)
+            SKIP_TEST=true
+            shift
+            ;;
+        --docs-only)
+            DOCS_ONLY=true
             shift
             ;;
         -h|--help)
@@ -77,18 +89,34 @@ if [ "${PUSH}" -eq 1 ]; then
     git push origin "${BRANCH}" || fail "Failed to push ${BRANCH}."
 fi
 
-LOCAL_SHA="$(git rev-parse HEAD)"
+LOCAL_SHA="$(git rev-parse "refs/heads/${BRANCH}" 2>/dev/null || true)"
+if [ -z "${LOCAL_SHA}" ]; then
+    fail "Local branch not found: ${BRANCH}."
+fi
+
 REMOTE_SHA="$(git ls-remote origin "refs/heads/${BRANCH}" | awk '{print $1}')"
 if [ -z "${REMOTE_SHA}" ]; then
     fail "Branch ${BRANCH} does not exist on origin. Push it first or pass --push."
 fi
 if [ "${REMOTE_SHA}" != "${LOCAL_SHA}" ]; then
-    fail "origin/${BRANCH} is at ${REMOTE_SHA}, local HEAD is ${LOCAL_SHA}. Push first or pass --push."
+    fail "origin/${BRANCH} is at ${REMOTE_SHA}, local branch is at ${LOCAL_SHA}. Push first or pass --push."
 fi
 
-PR_NUMBER="$(gh pr view "${BRANCH}" --json number --jq '.number' 2>/dev/null || true)"
-if [ -z "${PR_NUMBER}" ]; then
-    fail "No pull request found for ${BRANCH}. Open a PR to run the Pre-checkin workflow."
+if [ -n "$(git status --porcelain)" ] && [ "${BRANCH}" = "$(git rev-parse --abbrev-ref HEAD)" ]; then
+    echo "WARNING: the working tree has uncommitted changes; the workflow uses the pushed commit." >&2
+fi
+
+REPO="$(gh repo view --json nameWithOwner --jq '.nameWithOwner')" || fail "Cannot determine the GitHub repository."
+BEFORE_ID="$(gh run list --workflow "${WORKFLOW}" --branch "${BRANCH}" --limit 1 \
+    --json databaseId --jq '.[0].databaseId // 0' 2>/dev/null || echo 0)"
+
+echo "Requesting Pre-checkin for ${LOCAL_SHA}..."
+if ! gh workflow run "${WORKFLOW}" \
+    --repo "${REPO}" \
+    --ref "${BRANCH}" \
+    -F skip_test="${SKIP_TEST}" \
+    -F docs_only="${DOCS_ONLY}"; then
+    fail "Could not dispatch ${WORKFLOW}. Is the workflow present on the default branch?"
 fi
 
 find_run()
@@ -98,7 +126,7 @@ find_run()
         --branch "${BRANCH}" \
         --limit 30 \
         --json databaseId,headSha,url \
-        --jq ".[] | select(.headSha == \"${LOCAL_SHA}\") | [.databaseId, .url] | @tsv" \
+        --jq ".[] | select(.headSha == \"${LOCAL_SHA}\" and .databaseId > ${BEFORE_ID}) | [.databaseId, .url] | @tsv" \
         | head -n 1
 }
 
@@ -117,14 +145,7 @@ wait_for_run()
     return 1
 }
 
-RUN_LINE="$(wait_for_run 12 || true)"
-if [ -z "${RUN_LINE}" ]; then
-    echo "No Pre-checkin run found for ${LOCAL_SHA}; requesting one..."
-    if ! gh workflow run "${WORKFLOW}" --ref "${BRANCH}"; then
-        fail "Could not dispatch ${WORKFLOW}. Push the branch to trigger the pull_request run."
-    fi
-    RUN_LINE="$(wait_for_run 24 || true)"
-fi
+RUN_LINE="$(wait_for_run 24 || true)"
 if [ -z "${RUN_LINE}" ]; then
     fail "Timed out waiting for the Pre-checkin run."
 fi

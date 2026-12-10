@@ -215,34 +215,60 @@ settings differ.
 
 ## 4. Pre-checkin Build
 
-Pull requests to `main` run
-[`.github/workflows/precheckin.yml`](../.github/workflows/precheckin.yml).
-It uses the same toolchain action and `scripts/package_release.sh` as the
-release workflow, but it does not verify a release tag and does not publish a
-release. A successful run means the server and the package build before merge.
+Pre-checkin runs on demand, not on every push. Trigger it by commenting
+`precheckin` on a pull request, running `./precheckin.sh`, or starting the
+workflow manually from the Actions tab.
 
-The job reports the **`Pre-checkin`** status check. It is advisory, not a merge
-requirement: run `precheckin.sh` before requesting a merge. The
-workflow also runs on `merge_group`, so it automatically re-checks a merge
-queue if one is enabled.
+The comment command is handled by
+[`.github/workflows/precheckin-command.yml`](../.github/workflows/precheckin-command.yml).
+It accepts comments from `OWNER`, `MEMBER` or `COLLABORATOR` on same-repo pull
+requests and dispatches
+[`precheckin.yml`](../.github/workflows/precheckin.yml).
 
-From the branch with an open pull request:
-
-```bash
-# Wait for the run of the latest pushed commit
-bash ./precheckin.sh
-
-# Push the branch first, then wait
-bash ./precheckin.sh --push
+```text
+precheckin
+precheckin --skip-test
+precheckin --docs-only
+precheckin --skip-test --docs-only
 ```
 
-The workflow uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
-`vuprs-server-precheck` artifact. It can also be started manually from the
-Actions tab (`workflow_dispatch`).
+`--skip-test` is passed to the workflow as `skip_test` and currently has no
+effect; it is reserved for future use.
+
+`--docs-only` skips the build. It checks the diff against `origin/main` and
+passes only when every changed path is under `docs/`; otherwise the run fails
+and posts a failure status. The toolchain, package and artifact steps are
+skipped.
+
+The workflow posts a **`Pre-checkin`** commit status on the checked-out commit,
+so branch rulesets can require it even though the run is triggered by
+`workflow_dispatch`. The `main` ruleset requires this status on the latest
+commit, so a new push invalidates the previous run and blocks merging until
+Pre-checkin passes again on the new commit. The workflow does not re-run
+automatically; comment `precheckin` again or run the script.
+
+From a branch:
+
+```bash
+# Trigger and wait for the current branch
+bash ./precheckin.sh
+
+# Push the branch first, then trigger and wait
+bash ./precheckin.sh --push
+
+# Reserved options are accepted
+bash ./precheckin.sh --skip-test --docs-only
+```
+
+The workflow uses the same toolchain action and `scripts/package_release.sh`
+as the release workflow, but it does not verify a release tag and does not
+publish a release. It uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
+`vuprs-server-precheck` artifact.
 
 The toolchain install/cache steps live in
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)
-and are shared by both workflows.
+and are shared by both workflows. If a merge queue is enabled later, the
+workflow also needs a `merge_group` trigger and an automatic dispatch path.
 
 ## 5. Shared Steps and Differences
 
