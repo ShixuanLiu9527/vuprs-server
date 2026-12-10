@@ -211,32 +211,52 @@ workflow 会缓存工具链压缩包. 编译器路径通过 `VUPRS_C_COMPILER` �
 
 ## 4. PR 预检构建
 
-所有合入 `main` 的 Pull Request 会运行
-[`.github/workflows/precheckin.yml`](../.github/workflows/precheckin.yml).
-它使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验发布
-tag, 也不发布 Release. 预检通过表示 server 和打包流程在合入前可以正常构建.
+Pre-checkin 不再随每次 push 自动运行, 而是按需触发:
 
-该任务上报 **`Pre-checkin`** 状态检查. 该检查仅作参考, 不强制阻止合入; 建议在
-申请合入前运行 `precheckin.sh`. 如果启用了合并队列, workflow 也会在
-`merge_group` 上运行并重新检查.
+- 在 PR 评论区输入 `precheckin`
+- 运行 `./precheckin.sh`
+- 在 Actions 页面手动运行 workflow
 
-在已有 PR 的分支上:
+评论命令由
+[`.github/workflows/precheckin-command.yml`](../.github/workflows/precheckin-command.yml)
+处理. 它只接受同仓库 PR 上 `OWNER`, `MEMBER` 或 `COLLABORATOR` 的评论, 然后
+触发 [`precheckin.yml`](../.github/workflows/precheckin.yml).
 
-```bash
-# 等待当前已推送提交的预检
-bash ./precheckin.sh
-
-# 先推送分支再等待
-bash ./precheckin.sh --push
+```text
+precheckin
+precheckin --skip-test
+precheckin --docs-only
+precheckin --skip-test --docs-only
 ```
 
-workflow 会把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt` 上传为
-`vuprs-server-precheck` artifact, 也可以在 Actions 页面手动触发
-(`workflow_dispatch`).
+`--skip-test` 和 `--docs-only` 会作为 `skip_test` / `docs_only` 传给 workflow,
+当前不改变行为, 保留给后续开发.
+
+该任务上报 **`Pre-checkin`** 状态检查. `main` ruleset 要求最新提交上存在该
+检查, 因此新 push 会让旧检查失效, 必须重新评论 `precheckin` 或运行脚本, 通过
+后才能合入. workflow 不会自动重跑.
+
+在分支上:
+
+```bash
+# 触发并等待当前分支
+bash ./precheckin.sh
+
+# 先推送分支, 再触发并等待
+bash ./precheckin.sh --push
+
+# 保留参数也可以传入
+bash ./precheckin.sh --skip-test --docs-only
+```
+
+workflow 使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验
+发布 tag, 也不发布 Release. 它会把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt`
+上传为 `vuprs-server-precheck` artifact.
 
 工具链缓存与安装步骤位于
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain),
-由两个 workflow 共用.
+由两个 workflow 共用. 如果以后启用 Merge Queue, 还需要重新加入
+`merge_group` 触发和自动触发路径.
 
 ## 5. 共用步骤与差异
 

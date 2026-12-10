@@ -1,0 +1,83 @@
+name: Pre-checkin command
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dispatch:
+    if: >
+      github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      github.event.comment.user.type != 'Bot' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+               github.event.comment.author_association)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Parse command and dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          first_line="$(printf '%s\n' "${COMMENT_BODY}" | head -n 1)"
+          first_line="${first_line%$'\r'}"
+          read -r -a args <<< "${first_line}"
+          if [ "${args[0]:-}" != "precheckin" ]; then
+            exit 0
+          fi
+
+          usage() {
+            printf '%s' 'Usage: precheckin [--skip-test] [--docs-only]'
+          }
+
+          skip_test=false
+          docs_only=false
+          for arg in "${args[@]:1}"; do
+            case "${arg}" in
+              --skip-test) skip_test=true ;;
+              --docs-only) docs_only=true ;;
+              *)
+                gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+                  -f body="Unknown precheckin option: ${arg}"$'\n\n'"$(usage)" >/dev/null
+                exit 1
+                ;;
+            esac
+          done
+
+          head_ref="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.ref')"
+          head_repo="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.repo.full_name')"
+          head_sha="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.sha')"
+
+          if [ "${head_repo}" != "${REPO}" ]; then
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+              -f body="Pre-checkin comment trigger currently supports only branches in ${REPO}." >/dev/null
+            exit 1
+          fi
+
+          gh api -X POST "repos/${REPO}/issues/comments/${COMMENT_ID}/reactions" \
+            -f content=eyes >/dev/null || true
+
+          gh workflow run precheckin.yml \
+            --repo "${REPO}" \
+            --ref "${head_ref}" \
+            -F skip_test="${skip_test}" \
+            -F docs_only="${docs_only}"
+
+          gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            -f body="Pre-checkin dispatched for ${head_sha} (skip_test=${skip_test}, docs_only=${docs_only})." >/dev/null

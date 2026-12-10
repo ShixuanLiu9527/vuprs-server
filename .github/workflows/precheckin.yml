@@ -1,11 +1,16 @@
 name: Pre-checkin
 
 on:
-  pull_request:
-    branches:
-      - main
-  merge_group:
   workflow_dispatch:
+    inputs:
+      skip_test:
+        description: Reserved for future use
+        type: boolean
+        default: false
+      docs_only:
+        description: Reserved for future use
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: precheckin-${{ github.event.pull_request.number || github.ref }}
+  group: precheckin-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,6 +31,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Show requested options
+        run: |
+          echo "skip_test=${{ inputs.skip_test }}"
+          echo "docs_only=${{ inputs.docs_only }}"
 
       - name: Install aarch64 cross toolchain
         uses: ./.github/actions/install-aarch64-toolchain
