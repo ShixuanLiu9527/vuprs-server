@@ -224,10 +224,15 @@ Pre-checkin 不再随每次 push 自动运行, 而是按需触发:
 
 ```text
 precheckin
+precheckin --package
 precheckin --skip-test
 precheckin --docs-only
-precheckin --skip-test --docs-only
+precheckin --skip-test --package
 ```
+
+默认情况下 Pre-checkin 只构建 server 和 FPGA 工具, 不打包, 不生成发布产物. 加上
+`--package` 才会继续生成 `vuprs/` 目录, `dist/VUPRS-Server-<version>-aarch64.tar.gz`
+和 `SHA256SUMS.txt`, 并上传为 workflow artifact.
 
 `--skip-test` 会作为 `skip_test` 传给 workflow, 当前不改变行为, 保留给后续开发.
 
@@ -235,10 +240,13 @@ precheckin --skip-test --docs-only
 `docs/` 下时才通过; 否则运行失败并上报失败状态. 工具链, 打包和 artifact 步骤
 都会跳过.
 
-workflow 会在检出的提交上写入 **`Pre-checkin`** commit status, 因此即使是
-`workflow_dispatch` 触发, 分支 ruleset 也可以要求该状态. `main` ruleset 要求
-最新提交上存在该状态, 新 push 会让旧检查失效, 必须重新评论 `precheckin` 或运行
-脚本, 通过后才能合入. workflow 不会自动重跑.
+workflow 会先在检出的提交上写入 **`Pre-checkin`** commit status, 状态为
+`pending`; 运行结束后再更新为 `success` 或 `failure`. 因此 Pull Request 的
+Checks 页面在运行过程中就能看到进度. 同时会创建 `Pre-checkin (details)`
+Check Run, 链接到同一次 Actions 运行.
+
+`main` ruleset 要求最新提交上存在该状态, 新 push 会让旧检查失效, 必须重新评论
+`precheckin` 或运行脚本, 通过后才能合入. workflow 不会自动重跑.
 
 在分支上:
 
@@ -249,13 +257,17 @@ bash ./precheckin.sh
 # 先推送分支, 再触发并等待
 bash ./precheckin.sh --push
 
+# 同时生成并上传发布包
+bash ./precheckin.sh --package
+
 # 保留参数也可以传入
 bash ./precheckin.sh --skip-test --docs-only
 ```
 
 workflow 使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验
-发布 tag, 也不发布 Release. 它会把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt`
-上传为 `vuprs-server-precheck` artifact.
+发布 tag, 也不发布 Release. 默认的仅构建路径给脚本传 `--build-only`; 只有启用
+`package` 时才把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt` 上传为
+`vuprs-server-precheck` artifact.
 
 工具链缓存与安装步骤位于
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain),

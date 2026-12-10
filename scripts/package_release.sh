@@ -30,6 +30,7 @@ BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build-release}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
 STAGING_DIR="${STAGING_DIR:-${BUILD_DIR}/staging}"
 SKIP_BUILD=0
+BUILD_ONLY=0
 STATIC_LIBSTDCXX=1
 
 usage()
@@ -48,6 +49,7 @@ Options:
   --dist-dir DIR          Archive output directory (default: <repo>/dist)
   --staging-dir DIR       Staging directory (default: <build-dir>/staging)
   --skip-build            Reuse an existing build directory
+  --build-only            Build the server and FPGA tool; skip packaging
   --no-static-libstdcxx   Do not link libstdc++ and libgcc statically
   -h, --help              Show this help
 EOF
@@ -87,6 +89,10 @@ while [ $# -gt 0 ]; do
             ;;
         --skip-build)
             SKIP_BUILD=1
+            shift
+            ;;
+        --build-only)
+            BUILD_ONLY=1
             shift
             ;;
         --no-static-libstdcxx)
@@ -139,6 +145,12 @@ if [ "${SKIP_BUILD}" -eq 0 ]; then
         export VUPRS_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined"
     fi
     BUILD_DIR="${BUILD_DIR}" bash "${SCRIPT_DIR}/build/build_server.sh"
+fi
+
+if [ "${BUILD_ONLY}" -eq 1 ]; then
+    echo ""
+    echo "Build DONE (packaging skipped)."
+    exit 0
 fi
 
 # Stage vuprs/ exactly as the local build does, but with the prebuilt module

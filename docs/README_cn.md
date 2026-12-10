@@ -101,8 +101,9 @@ VUPRS 板端服务器是车下故障声学定位与识别系统的服务器端, 
 [GitHub Releases](https://github.com/ShixuanLiu9527/vuprs-server/releases).
 本地构建会针对目标内核编译 XDMA 模块; 发布包使用预编译的
 `.github/prebuilt/xdma.ko`, userspace 部分复用同一套构建脚本.
-Pre-checkin 按需触发: 在 PR 评论 `precheckin` 或运行 `./precheckin.sh`; 最新
-提交必须通过 `Pre-checkin` 检查后才能合入.
+Pre-checkin 按需触发: 在 PR 评论 `precheckin` 或运行 `./precheckin.sh`; 默认
+只构建, 加 `--package` 才生成发布包. 最新提交必须通过 `Pre-checkin` 检查后才能
+合入.
 
 ### 本地构建
 

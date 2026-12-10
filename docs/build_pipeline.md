@@ -227,10 +227,16 @@ requests and dispatches
 
 ```text
 precheckin
+precheckin --package
 precheckin --skip-test
 precheckin --docs-only
-precheckin --skip-test --docs-only
+precheckin --skip-test --package
 ```
+
+By default Pre-checkin builds the server and FPGA tool but skips packaging, so
+no package artifact is produced. `--package` additionally stages `vuprs/`,
+creates `dist/VUPRS-Server-<version>-aarch64.tar.gz` and `SHA256SUMS.txt`, and
+uploads them as workflow artifacts.
 
 `--skip-test` is passed to the workflow as `skip_test` and currently has no
 effect; it is reserved for future use.
@@ -240,12 +246,15 @@ passes only when every changed path is under `docs/`; otherwise the run fails
 and posts a failure status. The toolchain, package and artifact steps are
 skipped.
 
-The workflow posts a **`Pre-checkin`** commit status on the checked-out commit,
-so branch rulesets can require it even though the run is triggered by
-`workflow_dispatch`. The `main` ruleset requires this status on the latest
-commit, so a new push invalidates the previous run and blocks merging until
-Pre-checkin passes again on the new commit. The workflow does not re-run
-automatically; comment `precheckin` again or run the script.
+The workflow first posts a **`Pre-checkin`** commit status with state `pending`,
+then updates it to `success` or `failure` when the run finishes, so the pull
+request Checks view shows the run while it is in progress. It also creates a
+`Pre-checkin (details)` check run linked to the same Actions run.
+
+The `main` ruleset requires the `Pre-checkin` status on the latest commit, so a
+new push invalidates the previous run and blocks merging until Pre-checkin
+passes again on the new commit. The workflow does not re-run automatically;
+comment `precheckin` again or run the script.
 
 From a branch:
 
@@ -256,14 +265,18 @@ bash ./precheckin.sh
 # Push the branch first, then trigger and wait
 bash ./precheckin.sh --push
 
+# Also create and upload the release tarball
+bash ./precheckin.sh --package
+
 # Reserved options are accepted
 bash ./precheckin.sh --skip-test --docs-only
 ```
 
 The workflow uses the same toolchain action and `scripts/package_release.sh`
 as the release workflow, but it does not verify a release tag and does not
-publish a release. It uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
-`vuprs-server-precheck` artifact.
+publish a release. The default build-only path runs the script with
+`--build-only`; when `package` is enabled it uploads `dist/*.tar.gz` and
+`dist/SHA256SUMS.txt` as the `vuprs-server-precheck` artifact.
 
 The toolchain install/cache steps live in
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)

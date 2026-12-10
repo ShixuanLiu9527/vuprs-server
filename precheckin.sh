@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Trigger the Pre-checkin GitHub workflow for a branch and wait.
 #
-# The workflow (.github/workflows/precheckin.yml) builds and packages the
-# server with the release scripts but does not publish a release. It runs only
-# on demand: a `precheckin` pull-request comment, the Actions "Run workflow"
-# button, or this script.
+# The workflow (.github/workflows/precheckin.yml) builds the server with the
+# release scripts but does not publish a release; packaging is optional. It
+# runs only on demand: a `precheckin` pull-request comment, the Actions "Run
+# workflow" button, or this script.
 #
 # Usage:
-#   ./precheckin.sh [--branch BRANCH] [--push] [--skip-test] [--docs-only]
+#   ./precheckin.sh [--branch BRANCH] [--push] [--skip-test] [--package] [--docs-only]
 #
 # Environment:
 #   GH_TOKEN   Passed through to gh for non-interactive authentication.
@@ -21,17 +21,19 @@ WORKFLOW="precheckin.yml"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 PUSH=0
 SKIP_TEST=false
+PACKAGE=false
 DOCS_ONLY=false
 
 usage()
 {
     cat <<EOF
-Usage: $0 [--branch BRANCH] [--push] [--skip-test] [--docs-only]
+Usage: $0 [--branch BRANCH] [--push] [--skip-test] [--package] [--docs-only]
 
 Trigger the Pre-checkin workflow for the current commit and wait for it.
   --branch BRANCH  Branch to check (default: the current branch)
   --push           Push the branch to origin before triggering
   --skip-test      Reserved for future use (accepted and passed through)
+  --package        Also create the release tarball and upload it
   --docs-only      Skip the build; pass only when the diff against main is docs/ only
   -h, --help       Show this help
 EOF
@@ -50,6 +52,10 @@ while [ $# -gt 0 ]; do
             ;;
         --skip-test)
             SKIP_TEST=true
+            shift
+            ;;
+        --package)
+            PACKAGE=true
             shift
             ;;
         --docs-only)
@@ -115,6 +121,7 @@ if ! gh workflow run "${WORKFLOW}" \
     --repo "${REPO}" \
     --ref "${BRANCH}" \
     -F skip_test="${SKIP_TEST}" \
+    -F package="${PACKAGE}" \
     -F docs_only="${DOCS_ONLY}"; then
     fail "Could not dispatch ${WORKFLOW}. Is the workflow present on the default branch?"
 fi

@@ -8,7 +8,7 @@ permissions:
   actions: write
   contents: read
   issues: write
-  pull-requests: read
+  pull-requests: write
 
 defaults:
   run:
@@ -43,14 +43,16 @@ jobs:
           fi
 
           usage() {
-            printf '%s' 'Usage: precheckin [--skip-test] [--docs-only]'
+            printf '%s' 'Usage: precheckin [--skip-test] [--package] [--docs-only]'
           }
 
           skip_test=false
+          package=false
           docs_only=false
           for arg in "${args[@]:1}"; do
             case "${arg}" in
               --skip-test) skip_test=true ;;
+              --package) package=true ;;
               --docs-only) docs_only=true ;;
               *)
                 gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
@@ -77,7 +79,10 @@ jobs:
             --repo "${REPO}" \
             --ref "${head_ref}" \
             -F skip_test="${skip_test}" \
+            -F package="${package}" \
             -F docs_only="${docs_only}"
 
-          gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
-            -f body="Pre-checkin dispatched for ${head_sha} (skip_test=${skip_test}, docs_only=${docs_only})." >/dev/null
+          if ! gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            -f body="Pre-checkin dispatched for ${head_sha} (skip_test=${skip_test}, package=${package}, docs_only=${docs_only})." >/dev/null; then
+            echo "WARNING: Pre-checkin was dispatched, but the confirmation comment could not be posted." >&2
+          fi
