@@ -7,6 +7,10 @@ on:
         description: Reserved for future use
         type: boolean
         default: false
+      package:
+        description: Also create the release tarball and upload it
+        type: boolean
+        default: false
       docs_only:
         description: Only docs/ files changed; skip build and packaging
         type: boolean
@@ -39,6 +43,7 @@ jobs:
       - name: Show requested options
         run: |
           echo "skip_test=${{ inputs.skip_test }}"
+          echo "package=${{ inputs.package }}"
           echo "docs_only=${{ inputs.docs_only }}"
 
       - name: Start Pre-checkin status
@@ -92,15 +97,22 @@ jobs:
         if: ${{ !inputs.docs_only }}
         uses: ./.github/actions/install-aarch64-toolchain
 
+      - name: Build
+        if: ${{ !inputs.docs_only && !inputs.package }}
+        env:
+          # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
+          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+        run: bash scripts/package_release.sh --build-only
+
       - name: Build and package
-        if: ${{ !inputs.docs_only }}
+        if: ${{ !inputs.docs_only && inputs.package }}
         env:
           # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
           VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
         run: bash scripts/package_release.sh
 
       - name: Upload pre-checkin package
-        if: ${{ !inputs.docs_only }}
+        if: ${{ !inputs.docs_only && inputs.package }}
         uses: actions/upload-artifact@v4
         with:
           name: vuprs-server-precheck

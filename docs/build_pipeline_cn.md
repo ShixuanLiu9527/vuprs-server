@@ -224,10 +224,15 @@ Pre-checkin 不再随每次 push 自动运行, 而是按需触发:
 
 ```text
 precheckin
+precheckin --package
 precheckin --skip-test
 precheckin --docs-only
-precheckin --skip-test --docs-only
+precheckin --skip-test --package
 ```
+
+默认情况下 Pre-checkin 只构建 server 和 FPGA 工具, 不打包, 不生成发布产物. 加上
+`--package` 才会继续生成 `vuprs/` 目录, `dist/VUPRS-Server-<version>-aarch64.tar.gz`
+和 `SHA256SUMS.txt`, 并上传为 workflow artifact.
 
 `--skip-test` 会作为 `skip_test` 传给 workflow, 当前不改变行为, 保留给后续开发.
 
@@ -252,13 +257,17 @@ bash ./precheckin.sh
 # 先推送分支, 再触发并等待
 bash ./precheckin.sh --push
 
+# 同时生成并上传发布包
+bash ./precheckin.sh --package
+
 # 保留参数也可以传入
 bash ./precheckin.sh --skip-test --docs-only
 ```
 
 workflow 使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验
-发布 tag, 也不发布 Release. 它会把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt`
-上传为 `vuprs-server-precheck` artifact.
+发布 tag, 也不发布 Release. 默认的仅构建路径给脚本传 `--build-only`; 只有启用
+`package` 时才把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt` 上传为
+`vuprs-server-precheck` artifact.
 
 工具链缓存与安装步骤位于
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain),

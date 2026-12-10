@@ -68,8 +68,9 @@ Official releases are built automatically from `v*` tags and published on
 Local builds compile the XDMA module against the target kernel; release packages
 use the prebuilt `.github/prebuilt/xdma.ko` and the same userspace build scripts.
 Pre-checkin runs on demand: comment `precheckin` on the pull request or run
-`./precheckin.sh`; the latest commit must pass the `Pre-checkin` check before
-merging.
+`./precheckin.sh`. It builds without packaging by default; add `--package` to
+create the release tarball. The latest commit must pass the `Pre-checkin`
+check before merging.
 
 ### Local Build
 

@@ -227,10 +227,16 @@ requests and dispatches
 
 ```text
 precheckin
+precheckin --package
 precheckin --skip-test
 precheckin --docs-only
-precheckin --skip-test --docs-only
+precheckin --skip-test --package
 ```
+
+By default Pre-checkin builds the server and FPGA tool but skips packaging, so
+no package artifact is produced. `--package` additionally stages `vuprs/`,
+creates `dist/VUPRS-Server-<version>-aarch64.tar.gz` and `SHA256SUMS.txt`, and
+uploads them as workflow artifacts.
 
 `--skip-test` is passed to the workflow as `skip_test` and currently has no
 effect; it is reserved for future use.
@@ -259,14 +265,18 @@ bash ./precheckin.sh
 # Push the branch first, then trigger and wait
 bash ./precheckin.sh --push
 
+# Also create and upload the release tarball
+bash ./precheckin.sh --package
+
 # Reserved options are accepted
 bash ./precheckin.sh --skip-test --docs-only
 ```
 
 The workflow uses the same toolchain action and `scripts/package_release.sh`
 as the release workflow, but it does not verify a release tag and does not
-publish a release. It uploads `dist/*.tar.gz` and `dist/SHA256SUMS.txt` as the
-`vuprs-server-precheck` artifact.
+publish a release. The default build-only path runs the script with
+`--build-only`; when `package` is enabled it uploads `dist/*.tar.gz` and
+`dist/SHA256SUMS.txt` as the `vuprs-server-precheck` artifact.
 
 The toolchain install/cache steps live in
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)
