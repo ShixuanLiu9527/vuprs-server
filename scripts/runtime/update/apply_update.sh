@@ -287,6 +287,12 @@ stop_server()
     if [ -f "${PID_FILE}" ]; then
         pid="$(cat "${PID_FILE}" 2>/dev/null || true)"
     fi
+    if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
+        if [ -r "/proc/${pid}/cmdline" ] &&
+           ! tr '\0' ' ' < "/proc/${pid}/cmdline" | grep -q "server"; then
+            pid=""
+        fi
+    fi
     if [ -z "${pid}" ] && command -v pgrep >/dev/null 2>&1; then
         pid="$(pgrep -f "server --server-config" 2>/dev/null | head -n 1 || true)"
     fi
@@ -311,8 +317,13 @@ start_server()
         return 0
     fi
     mkdir -p "${STAGING_ROOT}" 2>/dev/null || true
-    ( cd "${VUPRS_ROOT}" && setsid bash "${VUPRS_ROOT}/scripts/runtime/run_server.sh" \
-        >"${STAGING_ROOT}/server.log" 2>&1 < /dev/null & )
+    if command -v setsid >/dev/null 2>&1; then
+        ( cd "${VUPRS_ROOT}" && setsid bash "${VUPRS_ROOT}/scripts/runtime/run_server.sh" \
+            >"${STAGING_ROOT}/server.log" 2>&1 < /dev/null & )
+    else
+        ( cd "${VUPRS_ROOT}" && nohup bash "${VUPRS_ROOT}/scripts/runtime/run_server.sh" \
+            >"${STAGING_ROOT}/server.log" 2>&1 < /dev/null & )
+    fi
     return 0
 }
 
