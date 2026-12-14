@@ -198,7 +198,8 @@ server/server_core.h/.cpp          # algorithm/configuration/command execution, 
 server/update/update_server.h/.cpp # update upload protocol server (port 8081)
 server/update/update_manager.h/.cpp # update state, staging, verification/apply launcher
 server/update/sha256.h/.cpp        # SHA-256 for model upload verification
-scripts/runtime/update/apply_update.sh # independent updater (verify, replace, restart, rollback)
+tools/update-tool/main.cpp         # C++ update helper (JSON/SHA-256/config checks, state writer)
+scripts/runtime/update/apply_update.sh # independent updater orchestration; calls vuprs-update-tool
 server/test/mock_control_service.h  # mock control service
 server/test/mock_server.cpp         # board-less mock server
 server/test/net_tests.cpp           # frame encode/decode + loopback control/data tests

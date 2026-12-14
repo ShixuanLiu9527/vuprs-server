@@ -25,6 +25,21 @@ add_subdirectory(3rdparty/eigen)
 add_subdirectory(3rdparty/fftw3)
 add_subdirectory(tools/fpga-cli)
 
+# Small host/board helper used by the shell updater for JSON/SHA-256/config
+# verification and update state writing.
+add_executable(vuprs_update_tool
+    tools/update-tool/main.cpp
+    server/update/sha256.cpp)
+set_target_properties(vuprs_update_tool PROPERTIES OUTPUT_NAME "vuprs-update-tool")
+target_include_directories(vuprs_update_tool PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty
+    ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/nlohmann)
+target_compile_features(vuprs_update_tool PRIVATE cxx_std_17)
+if(NOT MSVC)
+    target_compile_options(vuprs_update_tool PRIVATE -Wall -Wextra)
+endif()
+
 set(VUPRS_THIRD_PARTY_INCLUDES
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty
     ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/nlohmann

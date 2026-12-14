@@ -198,7 +198,8 @@ server/server_core.h/.cpp          # 算法/配置/命令执行, 发布 BF/扫�
 server/update/update_server.h/.cpp # 升级上传协议服务 (端口 8081)
 server/update/update_manager.h/.cpp # 升级状态, staging, 校验与 apply 启动
 server/update/sha256.h/.cpp        # 模型上传 SHA-256 校验
-scripts/runtime/update/apply_update.sh # 独立升级脚本 (校验/替换/重启/回滚)
+tools/update-tool/main.cpp         # C++ 升级辅助工具 (JSON/SHA-256/配置校验与状态写入)
+scripts/runtime/update/apply_update.sh # 独立升级编排脚本, 调用 vuprs-update-tool
 server/test/mock_control_service.h  # mock 控制服务
 server/test/mock_server.cpp         # 无板卡 mock server
 server/test/net_tests.cpp           # 帧编解码 + loopback 控制/数据测试

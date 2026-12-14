@@ -93,7 +93,8 @@ vuprs/
     ├── debug/
     │   └── mount_xdma.sh     # XDMA 驱动挂载(调试用)
     └── update/
-        └── apply_update.sh   # 独立服务器升级脚本
+        ├── apply_update.sh   # 独立服务器升级脚本
+        └── vuprs-update-tool # C++ 校验/状态辅助工具 (JSON/SHA-256)
 ```
 
 将 RKNN 模型放到 `vuprs/model/model.rknn`(或修改 `configs/rknn_config.json` 中的 `rknn-model.path`).

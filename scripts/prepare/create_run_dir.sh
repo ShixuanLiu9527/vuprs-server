@@ -73,6 +73,7 @@ done
 XDMA_DRIVER="${XDMA_KO_OVERRIDE:-${BUILD_OUTPUT}/xdma/xdma.ko}"
 SERVER="${BUILD_OUTPUT}/server"
 FPGA_TOOL="${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool"
+UPDATE_TOOL="${BUILD_OUTPUT}/vuprs-update-tool"
 CONFIGS="${VUPRS_ROOT}/configs"
 FFTW_OUTPUT_DIR="${BUILD_OUTPUT}/3rdparty/fftw3"
 RUN_SHELL="${RUNTIME_SCRIPTS_DIR}/runtime/run_server.sh"
@@ -94,7 +95,7 @@ VM_SHARE_DIR="/mnt/hgfs/share-win"  # VMware shared folder mount point
 
 # Check file or directories exits.
 
-for file in "${XDMA_DRIVER}" "${SERVER}" "${FPGA_TOOL}" "${RUN_SHELL}"; do
+for file in "${XDMA_DRIVER}" "${SERVER}" "${FPGA_TOOL}" "${UPDATE_TOOL}" "${RUN_SHELL}"; do
     if [ ! -f "${file}" ]; then
         echo -e "${RED}File not found: ${file}${NC}"
         exit 1
@@ -117,6 +118,9 @@ mkdir -p "${OUTPUT_DIR}/model"
 
 cp "${XDMA_DRIVER}" "${OUTPUT_DIR}/xdma.ko"
 bash "${SCRIPT_DIR}/copy_board_scripts.sh" --source "${RUNTIME_SCRIPTS_DIR}" --output "${OUTPUT_DIR}/scripts" || exit 1
+mkdir -p "${OUTPUT_DIR}/scripts/update"
+cp "${UPDATE_TOOL}" "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
+chmod +x "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
 cp "${SERVER}" "${OUTPUT_DIR}/server"
 cp "${RKNPU2_LIB_DIR}"/*.so "${OUTPUT_DIR}/rknpu2/"
 cp "${CONFIGS}/"* "${OUTPUT_DIR}/configs/"

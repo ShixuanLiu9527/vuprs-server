@@ -160,8 +160,9 @@ bool vuprs::update::Sha256::HashFile(const std::string &path, std::string *hex)
     {
         file.read(buffer, sizeof(buffer));
         const std::streamsize count = file.gcount();
-        if (count > 0)
-            sha.Update(reinterpret_cast<const uint8_t *>(buffer), static_cast<size_t>(count));
+        if (count <= 0)
+            break;
+        sha.Update(reinterpret_cast<const uint8_t *>(buffer), static_cast<size_t>(count));
     }
     if (file.bad())
         return false;

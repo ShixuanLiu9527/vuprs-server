@@ -93,7 +93,8 @@ vuprs/
     ├── debug/
     │   └── mount_xdma.sh     # XDMA driver mount (for debugging)
     └── update/
-        └── apply_update.sh   # Independent server updater
+        ├── apply_update.sh   # Independent server updater
+        └── vuprs-update-tool # C++ verifier/state helper (JSON/SHA-256)
 ```
 
 Place the RKNN model at `vuprs/model/model.rknn` (or modify `rknn-model.path` in `configs/rknn_config.json`).
