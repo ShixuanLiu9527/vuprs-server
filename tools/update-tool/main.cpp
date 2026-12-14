@@ -3,13 +3,11 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <dirent.h>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <sys/stat.h>
-#include <vector>
 #include "3rdparty/nlohmann/json.hpp"
 #include "server/update/sha256.h"
 
@@ -141,35 +139,6 @@ namespace
         return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
     }
 
-    bool IsDirectory(const std::string &path)
-    {
-        struct stat st;
-        return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
-    }
-
-    std::vector<std::string> ListJsonFiles(const std::string &dir)
-    {
-        std::vector<std::string> files;
-        DIR *handle = opendir(dir.c_str());
-        if (handle == nullptr)
-            return files;
-        struct dirent *entry = nullptr;
-        while ((entry = readdir(handle)) != nullptr)
-        {
-            const std::string name(entry->d_name);
-            if (name == "." || name == "..")
-                continue;
-            if (name.size() < 5 || name.compare(name.size() - 5, 5, ".json") != 0)
-                continue;
-            if (!IsRegularFile(dir + "/" + name))
-                continue;
-            files.push_back(name);
-        }
-        closedir(handle);
-        std::sort(files.begin(), files.end());
-        return files;
-    }
-
     std::string ReadVermagicFromKo(const std::string &path)
     {
         std::string content;
@@ -234,78 +203,44 @@ namespace
         return true;
     }
 
-    bool CompareConfigs(const std::string &root, const std::string &extracted, std::string *error)
+    bool CompareHardwareConfig(const std::string &root, const std::string &extracted, std::string *error)
     {
-        const std::string installed_dir = root + "/configs";
-        const std::string target_dir = extracted + "/vuprs/configs";
-        if (!IsDirectory(installed_dir))
+        const std::string relative_path = "configs/hardware/fpga_config.json";
+        const std::string installed_file = root + "/" + relative_path;
+        const std::string target_file = extracted + "/vuprs/" + relative_path;
+        if (!IsRegularFile(installed_file))
         {
             if (error)
-                *error = "installed configs directory missing";
+                *error = "installed hardware config missing: " + relative_path;
             return false;
         }
-        if (!IsDirectory(target_dir))
+        if (!IsRegularFile(target_file))
         {
             if (error)
-                *error = "package missing vuprs/configs";
+                *error = "package missing vuprs/" + relative_path;
             return false;
         }
 
-        const std::vector<std::string> target_files = ListJsonFiles(target_dir);
-        for (const std::string &name : target_files)
+        nlohmann::json installed_json;
+        nlohmann::json target_json;
+        std::string json_error;
+        if (!ReadJsonFile(installed_file, &installed_json, &json_error))
         {
-            if (name == "array_config.json")
-                continue;
-            const std::string installed_file = installed_dir + "/" + name;
-            const std::string target_file = target_dir + "/" + name;
-            if (!IsRegularFile(installed_file))
-            {
-                if (error)
-                    *error = "installed config missing: " + name;
-                return false;
-            }
-            nlohmann::json installed_json;
-            nlohmann::json target_json;
-            std::string json_error;
-            if (!ReadJsonFile(installed_file, &installed_json, &json_error))
-            {
-                if (error)
-                    *error = json_error;
-                return false;
-            }
-            if (!ReadJsonFile(target_file, &target_json, &json_error))
-            {
-                if (error)
-                    *error = json_error;
-                return false;
-            }
-            if (name == "server_config.json" &&
-                installed_json.is_object() && target_json.is_object())
-            {
-                installed_json.erase("update-token");
-                installed_json.erase("update-port");
-                target_json.erase("update-token");
-                target_json.erase("update-port");
-            }
-            if (installed_json != target_json)
-            {
-                if (error)
-                    *error = "config changed in package: " + name;
-                return false;
-            }
+            if (error)
+                *error = json_error;
+            return false;
         }
-
-        const std::vector<std::string> installed_files = ListJsonFiles(installed_dir);
-        for (const std::string &name : installed_files)
+        if (!ReadJsonFile(target_file, &target_json, &json_error))
         {
-            if (name == "array_config.json")
-                continue;
-            if (!IsRegularFile(target_dir + "/" + name))
-            {
-                if (error)
-                    *error = "package config missing: " + name;
-                return false;
-            }
+            if (error)
+                *error = json_error;
+            return false;
+        }
+        if (installed_json != target_json)
+        {
+            if (error)
+                *error = "hardware config mismatch: " + relative_path;
+            return false;
         }
         return true;
     }
@@ -381,7 +316,7 @@ namespace
             return false;
         }
 
-        if (!CompareConfigs(root, extracted, error))
+        if (!CompareHardwareConfig(root, extracted, error))
             return false;
 
         std::cout << "package verified: " << current.version << " -> " << target.version << "\n";

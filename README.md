@@ -128,7 +128,7 @@ The runtime configuration files are:
 
 | File | Purpose |
 | :--- | :--- |
-| `fpga_config.json` | FPGA bus addresses, DMA and register layout |
+| `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
 | `server_config.json` | TCP port, payload limit, queue depths, update port and update token |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
 | `fir_config.json` | FIR filter parameters |
@@ -154,6 +154,7 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 
 - [Build and Usage Guide](docs/build_and_usage.md)
 - [Build Pipeline](docs/build_pipeline.md) - local build and GitHub release flows.
+- [Update Flow](docs/update_flow.md) - server update, model upload and array config flows.
 - [Network Protocol](docs/protocol_cmd.md)
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 - [Beamforming Simulation](tools/bf-sim/README.md) - Python model, formulas and result figures.

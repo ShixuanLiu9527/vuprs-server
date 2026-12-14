@@ -3,7 +3,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${VUPRS_ROOT}" || exit 1
 # ------------------------------------ Config files -------------------------
-FPGA_CONFIG="./configs/fpga_config.json"
+FPGA_CONFIG="./configs/hardware/fpga_config.json"
 SERVER_CONFIG="./configs/server_config.json"
 ARRAY_CONFIG="./configs/array_config.json"
 FIR_CONFIG="./configs/fir_config.json"

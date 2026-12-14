@@ -161,7 +161,7 @@ sudo bash ./scripts/setup/setup_all.sh         # 一键: 静态 IP + DHCP + 开�
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
+| `configs/hardware/fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
 | `server_config.json` | TCP 端口, 最大负载, 队列长度, 升级端口与升级 token |
 | `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
 | `fir_config.json` | FIR 滤波器参数 |
@@ -187,6 +187,7 @@ sudo bash ./scripts/debug/mount_xdma.sh
 
 - [构建与使用指南](build_and_usage_cn.md)
 - [构建流程](build_pipeline_cn.md) - 本地构建与 GitHub Release 流程.
+- [更新流程](update_flow_cn.md) - 服务器升级, 模型上传与阵列配置流程.
 - [网络协议](protocol_cmd_cn.md)
 - [FPGA 工具手册](ug-fpga-tool_cn.md)
 

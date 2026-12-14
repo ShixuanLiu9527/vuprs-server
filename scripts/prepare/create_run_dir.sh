@@ -95,7 +95,7 @@ VM_SHARE_DIR="/mnt/hgfs/share-win"  # VMware shared folder mount point
 
 # Check file or directories exits.
 
-for file in "${XDMA_DRIVER}" "${SERVER}" "${FPGA_TOOL}" "${UPDATE_TOOL}" "${RUN_SHELL}"; do
+for file in "${XDMA_DRIVER}" "${SERVER}" "${FPGA_TOOL}" "${UPDATE_TOOL}" "${RUN_SHELL}" "${CONFIGS}/hardware/fpga_config.json"; do
     if [ ! -f "${file}" ]; then
         echo -e "${RED}File not found: ${file}${NC}"
         exit 1
@@ -113,6 +113,7 @@ done
 mkdir -p "${OUTPUT_DIR}"
 mkdir -p "${OUTPUT_DIR}/fftw3"
 mkdir -p "${OUTPUT_DIR}/configs"
+rm -f "${OUTPUT_DIR}/configs/fpga_config.json"  # legacy location; now configs/hardware/
 mkdir -p "${OUTPUT_DIR}/rknpu2"
 mkdir -p "${OUTPUT_DIR}/model"
 
@@ -123,7 +124,7 @@ cp "${UPDATE_TOOL}" "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
 chmod +x "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
 cp "${SERVER}" "${OUTPUT_DIR}/server"
 cp "${RKNPU2_LIB_DIR}"/*.so "${OUTPUT_DIR}/rknpu2/"
-cp "${CONFIGS}/"* "${OUTPUT_DIR}/configs/"
+cp -R "${CONFIGS}/." "${OUTPUT_DIR}/configs/"
 cp "${FFTW_OUTPUT_DIR}/libfftw3_threads.so" "${OUTPUT_DIR}/fftw3/"
 cp "${FFTW_OUTPUT_DIR}/libfftw3_threads.so.3" "${OUTPUT_DIR}/fftw3/"
 cp "${FFTW_OUTPUT_DIR}/libfftw3_threads.so.3.6.9" "${OUTPUT_DIR}/fftw3/"

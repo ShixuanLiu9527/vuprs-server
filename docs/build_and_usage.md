@@ -78,7 +78,9 @@ vuprs/
 ├── server                    # Server
 ├── version.json              # Release version, min_version, arch, kernel_vermagic
 ├── xdma.ko                   # XDMA driver
-├── configs/                  # 7 JSON configuration files
+├── configs/                  # JSON configuration files
+│   └── hardware/
+│       └── fpga_config.json  # Hardware-linked FPGA config (validated on update)
 ├── fftw3/                    # FFTW shared libraries
 ├── rknpu2/                   # RKNN Runtime shared libraries
 ├── model/                    # Inference model directory
@@ -229,7 +231,7 @@ To stop the server, press `Ctrl+C` in the running terminal; the driver module ca
 
 | File | Purpose |
 | :--- | :--- |
-| `fpga_config.json` | FPGA bus addresses, DMA and register layout |
+| `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
 | `server_config.json` | TCP port, maximum payload, data/control queue depths |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
 | `fir_config.json` | FIR filter parameters |

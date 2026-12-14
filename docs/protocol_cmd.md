@@ -258,10 +258,12 @@ On `UPDATE_FINISH` the server verifies:
 - `version.json` has valid `version`, `min_version`, `arch` (`aarch64`) and
   `kernel_vermagic`;
 - `kernel_vermagic` matches the installed server when known;
-- all config files under `vuprs/configs/` except `array_config.json` equal the
-  installed files; for `server_config.json`, the `update-token` and
-  `update-port` fields are ignored. Any other config difference rejects both
-  upgrades and downgrades (hardware configuration differs);
+- only `configs/hardware/fpga_config.json` is compared with the installed file
+  by parsing both files as JSON and comparing the JSON values (key/value
+  semantics); whitespace, newlines, indentation and object key order are
+  ignored. This is the only config tied to the hardware; all other configs are
+  not checked and are not replaced by the update. A missing, invalid or
+  different `fpga_config.json` rejects both upgrades and downgrades;
 - for a downgrade (`target.version < current.version`),
   `target.version >= current.min_version`.
 
@@ -339,8 +341,9 @@ The new model takes effect after the server restarts.
 
 ## 13. Array Configuration Commands
 
-`array_config.json` is persisted on the board and is excluded from update
-compatibility checks.
+`array_config.json` is persisted on the board and does not participate in
+update compatibility checks (only `configs/hardware/fpga_config.json` is
+checked).
 
 - `get_array_config` returns the current saved file in
   `params.array_config` (same JSON schema as `configs/array_config.json`).

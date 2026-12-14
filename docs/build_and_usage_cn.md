@@ -78,7 +78,9 @@ vuprs/
 ├── server                    # 服务器
 ├── version.json              # 发布版本, min_version, 架构, 内核 vermagic
 ├── xdma.ko                   # XDMA 驱动
-├── configs/                  # 7 个 JSON 配置
+├── configs/                  # JSON 配置
+│   └── hardware/
+│       └── fpga_config.json  # 与硬件绑定的 FPGA 配置 (升级时校验)
 ├── fftw3/                    # FFTW 动态库
 ├── rknpu2/                   # RKNN Runtime 动态库
 ├── model/                    # 推理模型目录
@@ -229,7 +231,7 @@ sudo bash ./scripts/runtime/run_server.sh
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
+| `configs/hardware/fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
 | `server_config.json` | TCP 端口, 最大负载, 数据/控制队列长度 |
 | `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
 | `fir_config.json` | FIR 滤波器参数 |

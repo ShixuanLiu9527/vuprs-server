@@ -256,9 +256,10 @@ mock server 支持控制命令和合成 BF/扫描数据, 不依赖 FPGA/RKNN, �
 - `version.json` 中包含合法的 `version`, `min_version`, `arch` (`aarch64`) 和
   `kernel_vermagic`;
 - 已安装版本信息存在时, `kernel_vermagic` 必须一致;
-- `vuprs/configs/` 下除 `array_config.json` 外的所有配置必须与板端已安装文件
-  一致; `server_config.json` 忽略 `update-token` 和 `update-port` 字段. 其他
-  配置差异会同时拒绝升级和降级 (硬件配置不同);
+- 只校验 `configs/hardware/fpga_config.json`: 将板端文件与包内文件分别按 JSON
+  解析后比较键值语义, 忽略空白, 换行, 缩进格式和对象 key 顺序. 这是唯一与硬件
+  绑定的配置, 其余配置不校验, 也不会在升级时替换. `fpga_config.json` 缺失,
+  非法或不一致会同时拒绝升级和降级;
 - 降级 (`target.version < current.version`) 时要求
   `target.version >= current.min_version`.
 
@@ -326,7 +327,8 @@ token 为 `vuprs-update`, 部署前请在板端和客户端修改. 完整性只�
 
 ## 13. 阵列配置命令
 
-`array_config.json` 持久化在板端, 不参与升级兼容性比较.
+`array_config.json` 持久化在板端, 不参与升级兼容性校验 (升级只校验
+`configs/hardware/fpga_config.json`).
 
 - `get_array_config` 在 `params.array_config` 中返回当前保存的文件内容
   (schema 与 `configs/array_config.json` 相同).
