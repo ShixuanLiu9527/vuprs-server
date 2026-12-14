@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
 project(vuprs VERSION 1.0.0)
 
+# Lowest version the installed release allows downgrading to. Written into
+# vuprs/version.json and checked by the updater.
+set(VUPRS_MIN_VERSION "1.0.0")
+
 # Set C++ standard
 
 set(CMAKE_C_STANDARD 99)

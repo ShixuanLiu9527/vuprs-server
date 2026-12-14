@@ -55,6 +55,13 @@ namespace
         case vuprs::net::MessageType::BF_DATA:
         case vuprs::net::MessageType::SCAN_DATA:
         case vuprs::net::MessageType::INFERENCE_DATA:
+        case vuprs::net::MessageType::MODEL_DATA:
+        case vuprs::net::MessageType::UPDATE_HELLO:
+        case vuprs::net::MessageType::UPDATE_READY:
+        case vuprs::net::MessageType::UPDATE_CHUNK:
+        case vuprs::net::MessageType::UPDATE_ACK:
+        case vuprs::net::MessageType::UPDATE_FINISH:
+        case vuprs::net::MessageType::UPDATE_RESULT:
             return true;
         default:
             return false;
@@ -90,6 +97,20 @@ std::string vuprs::net::MessageTypeName(MessageType type)
         return "scan_data";
     case MessageType::INFERENCE_DATA:
         return "inference_data";
+    case MessageType::MODEL_DATA:
+        return "model_data";
+    case MessageType::UPDATE_HELLO:
+        return "update_hello";
+    case MessageType::UPDATE_READY:
+        return "update_ready";
+    case MessageType::UPDATE_CHUNK:
+        return "update_chunk";
+    case MessageType::UPDATE_ACK:
+        return "update_ack";
+    case MessageType::UPDATE_FINISH:
+        return "update_finish";
+    case MessageType::UPDATE_RESULT:
+        return "update_result";
     default:
         return "unknown";
     }

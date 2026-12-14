@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -24,7 +25,9 @@ namespace vuprs
             INVALID_PARAMS = 3,
             NOT_READY = 4,
             BUSY = 5,
-            INTERNAL = 6
+            INTERNAL = 6,
+            UNAUTHORIZED = 7,
+            UPDATING = 8
         };
 
         struct ControlResult
@@ -40,6 +43,18 @@ namespace vuprs
         public:
             virtual ~IControlService() = default;
             virtual ControlResult Execute(const std::string &cmd, const nlohmann::json &params) = 0;
+            virtual bool HandleBinaryData(uint16_t type,
+                                          const uint8_t *data,
+                                          size_t length,
+                                          std::string *error)
+            {
+                (void)type;
+                (void)data;
+                (void)length;
+                if (error)
+                    *error = "binary data not supported";
+                return false;
+            }
         };
 
         /** @brief Executes control commands on a dedicated thread, preserving order. */
@@ -56,6 +71,8 @@ namespace vuprs
 
             void Start();
             void Stop();
+
+            std::shared_ptr<IControlService> Service() const { return this->service_; }
 
             /**
              * @retval false if the worker is stopped or the queue is full.

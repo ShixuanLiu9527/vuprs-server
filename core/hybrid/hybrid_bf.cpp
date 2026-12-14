@@ -303,6 +303,7 @@ bool vuprs::HybridBeamformer::ResetHardwareBeamformer()
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [start].";
     retval &= vuprs::FPGA_API__ADC__ResetADC(this->controller.get());             /* Reset ADC controller */
     retval &= vuprs::FPGA_API__CBUF__ResetCircularBuffer(this->controller.get()); /* Reset Circular Buffer */
+    retval &= vuprs::FPGA_API__PDLY__ResetPredelay(this->controller.get());      /* Reset PreDelay unit */
     retval &= vuprs::FPGA_API__FIR__ResetFIR(this->controller.get());             /* Reset FIR Filter Bank */
     retval &= vuprs::FPGA_API__DMA__ResetDMA(this->controller.get());             /* Reset AXI DMA */
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [done].";

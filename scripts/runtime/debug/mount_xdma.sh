@@ -14,9 +14,11 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CURRENT_DIR="$(pwd)"
 
-# Look for xdma.ko next to this script, in build/xdma/, or in the current directory.
+# Look for xdma.ko in the vuprs root (../../ from scripts/debug), next to this
+# script, in build/xdma/, or in the current directory.
 XDMA_DRIVER_MODULE=""
 for candidate in \
+    "${SCRIPT_DIR}/../../xdma.ko" \
     "${SCRIPT_DIR}/xdma.ko" \
     "${SCRIPT_DIR}/xdma/xdma.ko" \
     "${SCRIPT_DIR}/build/xdma/xdma.ko" \
@@ -31,7 +33,7 @@ done
 
 if [ -z "${XDMA_DRIVER_MODULE}" ]; then
     echo -e "${RED}xdma.ko not found.${NC}"
-    echo -e "${RED}Place xdma.ko next to this script, in build/xdma/, or in the current directory.${NC}"
+    echo -e "${RED}Place xdma.ko in the vuprs root (../../), next to this script, in build/xdma/, or in the current directory.${NC}"
     exit 1
 fi
 

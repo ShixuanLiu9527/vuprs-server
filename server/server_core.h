@@ -3,12 +3,14 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <mutex>
 #include <string>
 #include "hybrid/hybrid_bf.h"
 #include "server/net/control_worker.h"
 #include "server/net/frame_publisher.h"
+#include "server/update/update_manager.h"
 #include "3rdparty/nlohmann/json.hpp"
 
 namespace spdlog
@@ -44,6 +46,8 @@ namespace vuprs
         size_t max_payload_bytes = 8UL * 1024UL * 1024UL;
         size_t data_queue_frames = 64;
         size_t control_queue_frames = 16;
+        uint16_t update_port = 8081;
+        std::string update_token;
     };
 
     /**
@@ -70,13 +74,30 @@ namespace vuprs
         size_t MaxPayloadBytes() const { return this->server_config_.max_payload_bytes; }
         size_t DataQueueFrames() const { return this->server_config_.data_queue_frames; }
         size_t ControlQueueFrames() const { return this->server_config_.control_queue_frames; }
+        uint16_t UpdatePort() const { return this->server_config_.update_port; }
+        std::string UpdateToken() const { return this->server_config_.update_token; }
+        std::shared_ptr<update::UpdateManager> UpdateManagerPtr() const { return this->update_manager_; }
+        const std::string &ServerVersion() const { return this->server_version_; }
 
         void SetPublisher(const std::shared_ptr<net::FramePublisher> &publisher);
 
         net::ControlResult Execute(const std::string &cmd, const nlohmann::json &params) override;
+        bool HandleBinaryData(uint16_t type,
+                              const uint8_t *data,
+                              size_t length,
+                              std::string *error) override;
 
     private:
         bool LoadServerConfigFromJson(const std::string &filename);
+        bool CheckUpdateToken(const nlohmann::json &params);
+        bool LoadServerVersion();
+        bool LoadModelPath();
+        net::ControlResult GetArrayConfig();
+        net::ControlResult SetArrayConfig(const nlohmann::json &params);
+        net::ControlResult ModelUpdateBegin(const nlohmann::json &params);
+        net::ControlResult ModelUpdateEnd(const nlohmann::json &params);
+        net::ControlResult ModelUpdateAbort(const nlohmann::json &params);
+        void CloseModelUpload(bool remove_temp);
         void OnBfResult(BeamformerResultMeta &&meta);
         void OnScanResult(ScanResult &&result);
         void OnInferenceResult(InferenceResultMeta &&meta);
@@ -100,6 +121,20 @@ namespace vuprs
 
         std::mutex mut_status_;
         std::string beamformer_name_ = "dcrcb";
+
+        std::shared_ptr<update::UpdateManager> update_manager_;
+        std::string server_version_ = "unknown";
+        std::string array_config_path_;
+        std::string inference_config_path_;
+        std::string model_path_;
+
+        std::mutex mut_model_;
+        bool model_upload_active_ = false;
+        FILE *model_upload_file_ = nullptr;
+        uint64_t model_upload_expected_size_ = 0;
+        uint64_t model_upload_received_ = 0;
+        std::string model_upload_sha256_;
+        std::string model_upload_temp_path_;
 
         std::atomic<uint64_t> bf_sequence_{0};
         std::atomic<uint64_t> scan_sequence_{0};

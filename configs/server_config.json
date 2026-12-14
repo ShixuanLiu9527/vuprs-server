@@ -2,5 +2,7 @@
     "port": "8080",
     "max-payload-bytes": "8388608",
     "data-queue-frames": "64",
-    "control-queue-frames": "16"
+    "control-queue-frames": "16",
+    "update-port": "8081",
+    "update-token": "vuprs-update"
 }
