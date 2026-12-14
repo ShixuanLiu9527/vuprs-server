@@ -131,8 +131,8 @@ namespace vuprs
          */
         void SetThreadPool(std::shared_ptr<ThreadPool> pool);
 
-        /** @brief Configure the FIR filter bank from JSON file. */
-        bool ConfigFIRFromJson(const std::string &fir_config_json);
+        /** @brief Configure the FIR filter bank from JSON file (maximum length from hardware register). */
+        bool ConfigFIRFromJson(const std::string &fir_config_json, uint32_t maximum_length);
 
         /** @brief FIR filter length. */
         uint32_t FIRLength() const;

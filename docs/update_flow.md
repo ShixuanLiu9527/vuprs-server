@@ -1,7 +1,7 @@
 # Server Update Flow
 
 This document describes the end-to-end runtime update flows of VUPRS server:
-server upgrade/downgrade, RKNN model upload and array configuration update.
+server upgrade/downgrade, RKNN model upload and array/FIR configuration update.
 Exact frame layouts and command schemas are defined in
 [Network Protocol](protocol_cmd.md).
 
@@ -11,7 +11,7 @@ Exact frame layouts and command schemas are defined in
 | :--- | :--- | :--- | :--- |
 | Server upgrade/downgrade | Port `8081` (data) + `8080` (control) | Only `server` and `version.json` | Immediately (server restarts) |
 | Model update | Port `8080` control + `MODEL_DATA` | Configured RKNN model file | After server restart |
-| Array config update | Port `8080` control | `configs/array_config.json` | After server restart |
+| Array / FIR config update | Port `8080` control | `configs/array_config.json`, `configs/fir_config.json` (`length`) | After server restart |
 
 The server upgrade/downgrade flow never replaces configs, the model,
 `xdma.ko`, `fftw3` or `rknpu2`. The release tarball is still the complete
@@ -83,7 +83,7 @@ The helper and script verify all of the following:
 2. **Archive safety**: every entry is under `vuprs/`, no entry escapes with
    `..`, and `vuprs/server` and `vuprs/version.json` exist.
 3. **Version metadata**: `vuprs/version.json` is valid JSON with parseable
-   `version` and `min_version`, `arch == "aarch64"`, and `kernel_vermagic`.
+   `version`, `arch == "aarch64"`, and `kernel_vermagic`.
 4. **Platform compatibility**: `arch` matches the installed version, and
    `kernel_vermagic` matches the installed value (from `version.json`, or
    extracted from `xdma.ko` when the installed metadata has none).
@@ -95,9 +95,6 @@ The helper and script verify all of the following:
    value-different file rejects both upgrades and downgrades. Other config
    files are not checked because they are software-side configuration, and
    they are never replaced by an update anyway.
-6. **Downgrade limit**: if `target.version < current.version`, then
-   `target.version >= current.min_version` must hold. Upgrades to a higher
-   version are allowed.
 
 If verification fails, the server writes `state: "failed"` with the error
 message and returns `UPDATE_RESULT {"ok":false,...}`. The client can call
@@ -107,8 +104,10 @@ message and returns `UPDATE_RESULT {"ok":false,...}`. The client can call
 
 If verification passes, the server sets `state: "applying"`, returns
 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, and starts
-`apply_update.sh --apply` detached with `setsid`. The old server then exits as
-the updater stops it. The updater:
+`apply_update.sh --apply` detached. When the server runs under systemd the
+updater is launched as a separate transient unit so stopping
+`vuprs-server.service` does not kill it; manual starts use `setsid`/`nohup`.
+The old server then exits as the updater stops it. The updater:
 
 1. Re-verifies the package and takes an exclusive lock
    (`.update/lock`) so concurrent updates cannot run.
@@ -159,7 +158,7 @@ The response fields are `state`, `from_version`, `to_version`,
 from the newly started server. The state file records `state`,
 `from_version`, `to_version`, `message` and `updated_at`.
 
-## 3. `vuprs/version.json` and `min_version`
+## 3. `vuprs/version.json`
 
 The release package contains `version.json` at the `vuprs/` root:
 
@@ -167,7 +166,6 @@ The release package contains `version.json` at the `vuprs/` root:
 {
     "name": "vuprs-server",
     "version": "1.0.0",
-    "min_version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
     "kernel_vermagic": "4.19.232 SMP mod_unload aarch64"
@@ -175,9 +173,7 @@ The release package contains `version.json` at the `vuprs/` root:
 ```
 
 - `version` is the package version (currently generated from the CMake
-  project version).
-- `min_version` is the lowest version the currently installed release allows
-  downgrading to. A lower target version is rejected.
+  project version), reported by `ack` and `get_status`.
 - `arch` must match the installed architecture (`aarch64`).
 - `kernel_vermagic` must match the installed `xdma.ko` / previous
   `version.json`.
@@ -207,18 +203,34 @@ is active.
 
 The new model takes effect after the server restarts.
 
-## 5. Array Configuration Flow (port 8080)
+## 5. Array and FIR Configuration Flows (port 8080)
 
-`configs/array_config.json` is persistent board data and is handled as a
-control command rather than part of the update package.
+These config files are persistent board data and are handled as control
+commands rather than part of the update package. Changes take effect on the
+next server start; the running beamformer is not restarted.
+
+### 5.1 Array configuration
 
 - `get_array_config` returns the current saved JSON in
   `params.array_config`. It is allowed while a server update is active.
 - `set_array_config` takes the full JSON object in `params.array_config`,
   validates it with the same `BeamFormingArray` rules used at startup, then
   atomically writes `configs/array_config.json` (temp file + rename). It
-  returns `{"effective":"next_start"}`; the running beamformer is not
-  restarted, and the geometry takes effect on the next server start.
+  returns `{"effective":"next_start"}`.
+
+### 5.2 FIR configuration
+
+`fir_config.json` stores `length`, `minimum-length` and `description`; `length`
+is client-configurable. `ack.params.limits` reports the current FIR length and
+range (`fir_length`, `fir_min_length`, `fir_max_length`).
+
+- `set_fir_config` accepts `{"length":"<n>"}` (or
+  `{"fir_config":{"length":"<n>"}}`). The length must be a power of two within
+  `[minimum-length, fir_max_length]`; with the current hardware the valid values
+  are 16, 32, 64, 128, 256, 512. The server updates only `length`, preserves the
+  other fields, and atomically writes `configs/fir_config.json`. It returns
+  `length` and `{"effective":"next_start"}`. The same power-of-two rule is
+  enforced when the server loads the file at startup.
 
 ## 6. Security Notes
 
@@ -240,13 +252,14 @@ control command rather than part of the update package.
 | `configs/server_config.json` | Control `port`, `update-port`, `update-token` |
 | `configs/hardware/fpga_config.json` | Hardware-linked config checked during updates |
 | `configs/array_config.json` | Runtime-updatable array geometry |
+| `configs/fir_config.json` | Runtime-updatable FIR filter length (power of two) |
 | `configs/rknn_config.json` | Model path for model updates |
 | `server/update/update_manager.*` | Upload staging, resume, state machine |
 | `server/update/update_server.*` | Port `8081` update protocol server |
 | `server/update/sha256.*` | SHA-256 implementation |
 | `server/server_core.cpp` | Control commands and signal stop on prepare |
 | `scripts/runtime/update/apply_update.sh` | Verification and apply/rollback orchestration |
-| `tools/update-tool/main.cpp` | C++ helper (`verify-sha256`, `verify-package`, `write-state`, `get-port`) |
+| `tools/update-tool/main.cpp` | C++ helper (`verify-sha256`, `verify-package`, `write-state`, `get-version`, `get-port`) |
 | `vuprs/version.json` | Release metadata in the package |
 | `vuprs/update_state.json` | Persistent update state on the board |
 | `docs/protocol_cmd.md` | Wire protocol and command reference |

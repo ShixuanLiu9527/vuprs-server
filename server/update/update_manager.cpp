@@ -521,11 +521,31 @@ bool vuprs::update::UpdateManager::VerifyPackageLocked(const std::string &sha256
 
 bool vuprs::update::UpdateManager::LaunchApplyLocked(const std::string &sha256, std::string *error)
 {
-    const std::string command = "cd " + ShellQuote(this->root_dir_) +
-                                " && setsid bash ./scripts/update/apply_update.sh --apply --package .update/package.tar.gz --sha256 " +
-                                sha256 + " >/dev/null 2>&1 < /dev/null &";
+    const std::string apply_command = "cd " + ShellQuote(this->root_dir_) +
+                                      " && bash ./scripts/update/apply_update.sh --apply --package .update/package.tar.gz --sha256 " +
+                                      sha256;
+    const std::string working_directory = "\"$(cd " + ShellQuote(this->root_dir_) + " && pwd)\"";
+    /* Under systemd, a process started from this service stays in the
+     * vuprs-server cgroup even after setsid(), so systemctl stop would kill
+     * the updater before it replaces the files. Launch it as a separate
+     * transient unit instead; manual starts use setsid/nohup as before. */
+    const std::string command =
+        "if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet vuprs-server 2>/dev/null; then "
+        "if ! command -v systemd-run >/dev/null 2>&1; then "
+        "echo 'systemd-run is required to update a systemd-managed server' >&2; exit 1; fi; "
+        "systemd-run --quiet --collect --working-directory=" + working_directory +
+        " /bin/bash -c " + ShellQuote(apply_command) +
+        " || systemd-run --quiet --working-directory=" + working_directory +
+        " /bin/bash -c " + ShellQuote(apply_command) + " || exit 1; "
+        "elif command -v setsid >/dev/null 2>&1; then "
+        "setsid /bin/bash -c " + ShellQuote(apply_command) + " >/dev/null 2>&1 < /dev/null & "
+        "elif command -v nohup >/dev/null 2>&1; then "
+        "nohup /bin/bash -c " + ShellQuote(apply_command) + " >/dev/null 2>&1 < /dev/null & "
+        "else "
+        "/bin/bash -c " + ShellQuote(apply_command) + " >/dev/null 2>&1 < /dev/null & "
+        "fi";
     const int status = std::system(command.c_str());
-    if (status != 0)
+    if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
     {
         if (error)
             *error = "failed to launch updater";

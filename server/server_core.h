@@ -94,6 +94,7 @@ namespace vuprs
         bool LoadModelPath();
         net::ControlResult GetArrayConfig();
         net::ControlResult SetArrayConfig(const nlohmann::json &params);
+        net::ControlResult SetFirConfig(const nlohmann::json &params);
         net::ControlResult ModelUpdateBegin(const nlohmann::json &params);
         net::ControlResult ModelUpdateEnd(const nlohmann::json &params);
         net::ControlResult ModelUpdateAbort(const nlohmann::json &params);
@@ -125,6 +126,7 @@ namespace vuprs
         std::shared_ptr<update::UpdateManager> update_manager_;
         std::string server_version_ = "unknown";
         std::string array_config_path_;
+        std::string fir_config_path_;
         std::string inference_config_path_;
         std::string model_path_;
 
@@ -136,6 +138,7 @@ namespace vuprs
         std::string model_upload_sha256_;
         std::string model_upload_temp_path_;
 
+        std::atomic<bool> resume_beamformer_on_cancel_{false};
         std::atomic<uint64_t> bf_sequence_{0};
         std::atomic<uint64_t> scan_sequence_{0};
         std::atomic<uint64_t> inference_sequence_{0};

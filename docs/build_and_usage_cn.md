@@ -76,7 +76,7 @@ sudo bash ./scripts/prepare/create_run_dir.sh
 ```text
 vuprs/
 ├── server                    # 服务器
-├── version.json              # 发布版本, min_version, 架构, 内核 vermagic
+├── version.json              # 发布版本, 架构, 内核 vermagic
 ├── xdma.ko                   # XDMA 驱动
 ├── configs/                  # JSON 配置
 │   └── hardware/
@@ -234,7 +234,7 @@ sudo bash ./scripts/runtime/run_server.sh
 | `configs/hardware/fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
 | `server_config.json` | TCP 端口, 最大负载, 数据/控制队列长度 |
 | `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
-| `fir_config.json` | FIR 滤波器参数 |
+| `fir_config.json` | FIR 滤波器参数 (`length` 必须为 2 的幂, 可通过 `set_fir_config` 配置) |
 | `rknn_config.json` | 推理频率范围, 帧时长, 模型路径 |
 | `hybrid_default_config.json` | 采样率, 目标指向, 声速, DMA 缓冲等默认参数 |
 | `logger_config.json` | 日志输出目录 |

@@ -23,7 +23,6 @@ namespace
     struct VersionInfo
     {
         std::string version;
-        std::string min_version;
         std::string arch;
         std::string kernel_vermagic;
     };
@@ -33,7 +32,8 @@ namespace
         std::cout << "Usage:\n"
                   << "  " << program << " verify-sha256 --file FILE --sha256 HASH\n"
                   << "  " << program << " verify-package --root DIR --extracted DIR\n"
-                  << "  " << program << " write-state --file FILE --state STATE --root DIR [--target-json FILE] --message TEXT\n"
+                  << "  " << program << " write-state --file FILE --state STATE --root DIR [--from-version VERSION] [--target-json FILE] --message TEXT\n"
+                  << "  " << program << " get-version --root DIR\n"
                   << "  " << program << " get-port --root DIR\n";
     }
 
@@ -80,17 +80,6 @@ namespace
         version->minor = minor;
         version->patch = patch;
         return true;
-    }
-
-    int CompareVersion(const Version &a, const Version &b)
-    {
-        if (a.major != b.major)
-            return a.major < b.major ? -1 : 1;
-        if (a.minor != b.minor)
-            return a.minor < b.minor ? -1 : 1;
-        if (a.patch != b.patch)
-            return a.patch < b.patch ? -1 : 1;
-        return 0;
     }
 
     bool ReadFile(const std::string &path, std::string *content)
@@ -174,7 +163,6 @@ namespace
             return false;
         }
         info->version = GetStringField(json_data, "version");
-        info->min_version = GetStringField(json_data, "min_version");
         info->arch = GetStringField(json_data, "arch");
         info->kernel_vermagic = GetStringField(json_data, "kernel_vermagic");
 
@@ -185,20 +173,11 @@ namespace
                 *error = "invalid version in " + path + ": '" + info->version + "'";
             return false;
         }
-        if (require_all)
+        if (require_all && info->arch.empty())
         {
-            if (!ParseVersion(info->min_version, &parsed))
-            {
-                if (error)
-                    *error = "invalid min_version in " + path + ": '" + info->min_version + "'";
-                return false;
-            }
-            if (info->arch.empty())
-            {
-                if (error)
-                    *error = "missing arch in " + path;
-                return false;
-            }
+            if (error)
+                *error = "missing arch in " + path;
+            return false;
         }
         return true;
     }
@@ -271,7 +250,6 @@ namespace
 
         VersionInfo current;
         current.version = "0.0.0";
-        current.min_version = "0.0.0";
         current.arch = "aarch64";
         const std::string current_version_path = root + "/version.json";
         if (IsRegularFile(current_version_path))
@@ -282,8 +260,6 @@ namespace
                     *error = json_error;
                 return false;
             }
-            if (current.min_version.empty())
-                current.min_version = "0.0.0";
             if (current.arch.empty())
                 current.arch = "aarch64";
         }
@@ -301,18 +277,6 @@ namespace
             if (error)
                 *error = "kernel_vermagic mismatch: installed '" + current.kernel_vermagic +
                          "', package '" + target.kernel_vermagic + "'";
-            return false;
-        }
-
-        Version target_ver, current_ver, min_ver;
-        ParseVersion(target.version, &target_ver);
-        ParseVersion(current.version, &current_ver);
-        ParseVersion(current.min_version, &min_ver);
-        if (CompareVersion(target_ver, current_ver) < 0 &&
-            CompareVersion(target_ver, min_ver) < 0)
-        {
-            if (error)
-                *error = "downgrade to " + target.version + " is below allowed min_version " + current.min_version;
             return false;
         }
 
@@ -339,16 +303,20 @@ namespace
                     const std::string &root,
                     const std::string &target_json,
                     const std::string &message,
+                    const std::string &from_version_override,
                     std::string *error)
     {
-        std::string from_version;
+        std::string from_version = from_version_override;
         std::string to_version;
-        const std::string current_version_path = root + "/version.json";
-        if (IsRegularFile(current_version_path))
+        if (from_version.empty())
         {
-            nlohmann::json current_json;
-            if (ReadJsonFile(current_version_path, &current_json, nullptr))
-                from_version = GetStringField(current_json, "version");
+            const std::string current_version_path = root + "/version.json";
+            if (IsRegularFile(current_version_path))
+            {
+                nlohmann::json current_json;
+                if (ReadJsonFile(current_version_path, &current_json, nullptr))
+                    from_version = GetStringField(current_json, "version");
+            }
         }
         if (!target_json.empty() && IsRegularFile(target_json))
         {
@@ -413,6 +381,7 @@ int main(int argc, char *argv[])
     std::string state;
     std::string target_json;
     std::string message;
+    std::string from_version;
 
     for (int i = 2; i < argc; i++)
     {
@@ -457,6 +426,11 @@ int main(int argc, char *argv[])
         else if (arg == "--message")
         {
             if (!next(&message))
+                return 2;
+        }
+        else if (arg == "--from-version")
+        {
+            if (!next(&from_version))
                 return 2;
         }
         else
@@ -517,11 +491,36 @@ int main(int argc, char *argv[])
             return 2;
         }
         std::string error;
-        if (!WriteState(file, state, root, target_json, message, &error))
+        if (!WriteState(file, state, root, target_json, message, from_version, &error))
         {
             std::cerr << "ERROR: " << error << "\n";
             return 1;
         }
+        return 0;
+    }
+
+    if (command == "get-version")
+    {
+        if (root.empty())
+        {
+            std::cerr << "ERROR: --root is required\n";
+            return 2;
+        }
+        const std::string version_path = root + "/version.json";
+        nlohmann::json version_json;
+        std::string error;
+        if (!ReadJsonFile(version_path, &version_json, &error))
+        {
+            std::cerr << "ERROR: " << error << "\n";
+            return 1;
+        }
+        const std::string version = GetStringField(version_json, "version");
+        if (version.empty())
+        {
+            std::cerr << "ERROR: missing version in " << version_path << "\n";
+            return 1;
+        }
+        std::cout << version << "\n";
         return 0;
     }
 

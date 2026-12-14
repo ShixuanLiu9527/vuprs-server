@@ -27,6 +27,10 @@ SERVICE_NAME="vuprs-server"
 ACTION=""
 PACKAGE=""
 EXPECTED_SHA256=""
+FROM_VERSION=""
+TARGET_JSON=""
+APPLY_ACTIVE=0
+APPLY_FINALIZED=0
 
 usage()
 {
@@ -74,6 +78,9 @@ write_state()
     local message="$2"
     local target_json="${3:-}"
     local args=(--file "${STATE_FILE}" --state "${state}" --root "${VUPRS_ROOT}" --message "${message}")
+    if [ -n "${FROM_VERSION}" ]; then
+        args+=(--from-version "${FROM_VERSION}")
+    fi
     if [ -n "${target_json}" ]; then
         args+=(--target-json "${target_json}")
     fi
@@ -221,19 +228,53 @@ wait_healthy()
     return 1
 }
 
+rollback_server()
+{
+    local mode="$1"
+    local backup_dir="$2"
+    local had_version_json="$3"
+    stop_server "${mode}" || true
+    cp -p "${backup_dir}/server" "${VUPRS_ROOT}/server" 2>/dev/null || true
+    chmod 0755 "${VUPRS_ROOT}/server" 2>/dev/null || true
+    if [ "${had_version_json}" -eq 1 ]; then
+        cp -p "${backup_dir}/version.json" "${VUPRS_ROOT}/version.json" 2>/dev/null || true
+    else
+        rm -f "${VUPRS_ROOT}/version.json"
+    fi
+    start_server "${mode}" || true
+}
+
+on_apply_exit()
+{
+    if [ "${APPLY_ACTIVE}" -eq 1 ] && [ "${APPLY_FINALIZED}" -eq 0 ]; then
+        write_state "failed" "updater exited before completing" "${TARGET_JSON}"
+    fi
+}
+
 apply_update()
 {
     local package="$1"
     local expected_sha="$2"
     local mode="manual"
+    APPLY_ACTIVE=1
+    APPLY_FINALIZED=0
+    trap on_apply_exit EXIT
 
     verify_package "${package}" "${expected_sha}" || return 1
+
+    FROM_VERSION="$("${HELPER}" get-version --root "${VUPRS_ROOT}" 2>/dev/null || true)"
+    if [ -z "${FROM_VERSION}" ]; then
+        FROM_VERSION="unknown"
+    fi
 
     mkdir -p "${STAGING_ROOT}" || die "cannot create ${STAGING_ROOT}"
     local lock_file="${STAGING_ROOT}/lock"
     if command -v flock >/dev/null 2>&1; then
         exec 9>"${lock_file}"
-        flock -n 9 || die "another update is already running"
+        if ! flock -n 9; then
+            APPLY_ACTIVE=0
+            die "another update is already running"
+        fi
     fi
 
     if is_systemd_mode; then
@@ -251,6 +292,7 @@ apply_update()
     [ -f "${work_dir}/vuprs/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
     chmod 0755 "${work_dir}/vuprs/server"
     local target_json="${work_dir}/vuprs/version.json"
+    TARGET_JSON="${target_json}"
 
     local backup_dir="${STAGING_ROOT}/backup"
     rm -rf "${backup_dir}"
@@ -268,8 +310,10 @@ apply_update()
     sleep 2
 
     if ! stop_server "${mode}"; then
-        rm -rf "${work_dir}"
+        start_server "${mode}" || true
+        APPLY_FINALIZED=1
         write_state "failed" "failed to stop server" "${target_json}"
+        rm -rf "${work_dir}"
         die "failed to stop server"
     fi
 
@@ -277,6 +321,7 @@ apply_update()
     if ! cp -f "${work_dir}/vuprs/server" "${STAGING_ROOT}/server.new" || \
        ! mv -f "${STAGING_ROOT}/server.new" "${VUPRS_ROOT}/server"; then
         start_server "${mode}" || true
+        APPLY_FINALIZED=1
         write_state "failed" "failed to replace server" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace server"
@@ -284,13 +329,8 @@ apply_update()
     chmod 0755 "${VUPRS_ROOT}/server"
     if ! cp -f "${work_dir}/vuprs/version.json" "${STAGING_ROOT}/version.json.new" || \
        ! mv -f "${STAGING_ROOT}/version.json.new" "${VUPRS_ROOT}/version.json"; then
-        cp -p "${backup_dir}/server" "${VUPRS_ROOT}/server" 2>/dev/null || true
-        if [ "${had_version_json}" -eq 1 ]; then
-            cp -p "${backup_dir}/version.json" "${VUPRS_ROOT}/version.json" 2>/dev/null || true
-        else
-            rm -f "${VUPRS_ROOT}/version.json"
-        fi
-        start_server "${mode}" || true
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+        APPLY_FINALIZED=1
         write_state "rolled_back" "failed to replace version.json" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace version.json"
@@ -298,14 +338,18 @@ apply_update()
     chmod 0644 "${VUPRS_ROOT}/version.json"
 
     log "starting server"
-    start_server "${mode}" || {
-        write_state "failed" "failed to start server" "${target_json}"
+    if ! start_server "${mode}"; then
+        log "starting server failed; rolling back"
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+        APPLY_FINALIZED=1
+        write_state "rolled_back" "failed to start server; rolled back" "${target_json}"
         rm -rf "${work_dir}"
-        die "failed to start server"
-    }
+        die "failed to start server; rolled back"
+    fi
 
     if wait_healthy "${mode}"; then
         log "update applied"
+        APPLY_FINALIZED=1
         write_state "success" "update applied" "${target_json}"
         rm -f "${STAGING_ROOT}/package.tar.gz" "${STAGING_ROOT}/package.meta"
         rm -rf "${work_dir}"
@@ -313,15 +357,8 @@ apply_update()
     fi
 
     log "health check failed; rolling back"
-    stop_server "${mode}" || true
-    cp -p "${backup_dir}/server" "${VUPRS_ROOT}/server" 2>/dev/null || true
-    chmod 0755 "${VUPRS_ROOT}/server" 2>/dev/null || true
-    if [ "${had_version_json}" -eq 1 ]; then
-        cp -p "${backup_dir}/version.json" "${VUPRS_ROOT}/version.json" 2>/dev/null || true
-    else
-        rm -f "${VUPRS_ROOT}/version.json"
-    fi
-    start_server "${mode}" || true
+    rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+    APPLY_FINALIZED=1
     write_state "rolled_back" "health check failed; rolled back" "${target_json}"
     rm -rf "${work_dir}"
     die "update failed health check; rolled back"

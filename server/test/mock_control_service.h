@@ -38,6 +38,8 @@ namespace vuprs
                         {"dma_buffer_points", "8192"},
                         {"dma_buffer_count", "20"},
                         {"fir_length", "256"},
+                        {"fir_min_length", "16"},
+                        {"fir_max_length", "512"},
                         {"inference_frame_time_ms", "15.0"},
                         {"inference_enabled", "0"},
                         {"max_scan_points", "10000"},

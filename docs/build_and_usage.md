@@ -76,7 +76,7 @@ This script generates the `vuprs/` directory at the repository root (next to `bu
 ```text
 vuprs/
 ├── server                    # Server
-├── version.json              # Release version, min_version, arch, kernel_vermagic
+├── version.json              # Release version, arch, kernel_vermagic
 ├── xdma.ko                   # XDMA driver
 ├── configs/                  # JSON configuration files
 │   └── hardware/
@@ -234,7 +234,7 @@ To stop the server, press `Ctrl+C` in the running terminal; the driver module ca
 | `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
 | `server_config.json` | TCP port, maximum payload, data/control queue depths |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
-| `fir_config.json` | FIR filter parameters |
+| `fir_config.json` | FIR filter parameters (power-of-two `length` configurable via `set_fir_config`) |
 | `rknn_config.json` | Inference frequency range, frame time and model path |
 | `hybrid_default_config.json` | Default parameters such as sampling rate, target direction, wave velocity and DMA buffers |
 | `logger_config.json` | Log output directories |

@@ -41,7 +41,14 @@ uint32_t vuprs::FIRCalculator::FIRMaximumLength() const
     return this->fir_maximum_length;
 }
 
-bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filename)
+bool vuprs::FIRCalculator::IsValidLength(uint32_t length, uint32_t minimum_length, uint32_t maximum_length)
+{
+    return minimum_length <= maximum_length &&
+           length >= minimum_length && length <= maximum_length &&
+           length > 0 && (length & (length - 1)) == 0;
+}
+
+bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filename, uint32_t maximum_length)
 {
     std::ifstream f;
     f.open(json_filename);
@@ -53,14 +60,15 @@ bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filenam
     }
     catch (const std::exception &e)
     {
-        RUNTIME_CHECK(false, "bf", " Failed to load array data from: " + json_filename);
+        RUNTIME_CHECK(false, "bf", " Failed to load FIR config from: " + json_filename);
     }
     vuprs::__JsonStringParseINT<uint32_t>(&this->fir_length, json_data, "length", true);
     vuprs::__JsonStringParseINT<uint32_t>(&this->fir_minimum_length, json_data, "minimum-length", true);
-    vuprs::__JsonStringParseINT<uint32_t>(&this->fir_maximum_length, json_data, "maximum-length", true);
-    RUNTIME_CHECK(this->fir_minimum_length <= this->fir_maximum_length, "bf", " Invalid FIR length range.");
-    RUNTIME_CHECK(this->fir_length >= this->fir_minimum_length && this->fir_length <= this->fir_maximum_length,
-                  "bf", " FIR length out of range.");
+    this->fir_maximum_length = maximum_length;
+    RUNTIME_CHECK(vuprs::FIRCalculator::IsValidLength(this->fir_length,
+                                                      this->fir_minimum_length,
+                                                      this->fir_maximum_length),
+                  "bf", " FIR length out of range or not a power of two.");
     this->config_done = true;
     return true;
 }

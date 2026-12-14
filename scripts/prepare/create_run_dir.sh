@@ -82,13 +82,9 @@ CMAKE_FILE="${VUPRS_ROOT}/CMakeLists.txt"
 if [ -z "${VERSION_OVERRIDE}" ]; then
     VERSION_OVERRIDE="$(sed -n 's/^[[:space:]]*project[[:space:]]*([[:space:]]*vuprs[[:space:]]\+VERSION[[:space:]]\+\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p' "${CMAKE_FILE}" | head -n 1)"
 fi
-MIN_VERSION="$(sed -n 's/^[[:space:]]*set[[:space:]]*([[:space:]]*VUPRS_MIN_VERSION[[:space:]]*"\([0-9]\+\.[0-9]\+\.[0-9]\+\)".*/\1/p' "${CMAKE_FILE}" | head -n 1)"
 if ! [[ "${VERSION_OVERRIDE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo -e "${RED}Cannot determine a valid version (got '${VERSION_OVERRIDE}').${NC}"
     exit 1
-fi
-if [ -z "${MIN_VERSION}" ]; then
-    MIN_VERSION="${VERSION_OVERRIDE}"
 fi
 RKNPU2_LIB_DIR="${VUPRS_ROOT}/3rdparty/rknpu2/librknn_api/aarch64"
 VM_SHARE_DIR="/mnt/hgfs/share-win"  # VMware shared folder mount point
@@ -144,7 +140,6 @@ cat > "${OUTPUT_DIR}/version.json" <<EOF
 {
     "name": "vuprs-server",
     "version": "${VERSION_OVERRIDE}",
-    "min_version": "${MIN_VERSION}",
     "arch": "aarch64",
     "protocol_version": 1,
     "kernel_vermagic": "${KERNEL_VERMAGIC}"

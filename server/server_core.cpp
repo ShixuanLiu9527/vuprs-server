@@ -8,6 +8,7 @@
 #include "config.h"
 #include "algo/bf/bf_algo.h"
 #include "algo/bf/bf_array.h"
+#include "algo/bf/fir.h"
 #include "logger/check.h"
 #include "logger/log_manager.h"
 #include "misc/string_parse.h"
@@ -55,9 +56,19 @@ namespace
             return false;
         if (params[key].is_string())
         {
+            const std::string text = params[key].get<std::string>();
+            if (text.empty() ||
+                !std::all_of(text.begin(), text.end(),
+                             [](unsigned char c)
+                             { return std::isdigit(c) != 0; }))
+                return false;
             try
             {
-                *value = std::stoull(params[key].get<std::string>());
+                size_t parsed = 0;
+                const uint64_t number = std::stoull(text, &parsed);
+                if (parsed != text.size())
+                    return false;
+                *value = number;
                 return true;
             }
             catch (...)
@@ -353,6 +364,78 @@ vuprs::net::ControlResult vuprs::ServerCore::SetArrayConfig(const nlohmann::json
     return result;
 }
 
+vuprs::net::ControlResult vuprs::ServerCore::SetFirConfig(const nlohmann::json &params)
+{
+    if (this->fir_config_path_.empty())
+        return Error(net::ControlError::NOT_READY, "fir config path missing");
+    const nlohmann::json *request = &params;
+    if (params.contains("fir_config"))
+    {
+        if (!params["fir_config"].is_object())
+            return Error(net::ControlError::INVALID_PARAMS, "fir_config must be an object");
+        request = &params["fir_config"];
+    }
+    uint64_t length = 0;
+    if (!GetU64(*request, "length", &length))
+        return Error(net::ControlError::INVALID_PARAMS, "invalid or missing length");
+    if (length > 0xFFFFFFFFULL)
+        return Error(net::ControlError::INVALID_PARAMS, "invalid fir length");
+
+    nlohmann::json config;
+    {
+        std::ifstream file(this->fir_config_path_);
+        if (!file.is_open())
+            return Error(net::ControlError::NOT_READY, "cannot open fir config");
+        try
+        {
+            file >> config;
+        }
+        catch (...)
+        {
+            return Error(net::ControlError::INTERNAL, "invalid fir config json");
+        }
+    }
+    if (!config.is_object())
+        return Error(net::ControlError::INTERNAL, "invalid fir config");
+    uint32_t minimum_length = 0;
+    uint32_t maximum_length = 0;
+    {
+        std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+        minimum_length = this->beamformer_.FIRMinimumLength();
+        maximum_length = this->beamformer_.FIRMaximumLength();
+    }
+    if (!vuprs::FIRCalculator::IsValidLength(static_cast<uint32_t>(length),
+                                             minimum_length,
+                                             maximum_length))
+        return Error(net::ControlError::INVALID_PARAMS,
+                     "invalid fir length: must be a power of two within [minimum-length, FIR_MAX_LEN]");
+
+    config["length"] = std::to_string(length);
+    config.erase("maximum-length");
+    const std::string temp_path = this->fir_config_path_ + ".tmp";
+    {
+        std::ofstream file(temp_path, std::ios::trunc);
+        if (!file.is_open())
+            return Error(net::ControlError::INTERNAL, "cannot write fir config temp file");
+        file << config.dump(4) << "\n";
+        file.close();
+        if (!file)
+        {
+            std::remove(temp_path.c_str());
+            return Error(net::ControlError::INTERNAL, "failed to write fir config temp file");
+        }
+    }
+    if (std::rename(temp_path.c_str(), this->fir_config_path_.c_str()) != 0)
+    {
+        std::remove(temp_path.c_str());
+        return Error(net::ControlError::INTERNAL, "failed to replace fir config");
+    }
+    auto result = Ok();
+    result.params["length"] = std::to_string(length);
+    result.params["effective"] = "next_start";
+    return result;
+}
+
 void vuprs::ServerCore::CloseModelUpload(bool remove_temp)
 {
     if (this->model_upload_file_ != nullptr)
@@ -499,6 +582,7 @@ void vuprs::ServerCore::InitSystemConfigFiles(const vuprs::SystemConfigFiles &co
         this->server_logger_ = vuprs::LogManager::getLogger("server", "log.txt", config.logger_configs.server_logger_dir);
         config_result &= this->LoadServerConfigFromJson(config.server_config_json);
         this->array_config_path_ = config.bf_array_config_json;
+        this->fir_config_path_ = config.fir_config_json;
         this->inference_config_path_ = config.inference_model_config_json;
         this->LoadServerVersion();
         this->LoadModelPath();
@@ -658,6 +742,8 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         return this->GetArrayConfig();
     if (cmd == "set_array_config")
         return this->SetArrayConfig(params);
+    if (cmd == "set_fir_config")
+        return this->SetFirConfig(params);
     if (cmd == "model_update_begin")
         return this->ModelUpdateBegin(params);
     if (cmd == "model_update_end")
@@ -675,9 +761,13 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
             if (this->model_upload_active_)
                 return Error(ControlError::BUSY, "model update in progress");
         }
+        const bool resume_beamformer = this->resume_beamformer_on_cancel_.load();
+        this->resume_beamformer_on_cancel_.store(false);
+        bool was_running = false;
         try
         {
             std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+            was_running = this->beamformer_.isRun();
             if (!this->beamformer_.stop())
                 return Error(ControlError::INTERNAL, "failed to stop beamformer");
         }
@@ -685,9 +775,29 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         {
             return Error(ControlError::INTERNAL, std::string("failed to stop beamformer: ") + e.what());
         }
+        const bool should_resume = resume_beamformer || was_running;
         std::string error;
         if (!this->update_manager_->Prepare(params["token"].get<std::string>(), &error))
+        {
+            if (should_resume)
+            {
+                HybridBeamformerConfig config;
+                {
+                    std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
+                    config = this->bf_config_;
+                }
+                try
+                {
+                    std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+                    this->beamformer_.run(config);
+                }
+                catch (...)
+                {
+                }
+            }
             return Error(ControlError::INTERNAL, error);
+        }
+        this->resume_beamformer_on_cancel_.store(should_resume);
         auto result = Ok();
         result.params["update_port"] = std::to_string(this->server_config_.update_port);
         result.params["current_version"] = this->server_version_;
@@ -703,6 +813,28 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         std::string error;
         if (!this->update_manager_->Cancel(params["token"].get<std::string>(), &error))
             return Error(error == "unauthorized" ? ControlError::UNAUTHORIZED : ControlError::UPDATING, error);
+        const bool was_running = this->resume_beamformer_on_cancel_.exchange(false);
+        if (was_running)
+        {
+            HybridBeamformerConfig config;
+            {
+                std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
+                config = this->bf_config_;
+            }
+            try
+            {
+                std::string info;
+                std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+                if (!this->beamformer_.CheckConfigValid(config, &info))
+                    return Error(ControlError::INVALID_PARAMS, "update cancelled but beamformer config invalid: " + info);
+                if (!this->beamformer_.run(config))
+                    return Error(ControlError::NOT_READY, "update cancelled but failed to restart beamformer");
+            }
+            catch (const std::exception &e)
+            {
+                return Error(ControlError::INTERNAL, std::string("update cancelled but failed to restart beamformer: ") + e.what());
+            }
+        }
         auto result = Ok();
         result.params["state"] = "idle";
         return result;
@@ -731,6 +863,8 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         limits["dma_buffer_points"] = std::to_string(config.dma__buffer_points);
         limits["dma_buffer_count"] = std::to_string(config.dma__buffer_count);
         limits["fir_length"] = std::to_string(this->beamformer_.FIRLength());
+        limits["fir_min_length"] = std::to_string(this->beamformer_.FIRMinimumLength());
+        limits["fir_max_length"] = std::to_string(this->beamformer_.FIRMaximumLength());
         limits["inference_frame_time_ms"] = std::to_string(this->beamformer_.InferenceFrameTimeMs());
         limits["inference_enabled"] = this->beamformer_.InferenceReady() ? "1" : "0";
         limits["max_scan_points"] = std::to_string(MAX_SCANNING_POINTS_IN_HALF);

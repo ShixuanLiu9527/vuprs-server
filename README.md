@@ -131,7 +131,7 @@ The runtime configuration files are:
 | `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
 | `server_config.json` | TCP port, payload limit, queue depths, update port and update token |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
-| `fir_config.json` | FIR filter parameters |
+| `fir_config.json` | FIR filter parameters (power-of-two `length` configurable via `set_fir_config`) |
 | `rknn_config.json` | Inference frequency range, frame time and model path |
 | `hybrid_default_config.json` | Sampling rate, target direction, wave velocity, DMA buffers |
 | `logger_config.json` | Log output directories |

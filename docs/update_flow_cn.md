@@ -1,7 +1,7 @@
 # 服务器更新流程
 
 本文描述 VUPRS 服务器运行时的完整更新流程: 服务器升级/降级, RKNN 模型上传和
-阵列配置更新. 具体帧格式与命令参数见 [通信协议](protocol_cmd_cn.md).
+阵列/FIR 配置更新. 具体帧格式与命令参数见 [通信协议](protocol_cmd_cn.md).
 
 ## 1. 概述
 
@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- |
 | 服务器升级/降级 | `8081` 端口 (数据) + `8080` 端口 (控制) | 仅 `server` 和 `version.json` | 立即生效 (服务器重启) |
 | 模型更新 | `8080` 端口控制命令 + `MODEL_DATA` | 配置的 RKNN 模型文件 | 服务器重启后 |
-| 阵列配置更新 | `8080` 端口控制命令 | `configs/array_config.json` | 服务器重启后 |
+| 阵列/FIR 配置更新 | `8080` 端口控制命令 | `configs/array_config.json`, `configs/fir_config.json` (`length`) | 服务器重启后 |
 
 服务器升级/降级不会替换 configs, model, `xdma.ko`, `fftw3` 或 `rknpu2`.
 发布包仍然是完整的 `vuprs/` 运行目录, 因此同一个压缩包也可用于全新部署.
@@ -72,16 +72,14 @@ bash ./scripts/update/apply_update.sh --verify \
 1. **SHA-256**: 接收到的 tar 包与 `UPDATE_HELLO` 中声明的值一致.
 2. **压缩包安全**: 所有条目都在 `vuprs/` 下, 不含通过 `..` 逃逸的路径, 且
    包含 `vuprs/server` 和 `vuprs/version.json`.
-3. **版本信息**: `vuprs/version.json` 是合法 JSON, 包含可解析的 `version`
-   和 `min_version`, `arch == "aarch64"`, 以及 `kernel_vermagic`.
+3. **版本信息**: `vuprs/version.json` 是合法 JSON, 包含可解析的 `version`,
+   `arch == "aarch64"`, 以及 `kernel_vermagic`.
 4. **平台兼容**: `arch` 与已安装版本一致; `kernel_vermagic` 与已安装值一致
    (优先取已安装 `version.json`, 缺失时从 `xdma.ko` 提取).
 5. **硬件配置兼容**: 只校验 `configs/hardware/fpga_config.json`. 板端文件与
    包内文件都通过 nlohmann/json 解析后按键值语义比较, 忽略空白, 换行, 缩进
    格式和对象 key 顺序; 文件缺失, 非法或键值不一致会同时拒绝升级和降级.
    其他配置文件属于软件侧配置, 不参与校验, 升级时也不会被替换.
-6. **降级限制**: 若 `target.version < current.version`, 必须满足
-   `target.version >= current.min_version`; 升级到更高版本不受此限制.
 
 校验失败时服务器写入 `state: "failed"` 和错误信息, 返回
 `UPDATE_RESULT {"ok":false,...}`. 客户端可调用 `update_cancel`, 或修复后重新
@@ -90,8 +88,10 @@ bash ./scripts/update/apply_update.sh --verify \
 ### 2.4 安装, 重启与回滚
 
 校验通过后服务器设置 `state: "applying"`, 返回
-`UPDATE_RESULT {"ok":true,"state":"applying",...}`, 然后通过 `setsid` 后台启动
-`apply_update.sh --apply`. 升级脚本停止旧服务器. 升级脚本的步骤:
+`UPDATE_RESULT {"ok":true,"state":"applying",...}`, 然后后台启动
+`apply_update.sh --apply`. 服务器由 systemd 管理时, 升级脚本作为独立临时
+systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; 手动启动时
+使用 `setsid`/`nohup`. 升级脚本停止旧服务器. 升级脚本的步骤:
 
 1. 再次校验升级包, 并持有排他锁 (`.update/lock`), 防止并发升级.
 2. 判断重启模式:
@@ -136,7 +136,7 @@ bash ./scripts/update/apply_update.sh --verify \
 读到状态. 状态文件包含 `state`, `from_version`, `to_version`, `message` 和
 `updated_at`.
 
-## 3. `vuprs/version.json` 与 `min_version`
+## 3. `vuprs/version.json`
 
 发布包在 `vuprs/` 根目录包含 `version.json`:
 
@@ -144,15 +144,14 @@ bash ./scripts/update/apply_update.sh --verify \
 {
     "name": "vuprs-server",
     "version": "1.0.0",
-    "min_version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
     "kernel_vermagic": "4.19.232 SMP mod_unload aarch64"
 }
 ```
 
-- `version` 是包版本 (当前由 CMake 工程版本生成).
-- `min_version` 是当前已安装版本允许降级到的最低版本; 更低的目标版本会被拒绝.
+- `version` 是包版本 (当前由 CMake 工程版本生成), 用于 `ack` 和
+  `get_status` 上报.
 - `arch` 必须与已安装架构一致 (`aarch64`).
 - `kernel_vermagic` 必须与已安装 `xdma.ko` / 上一版 `version.json` 一致.
 - `server` 启动时读取 `./version.json`; 文件缺失时 `server_version` 为
@@ -177,17 +176,31 @@ bash ./scripts/update/apply_update.sh --verify \
 
 新模型在服务器重启后生效.
 
-## 5. 阵列配置流程 (端口 8080)
+## 5. 阵列与 FIR 配置流程 (端口 8080)
 
-`configs/array_config.json` 是板端持久化数据, 作为控制命令处理, 不参与升级包
-替换.
+这些配置文件是板端持久化数据, 作为控制命令处理, 不参与升级包替换; 修改在下次
+服务器启动时生效, 不会重启正在运行的波束形成器.
+
+### 5.1 阵列配置
 
 - `get_array_config` 在 `params.array_config` 中返回当前保存的 JSON; 服务器
   升级进行中仍允许调用.
 - `set_array_config` 接收 `params.array_config` 完整 JSON 对象, 使用与启动时
   相同的 `BeamFormingArray` 规则校验, 然后原子写入 `configs/array_config.json`
-   (临时文件 + rename), 返回 `{"effective":"next_start"}`. 不会重启正在运行
-  的波束形成器, 新几何在下次服务器启动时生效.
+  (临时文件 + rename), 返回 `{"effective":"next_start"}`.
+
+### 5.2 FIR 配置
+
+`fir_config.json` 保存 `length`, `minimum-length` 和 `description`;
+`length` 可由客户端配置. `ack.params.limits` 返回当前 FIR 长度和范围
+(`fir_length`, `fir_min_length`, `fir_max_length`).
+
+- `set_fir_config` 接收 `{"length":"<n>"}` (或
+  `{"fir_config":{"length":"<n>"}}`). 长度必须是 2 的幂且位于
+  `[minimum-length, fir_max_length]` 内; 当前硬件下合法值为
+  16, 32, 64, 128, 256, 512. 服务端只修改 `length`, 保留其他字段, 并原子写入
+  `configs/fir_config.json`, 返回 `length` 和 `{"effective":"next_start"}`.
+  服务器启动加载文件时也执行同样的 2 的幂校验.
 
 ## 6. 安全说明
 
@@ -207,13 +220,14 @@ bash ./scripts/update/apply_update.sh --verify \
 | `configs/server_config.json` | 控制端口 `port`, 升级端口 `update-port`, `update-token` |
 | `configs/hardware/fpga_config.json` | 升级时校验的硬件配置 |
 | `configs/array_config.json` | 可通过控制指令更新的阵列几何 |
+| `configs/fir_config.json` | 可通过控制指令更新的 FIR 长度 (2 的幂) |
 | `configs/rknn_config.json` | 模型更新使用的模型路径 |
 | `server/update/update_manager.*` | 上传暂存, 续传与状态机 |
 | `server/update/update_server.*` | `8081` 端口升级协议服务 |
 | `server/update/sha256.*` | SHA-256 实现 |
 | `server/server_core.cpp` | 控制命令与 `update_prepare` 停机逻辑 |
 | `scripts/runtime/update/apply_update.sh` | 校验, 安装与回滚编排脚本 |
-| `tools/update-tool/main.cpp` | C++ 辅助工具 (`verify-sha256`, `verify-package`, `write-state`, `get-port`) |
+| `tools/update-tool/main.cpp` | C++ 辅助工具 (`verify-sha256`, `verify-package`, `write-state`, `get-version`, `get-port`) |
 | `vuprs/version.json` | 发布包内的版本信息 |
 | `vuprs/update_state.json` | 板端持久化的升级状态 |
 | `docs/protocol_cmd_cn.md` | 线协议与命令参考 |
