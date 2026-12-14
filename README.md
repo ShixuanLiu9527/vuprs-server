@@ -115,37 +115,37 @@ See [Build Pipeline](docs/build_pipeline.md) for the complete script call graph,
 sudo bash ./scripts/prepare/create_run_dir.sh  # generate vuprs/ runtime directory
 # place the model at vuprs/model/model.rknn
 cd vuprs/
-sudo bash ./setup_all.sh                       # one-key: static IP + DHCP + boot services
+sudo bash ./scripts/setup/setup_all.sh         # one-key: static IP + DHCP + boot services
 # or start manually:
-# sudo bash ./run_server.sh
+# sudo bash ./scripts/runtime/run_server.sh
 ```
 
-`create_run_dir.sh` writes the runtime directory to `<repo>/vuprs/` (git-ignored) and packages the server, `xdma.ko`, FFTW/RKNN libraries, configs and `run_server.sh` into it. The model path is configured in `configs/rknn_config.json`. `run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
+`create_run_dir.sh` writes the runtime directory to `<repo>/vuprs/` (git-ignored) and packages the server, `version.json`, `xdma.ko`, FFTW/RKNN libraries, configs and `scripts/` into it. The model path is configured in `configs/rknn_config.json`. `scripts/runtime/run_server.sh` loads `xdma.ko`, sets `LD_LIBRARY_PATH`, and passes the seven configuration files to the server.
 
-`setup_all.sh` performs plug-and-play board provisioning (static IP + dnsmasq DHCP + boot services); `build/scripts/` also contains the individual board scripts for manual use.
+`scripts/setup/setup_all.sh` performs plug-and-play board provisioning (static IP + dnsmasq DHCP + boot services); `build/scripts/` also contains the categorized board scripts for manual use. Board scripts are grouped under `vuprs/scripts/{runtime,setup,debug,update}/`.
 
 The runtime configuration files are:
 
 | File | Purpose |
 | :--- | :--- |
-| `fpga_config.json` | FPGA bus addresses, DMA and register layout |
-| `server_config.json` | TCP port, payload limit and queue depths |
+| `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
+| `server_config.json` | TCP port, payload limit, queue depths, update port and update token |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
-| `fir_config.json` | FIR filter parameters |
+| `fir_config.json` | FIR filter parameters (power-of-two `length` configurable via `set_fir_config`) |
 | `rknn_config.json` | Inference frequency range, frame time and model path |
 | `hybrid_default_config.json` | Sampling rate, target direction, wave velocity, DMA buffers |
 | `logger_config.json` | Log output directories |
 
 ## Network Protocol
 
-The server uses a single TCP port with a framed protocol: JSON control commands and binary data streams for beamforming results, scan maps and inference tensors. See [Protocol](docs/protocol_cmd.md) for the complete command set, error codes and payload layouts.
+The server uses a framed TCP protocol: JSON control commands and binary data streams on port `8080` (default), plus an update protocol on port `8081` (default) with SHA-256 verification. See [Protocol](docs/protocol_cmd.md) for the complete command set, error codes, payload layouts and the server update/model update flows.
 
 ## FPGA Debug Tool
 
 Mount the XDMA driver and use `fpga_tool` to read/write FPGA registers and memory:
 
 ```bash
-sudo bash ./mount_xdma.sh
+sudo bash ./scripts/debug/mount_xdma.sh
 ```
 
 See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
@@ -154,6 +154,7 @@ See [FPGA Tool Usage](docs/ug-fpga-tool.md) for details.
 
 - [Build and Usage Guide](docs/build_and_usage.md)
 - [Build Pipeline](docs/build_pipeline.md) - local build and GitHub release flows.
+- [Update Flow](docs/update_flow.md) - server update, model upload and array config flows.
 - [Network Protocol](docs/protocol_cmd.md)
 - [FPGA Tool Manual](docs/ug-fpga-tool.md)
 - [Beamforming Simulation](tools/bf-sim/README.md) - Python model, formulas and result figures.

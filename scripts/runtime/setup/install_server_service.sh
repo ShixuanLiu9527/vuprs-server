@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Usage:
-#   sudo sh ./install_server_service.sh [vuprs_dir] [--start]
+#   sudo bash scripts/setup/install_server_service.sh [vuprs_dir] [--start]
 #
-# vuprs_dir defaults to the current directory when it contains run_server.sh
-# and server, otherwise to ./vuprs.
+# vuprs_dir defaults to the current directory when it contains server and
+# xdma.ko, otherwise to ./vuprs or the vuprs root above this script.
 
 RED='\033[1;31m'
 GREEN='\033[1;32m'
@@ -28,14 +28,18 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 if [ -z "${VUPRS_DIR}" ]; then
-    if [ -f "./run_server.sh" ] && [ -f "./server" ]; then
+    if [ -f "./server" ] && [ -f "./xdma.ko" ]; then
         VUPRS_DIR="$(pwd)"
-    elif [ -f "./vuprs/run_server.sh" ] && [ -f "./vuprs/server" ]; then
+    elif [ -f "./vuprs/server" ] && [ -f "./vuprs/xdma.ko" ]; then
         VUPRS_DIR="$(pwd)/vuprs"
+    elif [ -f "${SCRIPT_DIR}/../../server" ] && [ -f "${SCRIPT_DIR}/../../xdma.ko" ]; then
+        VUPRS_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
     else
         echo -e "${RED}Cannot find the vuprs runtime directory.${NC}"
-        echo -e "${YELLOW}Usage: sudo sh ./install_server_service.sh /path/to/vuprs [--start]${NC}"
+        echo -e "${YELLOW}Usage: sudo bash ${0} /path/to/vuprs [--start]${NC}"
         exit 1
     fi
 fi
@@ -45,7 +49,7 @@ VUPRS_DIR="$(cd "${VUPRS_DIR}" && pwd)" || {
     exit 1
 }
 
-for file in run_server.sh server xdma.ko; do
+for file in server xdma.ko scripts/runtime/run_server.sh; do
     if [ ! -f "${VUPRS_DIR}/${file}" ]; then
         echo -e "${RED}Missing ${VUPRS_DIR}/${file}${NC}"
         exit 1
@@ -60,7 +64,7 @@ done
 
 if ! command -v systemctl >/dev/null 2>&1; then
     echo -e "${RED}systemctl not found; cannot install a systemd service.${NC}"
-    echo -e "${YELLOW}Start the server manually with: cd ${VUPRS_DIR} && sudo sh ./run_server.sh${NC}"
+    echo -e "${YELLOW}Start the server manually with: cd ${VUPRS_DIR} && sudo bash scripts/runtime/run_server.sh${NC}"
     exit 1
 fi
 
@@ -73,7 +77,7 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=${VUPRS_DIR}
-ExecStart=/bin/bash "${VUPRS_DIR}/run_server.sh"
+ExecStart=/bin/bash "${VUPRS_DIR}/scripts/runtime/run_server.sh"
 Restart=on-failure
 RestartSec=2
 

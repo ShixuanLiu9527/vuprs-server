@@ -161,6 +161,7 @@ bash "${SCRIPT_DIR}/prepare/create_run_dir.sh" \
     --build-dir "${BUILD_DIR}" \
     --xdma-ko "${XDMA_KO}" \
     --output "${STAGING_DIR}/vuprs" \
+    --version "${VERSION}" \
     --no-share
 
 mkdir -p "${DIST_DIR}"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Copy the board-side runtime scripts into an output directory.
+# Copy the board-side runtime scripts tree into an output directory.
 #
 # Used by the root build.sh to populate build/scripts/ and by
-# create_run_dir.sh to populate the vuprs/ runtime directory, so the list of
-# board scripts is defined in one place.
+# create_run_dir.sh to populate vuprs/scripts/, so the board script layout is
+# defined in one place.
 #
 # Usage:
 #   scripts/prepare/copy_board_scripts.sh [--source DIR] [--output DIR]
@@ -15,22 +15,14 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 SOURCE_DIR="${ROOT_DIR}/scripts/runtime"
 OUTPUT_DIR="${ROOT_DIR}/build/scripts"
 
-BOARD_SCRIPTS=(
-    net_config.sh
-    setup_dhcp.sh
-    install_server_service.sh
-    setup_all.sh
-    mount_xdma.sh
-    run_server.sh
-)
-
 usage()
 {
     cat <<EOF
 Usage: $0 [--source DIR] [--output DIR]
 
-Copy the board-side scripts from SOURCE_DIR (default: <repo>/scripts/runtime)
-into OUTPUT_DIR (default: <repo>/build/scripts) and mark them executable.
+Copy the board-side scripts tree from SOURCE_DIR (default: <repo>/scripts/runtime)
+into OUTPUT_DIR (default: <repo>/build/scripts), preserving its directory layout
+and marking shell scripts executable.
 EOF
 }
 
@@ -63,14 +55,14 @@ if [ ! -d "${SOURCE_DIR}" ]; then
     exit 1
 fi
 
+if [ -z "${OUTPUT_DIR}" ] || [ "${OUTPUT_DIR}" = "/" ] || [ "${OUTPUT_DIR}" = "${ROOT_DIR}" ]; then
+    echo "ERROR: unsafe output directory: '${OUTPUT_DIR}'" >&2
+    exit 1
+fi
+
+rm -rf -- "${OUTPUT_DIR}"
 mkdir -p "${OUTPUT_DIR}"
-for script in "${BOARD_SCRIPTS[@]}"; do
-    if [ ! -f "${SOURCE_DIR}/${script}" ]; then
-        echo "ERROR: board script not found: ${SOURCE_DIR}/${script}" >&2
-        exit 1
-    fi
-    cp -f "${SOURCE_DIR}/${script}" "${OUTPUT_DIR}/${script}"
-    chmod +x "${OUTPUT_DIR}/${script}"
-done
+cp -R "${SOURCE_DIR}/." "${OUTPUT_DIR}/"
+find "${OUTPUT_DIR}" -type f -name '*.sh' -exec chmod +x {} +
 
 echo "Copied board scripts to ${OUTPUT_DIR}"

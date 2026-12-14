@@ -1,6 +1,9 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+cd "${VUPRS_ROOT}" || exit 1
 # ------------------------------------ Config files -------------------------
-FPGA_CONFIG="./configs/fpga_config.json"
+FPGA_CONFIG="./configs/hardware/fpga_config.json"
 SERVER_CONFIG="./configs/server_config.json"
 ARRAY_CONFIG="./configs/array_config.json"
 FIR_CONFIG="./configs/fir_config.json"
@@ -87,6 +90,10 @@ echo -e "  Beam Forming array: ${BLUE}${ARRAY_CONFIG}${NC}"
 echo -e "  FIR Filter Bank: ${BLUE}${FIR_CONFIG}${NC}"
 echo -e ""
 sleep 1
+PID_FILE="/run/vuprs.pid"
+if [ -d /run ] && [ -w /run ]; then
+    echo $$ > "${PID_FILE}"
+fi
 exec "${SERVER_NAME}" \
     --server-config "${SERVER_CONFIG}" \
     --fpga-config "${FPGA_CONFIG}" \

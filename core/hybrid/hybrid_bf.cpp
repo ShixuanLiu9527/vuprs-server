@@ -159,9 +159,15 @@ bool vuprs::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_confi
     try
     {
         operate_status &= this->controller->ConfigFPGAFromJson(fpga_config_json);
+        if (operate_status)
+        {
+            uint32_t fir_max_length = 0;
+            operate_status &= this->controller->dev__fir_filter_bank.ReadSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_MAX_LEN, &fir_max_length);
+            if (operate_status)
+                operate_status &= this->bf->ConfigFIRFromJson(fir_config_json, fir_max_length);
+        }
         array_config_ok = this->bf->ConfigArrayFromJson(bf_array_config_json);
         operate_status &= array_config_ok;
-        operate_status &= this->bf->ConfigFIRFromJson(fir_config_json);
     }
     catch (const std::exception &e)
     {
@@ -303,6 +309,7 @@ bool vuprs::HybridBeamformer::ResetHardwareBeamformer()
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [start].";
     retval &= vuprs::FPGA_API__ADC__ResetADC(this->controller.get());             /* Reset ADC controller */
     retval &= vuprs::FPGA_API__CBUF__ResetCircularBuffer(this->controller.get()); /* Reset Circular Buffer */
+    retval &= vuprs::FPGA_API__PDLY__ResetPredelay(this->controller.get());       /* Reset PreDelay unit */
     retval &= vuprs::FPGA_API__FIR__ResetFIR(this->controller.get());             /* Reset FIR Filter Bank */
     retval &= vuprs::FPGA_API__DMA__ResetDMA(this->controller.get());             /* Reset AXI DMA */
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [done].";

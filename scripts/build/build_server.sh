@@ -100,7 +100,7 @@ cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
 echo "Building VUPRS server and FPGA tool (${JOBS} jobs)..."
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
 
-for artifact in "${BUILD_DIR}/server" "${BUILD_DIR}/tools/fpga-cli/fpga_tool"; do
+for artifact in "${BUILD_DIR}/server" "${BUILD_DIR}/tools/fpga-cli/fpga_tool" "${BUILD_DIR}/vuprs-update-tool"; do
     if [[ ! -f "${artifact}" ]]; then
         echo "ERROR: expected build artifact not found: ${artifact}" >&2
         exit 1

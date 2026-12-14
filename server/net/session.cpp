@@ -78,9 +78,10 @@ void vuprs::net::Session::OnHeader(const asio::error_code &ec, size_t bytes)
         this->Fail(asio::error_code(), "invalid frame header: " + error);
         return;
     }
-    if (this->current_header_.type != MessageType::CONTROL_REQUEST)
+    if (this->current_header_.type != MessageType::CONTROL_REQUEST &&
+        this->current_header_.type != MessageType::MODEL_DATA)
     {
-        this->Fail(asio::error_code(), "client sent non-control frame: " + MessageTypeName(this->current_header_.type));
+        this->Fail(asio::error_code(), "client sent unsupported frame: " + MessageTypeName(this->current_header_.type));
         return;
     }
     if (this->current_header_.payload_bytes > this->options_.max_payload_bytes)
@@ -122,6 +123,26 @@ void vuprs::net::Session::OnPayload(const asio::error_code &ec, size_t bytes)
     if (bytes != this->payload_buf_.size())
     {
         this->Fail(asio::error_code(), "short control payload");
+        return;
+    }
+    if (this->current_header_.type == MessageType::MODEL_DATA)
+    {
+        if (!this->worker_ || !this->worker_->Service())
+        {
+            this->Fail(asio::error_code(), "model data service unavailable");
+            return;
+        }
+        std::string error;
+        if (!this->worker_->Service()->HandleBinaryData(
+                static_cast<uint16_t>(this->current_header_.type),
+                this->payload_buf_.data(),
+                this->payload_buf_.size(),
+                &error))
+        {
+            this->Fail(asio::error_code(), "model data rejected: " + error);
+            return;
+        }
+        this->DoReadHeader();
         return;
     }
     this->HandleControlRequest();

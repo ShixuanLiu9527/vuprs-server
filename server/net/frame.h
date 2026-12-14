@@ -24,7 +24,14 @@ namespace vuprs
             CONTROL_RESPONSE = 0x0002,
             BF_DATA = 0x0003,
             SCAN_DATA = 0x0004,
-            INFERENCE_DATA = 0x0005
+            INFERENCE_DATA = 0x0005,
+            MODEL_DATA = 0x0006,
+            UPDATE_HELLO = 0x0010,
+            UPDATE_READY = 0x0011,
+            UPDATE_CHUNK = 0x0012,
+            UPDATE_ACK = 0x0013,
+            UPDATE_FINISH = 0x0014,
+            UPDATE_RESULT = 0x0015
         };
 
         enum class SampleFormat : uint32_t

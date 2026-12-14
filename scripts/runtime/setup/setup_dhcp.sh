@@ -38,7 +38,7 @@ fi
 
 if ! ip -4 addr show dev "${DHCP_INTERFACE}" | grep -q "inet ${BOARD_IP}/"; then
     echo -e "${RED}${BOARD_IP} is not configured on ${DHCP_INTERFACE}.${NC}"
-    echo -e "${YELLOW}Run ./net_config.sh first (or set the static IP manually).${NC}"
+    echo -e "${YELLOW}Run scripts/setup/net_config.sh first (or set the static IP manually).${NC}"
     exit 1
 fi
 

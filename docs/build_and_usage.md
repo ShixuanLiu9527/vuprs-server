@@ -75,18 +75,28 @@ This script generates the `vuprs/` directory at the repository root (next to `bu
 
 ```text
 vuprs/
-├── run_server.sh             # Startup script
-├── setup_all.sh              # One-key setup: static IP + DHCP + boot services
-├── net_config.sh             # Static IP configuration
-├── setup_dhcp.sh             # dnsmasq DHCP configuration
-├── install_server_service.sh # Server boot service installation
-├── mount_xdma.sh             # XDMA driver mount (for debugging)
 ├── server                    # Server
+├── version.json              # Release version, arch, kernel_vermagic
 ├── xdma.ko                   # XDMA driver
-├── configs/                  # 7 JSON configuration files
+├── configs/                  # JSON configuration files
+│   └── hardware/
+│       └── fpga_config.json  # Hardware-linked FPGA config (validated on update)
 ├── fftw3/                    # FFTW shared libraries
 ├── rknpu2/                   # RKNN Runtime shared libraries
-└── model/                    # Inference model directory
+├── model/                    # Inference model directory
+└── scripts/
+    ├── runtime/
+    │   └── run_server.sh     # Startup script
+    ├── setup/
+    │   ├── setup_all.sh      # One-key setup: static IP + DHCP + boot services
+    │   ├── net_config.sh     # Static IP configuration
+    │   ├── setup_dhcp.sh     # dnsmasq DHCP configuration
+    │   └── install_server_service.sh # Server boot service installation
+    ├── debug/
+    │   └── mount_xdma.sh     # XDMA driver mount (for debugging)
+    └── update/
+        ├── apply_update.sh   # Independent server updater
+        └── vuprs-update-tool # C++ verifier/state helper (JSON/SHA-256)
 ```
 
 Place the RKNN model at `vuprs/model/model.rknn` (or modify `rknn-model.path` in `configs/rknn_config.json`).
@@ -95,7 +105,7 @@ If the development machine has the VMware shared directory `/mnt/hgfs/share-win`
 
 ## 6. Configure Board-side Networking (Optional)
 
-Edit the network parameters in [`scripts/runtime/net_config.sh`](../scripts/runtime/net_config.sh). Default values for a direct connection:
+Edit the network parameters in [`scripts/runtime/setup/net_config.sh`](../scripts/runtime/setup/net_config.sh). Default values for a direct connection:
 
 ```shell
 INTERFACE="eth0"
@@ -108,7 +118,7 @@ DNS=""
 In the board-side `vuprs/` directory, run:
 
 ```bash
-sudo bash ./net_config.sh
+sudo bash ./scripts/setup/net_config.sh
 ```
 
 The script backs up the original configuration to `/etc/network/interfaces.bak_vuprs`. For a direct connection, leave `GATEWAY`/`DNS` empty and the script will not write the corresponding lines.
@@ -124,7 +134,7 @@ Applicable conditions:
 **One-key setup (recommended)**, run in the `vuprs/` runtime directory:
 
 ```bash
-sudo bash ./setup_all.sh
+sudo bash ./scripts/setup/setup_all.sh
 ```
 
 It performs the following in order: set the board's static IP (default `192.168.50.10/24`) → configure and start dnsmasq DHCP → install and start `vuprs-server.service`.
@@ -133,27 +143,27 @@ Common options:
 
 ```bash
 # Custom interface/IP (the DHCP pool defaults to .100-.200 in the same /24)
-sudo bash ./setup_all.sh --iface eth0 --ip 192.168.50.10
+sudo bash ./scripts/setup/setup_all.sh --iface eth0 --ip 192.168.50.10
 
 # Only install/configure, do not start the server immediately
-sudo bash ./setup_all.sh --no-start
+sudo bash ./scripts/setup/setup_all.sh --no-start
 
 # Show help
-sudo bash ./setup_all.sh --help
+sudo bash ./scripts/setup/setup_all.sh --help
 ```
 
 You can also perform the steps manually as follows (equivalent to `setup_all.sh`):
 
 ```bash
 # 1. Set the board's static IP (default 192.168.50.10/24)
-sudo bash ./net_config.sh
+sudo bash ./scripts/setup/net_config.sh
 
 # 2. Install and start the DHCP service (listens on eth0 only, address pool .100-.200)
-sudo bash ./setup_dhcp.sh
+sudo bash ./scripts/setup/setup_dhcp.sh
 
 # 3. Install the server boot service
 #    --start starts it immediately after installation; without it the service is only enabled and starts on boot
-sudo bash ./install_server_service.sh "$(pwd)" --start
+sudo bash ./scripts/setup/install_server_service.sh "$(pwd)" --start
 ```
 
 The scripts generate:
@@ -194,10 +204,10 @@ Test-NetConnection 192.168.50.10 -Port 8080
 
 Notes:
 
-- Use either `run_server.sh` or `vuprs-server.service`, not both, otherwise port 8080 will conflict;
-- If the board actually uses NetworkManager/networkd, `net_config.sh` may not take effect; use the corresponding network configuration instead (see the networking notes in the README). DHCP can still use the standalone dnsmasq service from `setup_dhcp.sh`;
+- Use either `scripts/runtime/run_server.sh` or `vuprs-server.service`, not both, otherwise port 8080 will conflict;
+- If the board actually uses NetworkManager/networkd, `scripts/setup/net_config.sh` may not take effect; use the corresponding network configuration instead (see the networking notes in the README). DHCP can still use the standalone dnsmasq service from `scripts/setup/setup_dhcp.sh`;
 - If startup fails, check `journalctl -u vuprs-dhcp -n 50` or `journalctl -u vuprs-server -n 50`;
-- If you change the board IP or address pool, prefer `setup_all.sh --ip/--pool-start/--pool-end`; when running the scripts manually, modify the variables at the top of both `net_config.sh` and `setup_dhcp.sh`.
+- If you change the board IP or address pool, prefer `scripts/setup/setup_all.sh --ip/--pool-start/--pool-end`; when running the scripts manually, modify the variables at the top of both `scripts/setup/net_config.sh` and `scripts/setup/setup_dhcp.sh`.
 
 ## 7. Start the Server
 
@@ -205,7 +215,7 @@ Copy the `vuprs/` directory to any location on the board, enter the directory an
 
 ```bash
 cd vuprs/
-sudo bash ./run_server.sh
+sudo bash ./scripts/runtime/run_server.sh
 ```
 
 The startup script:
@@ -221,10 +231,10 @@ To stop the server, press `Ctrl+C` in the running terminal; the driver module ca
 
 | File | Purpose |
 | :--- | :--- |
-| `fpga_config.json` | FPGA bus addresses, DMA and register layout |
+| `configs/hardware/fpga_config.json` | FPGA bus addresses, DMA and register layout |
 | `server_config.json` | TCP port, maximum payload, data/control queue depths |
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
-| `fir_config.json` | FIR filter parameters |
+| `fir_config.json` | FIR filter parameters (power-of-two `length` configurable via `set_fir_config`) |
 | `rknn_config.json` | Inference frequency range, frame time and model path |
 | `hybrid_default_config.json` | Default parameters such as sampling rate, target direction, wave velocity and DMA buffers |
 | `logger_config.json` | Log output directories |
@@ -250,7 +260,7 @@ Start the mock server:
 Load the XDMA driver first, then run `fpga_tool`:
 
 ```bash
-sudo bash ./mount_xdma.sh
+sudo bash ./scripts/debug/mount_xdma.sh
 ./build/tools/fpga-cli/fpga_tool
 ```
 
@@ -260,9 +270,9 @@ See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 
 - **`build.sh` reports a kernel path error**: make sure `XDMA_KERNEL_DIR` points to a configured, compiled target kernel source tree.
 - **Driver fails to load**: make sure you are running as root and that the PCIe device is recognized by the system; you can run `rmmod xdma` first and then retry.
-- **Shared libraries not found at startup**: make sure `vuprs/fftw3/` and `vuprs/rknpu2/` exist; `run_server.sh` sets `LD_LIBRARY_PATH` automatically.
+- **Shared libraries not found at startup**: make sure `vuprs/fftw3/` and `vuprs/rknpu2/` exist; `scripts/runtime/run_server.sh` sets `LD_LIBRARY_PATH` automatically.
 - **Inference never starts**: check the model path in `configs/rknn_config.json`, and whether the DMA buffer length is sufficient to hold one frame of inference data.
-- **Configuration file paths**: `run_server.sh` uses `./configs/` in the current directory by default; customize it by modifying the 7 path variables in the script.
+- **Configuration file paths**: `scripts/runtime/run_server.sh` resolves the `vuprs/` root from its own location and uses `./configs/` inside it; customize it by modifying the 7 path variables in the script.
 
 ## 12. Automated GitHub Release
 

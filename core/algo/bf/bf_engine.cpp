@@ -31,9 +31,9 @@ void vuprs::BeamFormingEngine::SetThreadPool(std::shared_ptr<ThreadPool> pool)
     this->fir_.SetThreadPool(this->thread_pool);
 }
 
-bool vuprs::BeamFormingEngine::ConfigFIRFromJson(const std::string &fir_config_json)
+bool vuprs::BeamFormingEngine::ConfigFIRFromJson(const std::string &fir_config_json, uint32_t maximum_length)
 {
-    return this->fir_.ConfigFIRFromJsonFile(fir_config_json);
+    return this->fir_.ConfigFIRFromJsonFile(fir_config_json, maximum_length);
 }
 
 uint32_t vuprs::BeamFormingEngine::FIRLength() const

@@ -3,7 +3,7 @@
 
 #include "fpga/fpga_controller.h"
 
-#define DEFAULT_FPGA_CONFIG_JSON_FILENAME "./fpga_config.json"
+#define DEFAULT_FPGA_CONFIG_JSON_FILENAME "./configs/hardware/fpga_config.json"
 
 /* Module Name */
 

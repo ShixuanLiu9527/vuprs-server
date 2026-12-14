@@ -119,8 +119,10 @@ def load_simulation_config(
     fir = json.loads(fir_config_path.read_text(encoding="utf-8"))
 
     fir_length = int(fir["length"])
-    if not int(fir["minimum-length"]) <= fir_length <= int(fir["maximum-length"]):
+    if fir_length < int(fir["minimum-length"]) or fir_length > 512:
         raise ValueError("fir_config.json length is outside the supported range")
+    if fir_length & (fir_length - 1):
+        raise ValueError("fir_config.json length must be a power of two")
 
     beamforming = BeamformingConfig(
         fs=float(_config_value(hybrid, "fs")),

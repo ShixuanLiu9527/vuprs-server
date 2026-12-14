@@ -34,8 +34,11 @@ namespace vuprs
 
         ~FIRCalculator();
 
-        /** @brief Configure FIR filter bank from JSON file. */
-        bool ConfigFIRFromJsonFile(const std::string &json_filename);
+        /** @brief Configure FIR filter bank from JSON file (maximum length from hardware register). */
+        bool ConfigFIRFromJsonFile(const std::string &json_filename, uint32_t maximum_length);
+
+        /** @brief Validate FIR length: power of two within [minimum_length, maximum_length]. */
+        static bool IsValidLength(uint32_t length, uint32_t minimum_length, uint32_t maximum_length);
 
         /**
          * @brief Replace the internal thread pool with a shared one.

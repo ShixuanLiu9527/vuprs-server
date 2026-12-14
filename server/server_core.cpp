@@ -1,12 +1,19 @@
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <utility>
 #include "config.h"
 #include "algo/bf/bf_algo.h"
+#include "algo/bf/bf_array.h"
+#include "algo/bf/fir.h"
 #include "logger/check.h"
 #include "logger/log_manager.h"
 #include "misc/string_parse.h"
 #include "server/net/frame.h"
+#include "server/update/sha256.h"
 #include "server/server_core.h"
 
 #define SERVER_LOG(level) _LOG(this->server_logger_ ? this->server_logger_ : spdlog::default_logger(), level)
@@ -41,6 +48,60 @@ namespace
             return false;
         }
         return true;
+    }
+
+    bool GetU64(const nlohmann::json &params, const char *key, uint64_t *value)
+    {
+        if (!params.contains(key))
+            return false;
+        if (params[key].is_string())
+        {
+            const std::string text = params[key].get<std::string>();
+            if (text.empty() ||
+                !std::all_of(text.begin(), text.end(),
+                             [](unsigned char c)
+                             { return std::isdigit(c) != 0; }))
+                return false;
+            try
+            {
+                size_t parsed = 0;
+                const uint64_t number = std::stoull(text, &parsed);
+                if (parsed != text.size())
+                    return false;
+                *value = number;
+                return true;
+            }
+            catch (...)
+            {
+                return false;
+            }
+        }
+        if (params[key].is_number_unsigned() || params[key].is_number_integer())
+        {
+            *value = params[key].get<uint64_t>();
+            return true;
+        }
+        return false;
+    }
+
+    bool IsSha256Hex(const std::string &value)
+    {
+        if (value.size() != 64)
+            return false;
+        for (char c : value)
+        {
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                return false;
+        }
+        return true;
+    }
+
+    std::string ToLower(std::string value)
+    {
+        std::transform(value.begin(), value.end(), value.begin(),
+                       [](unsigned char c)
+                       { return static_cast<char>(std::tolower(c)); });
+        return value;
     }
 
     bool ParseAlgorithmParams(const nlohmann::json &params,
@@ -136,6 +197,7 @@ vuprs::ServerCore::ServerCore() = default;
 vuprs::ServerCore::~ServerCore()
 {
     this->Stop();
+    this->CloseModelUpload(true);
 }
 
 bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
@@ -174,6 +236,341 @@ bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
     this->server_config_.max_payload_bytes = max_payload;
     this->server_config_.data_queue_frames = data_queue;
     this->server_config_.control_queue_frames = control_queue;
+
+    uint16_t update_port = this->server_config_.update_port;
+    if (json_data.contains("update-port"))
+        vuprs::__JsonStringParseINT<uint16_t>(&update_port, json_data, "update-port", true);
+    RUNTIME_CHECK(update_port > 0, "server", " invalid update-port.");
+    this->server_config_.update_port = update_port;
+    if (json_data.contains("update-token") && json_data["update-token"].is_string())
+        this->server_config_.update_token = json_data["update-token"].get<std::string>();
+    return true;
+}
+
+bool vuprs::ServerCore::LoadServerVersion()
+{
+    this->server_version_ = "unknown";
+    std::ifstream file("./version.json");
+    if (!file.is_open())
+        return false;
+    nlohmann::json json_data;
+    try
+    {
+        file >> json_data;
+    }
+    catch (...)
+    {
+        return false;
+    }
+    if (json_data.contains("version") && json_data["version"].is_string())
+        this->server_version_ = json_data["version"].get<std::string>();
+    return this->server_version_ != "unknown";
+}
+
+bool vuprs::ServerCore::LoadModelPath()
+{
+    this->model_path_.clear();
+    if (this->inference_config_path_.empty())
+        return false;
+    std::ifstream file(this->inference_config_path_);
+    if (!file.is_open())
+        return false;
+    nlohmann::json json_data;
+    try
+    {
+        file >> json_data;
+    }
+    catch (...)
+    {
+        return false;
+    }
+    if (json_data.contains("rknn-model") && json_data["rknn-model"].is_object() &&
+        json_data["rknn-model"].contains("path") && json_data["rknn-model"]["path"].is_string())
+        this->model_path_ = json_data["rknn-model"]["path"].get<std::string>();
+    return !this->model_path_.empty();
+}
+
+bool vuprs::ServerCore::CheckUpdateToken(const nlohmann::json &params)
+{
+    if (!params.contains("token") || !params["token"].is_string())
+        return false;
+    const std::string token = params["token"].get<std::string>();
+    std::lock_guard<std::mutex> lock(this->mut_server_config_);
+    return !this->server_config_.update_token.empty() && token == this->server_config_.update_token;
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::GetArrayConfig()
+{
+    if (this->array_config_path_.empty())
+        return Error(net::ControlError::NOT_READY, "array config path missing");
+    std::ifstream file(this->array_config_path_);
+    if (!file.is_open())
+        return Error(net::ControlError::NOT_READY, "cannot open array config");
+    nlohmann::json json_data;
+    try
+    {
+        file >> json_data;
+    }
+    catch (...)
+    {
+        return Error(net::ControlError::INTERNAL, "invalid array config json");
+    }
+    auto result = Ok();
+    result.params["array_config"] = json_data;
+    return result;
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::SetArrayConfig(const nlohmann::json &params)
+{
+    if (this->array_config_path_.empty())
+        return Error(net::ControlError::NOT_READY, "array config path missing");
+    if (!params.contains("array_config") || !params["array_config"].is_object())
+        return Error(net::ControlError::INVALID_PARAMS, "missing array_config object");
+    const nlohmann::json array_config = params["array_config"];
+    const std::string temp_path = this->array_config_path_ + ".tmp";
+    {
+        std::ofstream file(temp_path, std::ios::trunc);
+        if (!file.is_open())
+            return Error(net::ControlError::INTERNAL, "cannot write array config temp file");
+        file << array_config.dump(4) << "\n";
+        file.close();
+        if (!file)
+        {
+            std::remove(temp_path.c_str());
+            return Error(net::ControlError::INTERNAL, "failed to write array config temp file");
+        }
+    }
+    try
+    {
+        vuprs::BeamFormingArray validator;
+        if (!validator.LoadArrayFromJson(temp_path))
+        {
+            std::remove(temp_path.c_str());
+            return Error(net::ControlError::INVALID_PARAMS, "invalid array config");
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::remove(temp_path.c_str());
+        return Error(net::ControlError::INVALID_PARAMS, std::string("invalid array config: ") + e.what());
+    }
+    if (std::rename(temp_path.c_str(), this->array_config_path_.c_str()) != 0)
+    {
+        std::remove(temp_path.c_str());
+        return Error(net::ControlError::INTERNAL, "failed to replace array config");
+    }
+    auto result = Ok();
+    result.params["effective"] = "next_start";
+    return result;
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::SetFirConfig(const nlohmann::json &params)
+{
+    if (this->fir_config_path_.empty())
+        return Error(net::ControlError::NOT_READY, "fir config path missing");
+    const nlohmann::json *request = &params;
+    if (params.contains("fir_config"))
+    {
+        if (!params["fir_config"].is_object())
+            return Error(net::ControlError::INVALID_PARAMS, "fir_config must be an object");
+        request = &params["fir_config"];
+    }
+    uint64_t length = 0;
+    if (!GetU64(*request, "length", &length))
+        return Error(net::ControlError::INVALID_PARAMS, "invalid or missing length");
+    if (length > 0xFFFFFFFFULL)
+        return Error(net::ControlError::INVALID_PARAMS, "invalid fir length");
+
+    nlohmann::json config;
+    {
+        std::ifstream file(this->fir_config_path_);
+        if (!file.is_open())
+            return Error(net::ControlError::NOT_READY, "cannot open fir config");
+        try
+        {
+            file >> config;
+        }
+        catch (...)
+        {
+            return Error(net::ControlError::INTERNAL, "invalid fir config json");
+        }
+    }
+    if (!config.is_object())
+        return Error(net::ControlError::INTERNAL, "invalid fir config");
+    uint32_t minimum_length = 0;
+    uint32_t maximum_length = 0;
+    {
+        std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+        minimum_length = this->beamformer_.FIRMinimumLength();
+        maximum_length = this->beamformer_.FIRMaximumLength();
+    }
+    if (!vuprs::FIRCalculator::IsValidLength(static_cast<uint32_t>(length),
+                                             minimum_length,
+                                             maximum_length))
+        return Error(net::ControlError::INVALID_PARAMS,
+                     "invalid fir length: must be a power of two within [minimum-length, FIR_MAX_LEN]");
+
+    config["length"] = std::to_string(length);
+    config.erase("maximum-length");
+    const std::string temp_path = this->fir_config_path_ + ".tmp";
+    {
+        std::ofstream file(temp_path, std::ios::trunc);
+        if (!file.is_open())
+            return Error(net::ControlError::INTERNAL, "cannot write fir config temp file");
+        file << config.dump(4) << "\n";
+        file.close();
+        if (!file)
+        {
+            std::remove(temp_path.c_str());
+            return Error(net::ControlError::INTERNAL, "failed to write fir config temp file");
+        }
+    }
+    if (std::rename(temp_path.c_str(), this->fir_config_path_.c_str()) != 0)
+    {
+        std::remove(temp_path.c_str());
+        return Error(net::ControlError::INTERNAL, "failed to replace fir config");
+    }
+    auto result = Ok();
+    result.params["length"] = std::to_string(length);
+    result.params["effective"] = "next_start";
+    return result;
+}
+
+void vuprs::ServerCore::CloseModelUpload(bool remove_temp)
+{
+    if (this->model_upload_file_ != nullptr)
+    {
+        std::fclose(this->model_upload_file_);
+        this->model_upload_file_ = nullptr;
+    }
+    if (remove_temp && !this->model_upload_temp_path_.empty())
+        std::remove(this->model_upload_temp_path_.c_str());
+    this->model_upload_active_ = false;
+    this->model_upload_expected_size_ = 0;
+    this->model_upload_received_ = 0;
+    this->model_upload_sha256_.clear();
+    this->model_upload_temp_path_.clear();
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateBegin(const nlohmann::json &params)
+{
+    if (!this->CheckUpdateToken(params))
+        return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
+    uint64_t size = 0;
+    if (!GetU64(params, "size", &size) || size == 0)
+        return Error(net::ControlError::INVALID_PARAMS, "invalid model size");
+    if (!params.contains("sha256") || !params["sha256"].is_string())
+        return Error(net::ControlError::INVALID_PARAMS, "missing sha256");
+    const std::string sha256 = ToLower(params["sha256"].get<std::string>());
+    if (!IsSha256Hex(sha256))
+        return Error(net::ControlError::INVALID_PARAMS, "invalid sha256");
+    if (size > 256ULL * 1024ULL * 1024ULL)
+        return Error(net::ControlError::INVALID_PARAMS, "model too large");
+    if (this->update_manager_ && this->update_manager_->IsActive())
+        return Error(net::ControlError::UPDATING, "server update in progress");
+    if (this->model_path_.empty())
+        this->LoadModelPath();
+    if (this->model_path_.empty())
+        return Error(net::ControlError::NOT_READY, "model path is not configured");
+
+    std::lock_guard<std::mutex> lock(this->mut_model_);
+    if (this->model_upload_active_)
+        return Error(net::ControlError::BUSY, "model update already in progress");
+    const std::string temp_path = this->model_path_ + ".tmp";
+    FILE *file = std::fopen(temp_path.c_str(), "wb");
+    if (file == nullptr)
+        return Error(net::ControlError::INTERNAL, "cannot open model temp file: " + temp_path);
+    this->model_upload_file_ = file;
+    this->model_upload_active_ = true;
+    this->model_upload_expected_size_ = size;
+    this->model_upload_received_ = 0;
+    this->model_upload_sha256_ = sha256;
+    this->model_upload_temp_path_ = temp_path;
+    auto result = Ok();
+    result.params["restart_required"] = "1";
+    return result;
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateEnd(const nlohmann::json &params)
+{
+    if (!this->CheckUpdateToken(params))
+        return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
+    std::lock_guard<std::mutex> lock(this->mut_model_);
+    if (!this->model_upload_active_ || this->model_upload_file_ == nullptr)
+        return Error(net::ControlError::NOT_READY, "no active model upload");
+    std::fclose(this->model_upload_file_);
+    this->model_upload_file_ = nullptr;
+    if (this->model_upload_received_ != this->model_upload_expected_size_)
+    {
+        this->CloseModelUpload(true);
+        return Error(net::ControlError::INVALID_PARAMS, "model size mismatch");
+    }
+    std::string actual_sha;
+    if (!update::Sha256::HashFile(this->model_upload_temp_path_, &actual_sha) ||
+        actual_sha != this->model_upload_sha256_)
+    {
+        this->CloseModelUpload(true);
+        return Error(net::ControlError::INVALID_PARAMS, "model sha256 mismatch");
+    }
+    const std::string target_path = this->model_path_;
+    if (std::rename(this->model_upload_temp_path_.c_str(), target_path.c_str()) != 0)
+    {
+        this->CloseModelUpload(true);
+        return Error(net::ControlError::INTERNAL, "failed to replace model file");
+    }
+    this->model_upload_active_ = false;
+    this->model_upload_expected_size_ = 0;
+    this->model_upload_received_ = 0;
+    this->model_upload_sha256_.clear();
+    this->model_upload_temp_path_.clear();
+    auto result = Ok();
+    result.params["model_path"] = target_path;
+    result.params["restart_required"] = "1";
+    return result;
+}
+
+vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateAbort(const nlohmann::json &params)
+{
+    if (!this->CheckUpdateToken(params))
+        return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
+    std::lock_guard<std::mutex> lock(this->mut_model_);
+    this->CloseModelUpload(true);
+    return Ok();
+}
+
+bool vuprs::ServerCore::HandleBinaryData(uint16_t type,
+                                          const uint8_t *data,
+                                          size_t length,
+                                          std::string *error)
+{
+    if (type != static_cast<uint16_t>(net::MessageType::MODEL_DATA))
+    {
+        if (error)
+            *error = "unsupported binary data type";
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(this->mut_model_);
+    if (!this->model_upload_active_ || this->model_upload_file_ == nullptr)
+    {
+        if (error)
+            *error = "no active model upload";
+        return false;
+    }
+    if (length > 0 &&
+        (this->model_upload_received_ > this->model_upload_expected_size_ ||
+         length > this->model_upload_expected_size_ - this->model_upload_received_))
+    {
+        if (error)
+            *error = "model size exceeded";
+        return false;
+    }
+    if (length > 0 && std::fwrite(data, 1, length, this->model_upload_file_) != length)
+    {
+        if (error)
+            *error = "failed to write model chunk";
+        return false;
+    }
+    this->model_upload_received_ += length;
     return true;
 }
 
@@ -184,6 +581,13 @@ void vuprs::ServerCore::InitSystemConfigFiles(const vuprs::SystemConfigFiles &co
     {
         this->server_logger_ = vuprs::LogManager::getLogger("server", "log.txt", config.logger_configs.server_logger_dir);
         config_result &= this->LoadServerConfigFromJson(config.server_config_json);
+        this->array_config_path_ = config.bf_array_config_json;
+        this->fir_config_path_ = config.fir_config_json;
+        this->inference_config_path_ = config.inference_model_config_json;
+        this->LoadServerVersion();
+        this->LoadModelPath();
+        this->update_manager_ = std::make_shared<update::UpdateManager>(
+            ".", this->server_config_.update_token, this->server_config_.update_port, this->server_version_);
         {
             std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
             config_result &= this->beamformer_.InitHybridBeamformer(config.fpga_config_json,
@@ -313,11 +717,134 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
 {
     using vuprs::net::ControlError;
 
+    const bool update_active = this->update_manager_ && this->update_manager_->IsActive();
+    if (update_active)
+    {
+        const bool allowed = (cmd == "ack" || cmd == "get_status" || cmd == "update_status" ||
+                              cmd == "update_cancel" || cmd == "get_array_config");
+        if (!allowed)
+            return Error(ControlError::UPDATING, "update in progress");
+    }
+
+    if (cmd == "update_status")
+    {
+        auto result = Ok();
+        if (this->update_manager_)
+            result.params = this->update_manager_->StatusJson();
+        else
+        {
+            result.params["state"] = "idle";
+            result.params["current_version"] = this->server_version_;
+        }
+        return result;
+    }
+    if (cmd == "get_array_config")
+        return this->GetArrayConfig();
+    if (cmd == "set_array_config")
+        return this->SetArrayConfig(params);
+    if (cmd == "set_fir_config")
+        return this->SetFirConfig(params);
+    if (cmd == "model_update_begin")
+        return this->ModelUpdateBegin(params);
+    if (cmd == "model_update_end")
+        return this->ModelUpdateEnd(params);
+    if (cmd == "model_update_abort")
+        return this->ModelUpdateAbort(params);
+    if (cmd == "update_prepare")
+    {
+        if (!this->CheckUpdateToken(params))
+            return Error(ControlError::UNAUTHORIZED, "invalid update token");
+        if (!this->update_manager_)
+            return Error(ControlError::NOT_READY, "update manager unavailable");
+        {
+            std::lock_guard<std::mutex> lock(this->mut_model_);
+            if (this->model_upload_active_)
+                return Error(ControlError::BUSY, "model update in progress");
+        }
+        const bool resume_beamformer = this->resume_beamformer_on_cancel_.load();
+        this->resume_beamformer_on_cancel_.store(false);
+        bool was_running = false;
+        try
+        {
+            std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+            was_running = this->beamformer_.isRun();
+            if (!this->beamformer_.stop())
+                return Error(ControlError::INTERNAL, "failed to stop beamformer");
+        }
+        catch (const std::exception &e)
+        {
+            return Error(ControlError::INTERNAL, std::string("failed to stop beamformer: ") + e.what());
+        }
+        const bool should_resume = resume_beamformer || was_running;
+        std::string error;
+        if (!this->update_manager_->Prepare(params["token"].get<std::string>(), &error))
+        {
+            if (should_resume)
+            {
+                HybridBeamformerConfig config;
+                {
+                    std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
+                    config = this->bf_config_;
+                }
+                try
+                {
+                    std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+                    this->beamformer_.run(config);
+                }
+                catch (...)
+                {
+                }
+            }
+            return Error(ControlError::INTERNAL, error);
+        }
+        this->resume_beamformer_on_cancel_.store(should_resume);
+        auto result = Ok();
+        result.params["update_port"] = std::to_string(this->server_config_.update_port);
+        result.params["current_version"] = this->server_version_;
+        result.params["max_chunk_bytes"] = std::to_string(update::UpdateManager::CHUNK_SIZE);
+        return result;
+    }
+    if (cmd == "update_cancel")
+    {
+        if (!this->CheckUpdateToken(params))
+            return Error(ControlError::UNAUTHORIZED, "invalid update token");
+        if (!this->update_manager_)
+            return Error(ControlError::NOT_READY, "update manager unavailable");
+        std::string error;
+        if (!this->update_manager_->Cancel(params["token"].get<std::string>(), &error))
+            return Error(error == "unauthorized" ? ControlError::UNAUTHORIZED : ControlError::UPDATING, error);
+        const bool was_running = this->resume_beamformer_on_cancel_.exchange(false);
+        if (was_running)
+        {
+            HybridBeamformerConfig config;
+            {
+                std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
+                config = this->bf_config_;
+            }
+            try
+            {
+                std::string info;
+                std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+                if (!this->beamformer_.CheckConfigValid(config, &info))
+                    return Error(ControlError::INVALID_PARAMS, "update cancelled but beamformer config invalid: " + info);
+                if (!this->beamformer_.run(config))
+                    return Error(ControlError::NOT_READY, "update cancelled but failed to restart beamformer");
+            }
+            catch (const std::exception &e)
+            {
+                return Error(ControlError::INTERNAL, std::string("update cancelled but failed to restart beamformer: ") + e.what());
+            }
+        }
+        auto result = Ok();
+        result.params["state"] = "idle";
+        return result;
+    }
+
     if (cmd == "ack")
     {
         auto result = Ok();
         result.params["protocol_version"] = "1";
-        result.params["server_version"] = "vuprs-1";
+        result.params["server_version"] = this->server_version_;
         result.params["capabilities"] = nlohmann::json::object({{"bf", "1"}, {"scan", "1"}, {"inference", this->beamformer_.InferenceReady() ? "1" : "0"}});
         result.params["inference_tensor_length"] = std::to_string(this->beamformer_.InferenceTensorLength());
         result.params["inference_format"] = "q31";
@@ -336,6 +863,8 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         limits["dma_buffer_points"] = std::to_string(config.dma__buffer_points);
         limits["dma_buffer_count"] = std::to_string(config.dma__buffer_count);
         limits["fir_length"] = std::to_string(this->beamformer_.FIRLength());
+        limits["fir_min_length"] = std::to_string(this->beamformer_.FIRMinimumLength());
+        limits["fir_max_length"] = std::to_string(this->beamformer_.FIRMaximumLength());
         limits["inference_frame_time_ms"] = std::to_string(this->beamformer_.InferenceFrameTimeMs());
         limits["inference_enabled"] = this->beamformer_.InferenceReady() ? "1" : "0";
         limits["max_scan_points"] = std::to_string(MAX_SCANNING_POINTS_IN_HALF);
@@ -618,6 +1147,9 @@ vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, con
         result.params["inference_format"] = "q31";
         result.params["data_client"] = (this->publisher_ && this->publisher_->HasSession()) ? "1" : "0";
         result.params["protocol_version"] = "1";
+        result.params["server_version"] = this->server_version_;
+        if (this->update_manager_)
+            result.params["update_state"] = this->update_manager_->StatusJson()["state"];
         return result;
     }
     return Error(ControlError::UNKNOWN_COMMAND, "unknown command");

@@ -6,7 +6,7 @@
 #   3. install/start the VUPRS server service
 #
 # Usage:
-#   sudo bash ./setup_all.sh [options]
+#   sudo bash scripts/setup/setup_all.sh [options]
 #
 # Options:
 #   --iface <name>       Ethernet interface (default: eth0)
@@ -110,12 +110,12 @@ if [ "${BOARD_LAST}" -ge "${POOL_START_LAST}" ] && [ "${BOARD_LAST}" -le "${POOL
 fi
 
 if [ -z "${VUPRS_DIR:-}" ]; then
-    if [ -f "${SCRIPT_DIR}/run_server.sh" ] && [ -f "${SCRIPT_DIR}/server" ]; then
-        VUPRS_DIR="${SCRIPT_DIR}"
-    elif [ -f "${SCRIPT_DIR}/../vuprs/run_server.sh" ]; then
-        VUPRS_DIR="${SCRIPT_DIR}/../vuprs"
-    elif [ -f "$(pwd)/run_server.sh" ] && [ -f "$(pwd)/server" ]; then
+    if [ -f "${SCRIPT_DIR}/../../server" ] && [ -f "${SCRIPT_DIR}/../../xdma.ko" ]; then
+        VUPRS_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+    elif [ -f "$(pwd)/server" ] && [ -f "$(pwd)/xdma.ko" ]; then
         VUPRS_DIR="$(pwd)"
+    elif [ -f "$(pwd)/vuprs/server" ] && [ -f "$(pwd)/vuprs/xdma.ko" ]; then
+        VUPRS_DIR="$(pwd)/vuprs"
     else
         echo -e "${RED}Cannot find the vuprs runtime directory.${NC}"
         echo -e "${YELLOW}Run this script from inside vuprs/, or set VUPRS_DIR=/path/to/vuprs.${NC}"
@@ -124,7 +124,7 @@ if [ -z "${VUPRS_DIR:-}" ]; then
 fi
 VUPRS_DIR="$(cd "${VUPRS_DIR}" && pwd)"
 
-for file in run_server.sh server xdma.ko; do
+for file in server xdma.ko scripts/runtime/run_server.sh; do
     if [ ! -f "${VUPRS_DIR}/${file}" ]; then
         echo -e "${RED}Missing ${VUPRS_DIR}/${file}${NC}"
         exit 1

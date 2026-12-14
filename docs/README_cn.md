@@ -148,37 +148,37 @@ bash ./scripts/package_release.sh
 sudo bash ./scripts/prepare/create_run_dir.sh  # 生成 vuprs/ 运行目录
 # 将模型放到 vuprs/model/model.rknn
 cd vuprs/
-sudo bash ./setup_all.sh                       # 一键: 静态 IP + DHCP + 开机服务
+sudo bash ./scripts/setup/setup_all.sh         # 一键: 静态 IP + DHCP + 开机服务
 # 或手动启动:
-# sudo bash ./run_server.sh
+# sudo bash ./scripts/runtime/run_server.sh
 ```
 
-`create_run_dir.sh` 会在仓库根目录生成 `vuprs/`(已被 Git 忽略), 并把服务器, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和板端脚本打包进去. 模型路径由 `configs/rknn_config.json` 配置.
+`create_run_dir.sh` 会在仓库根目录生成 `vuprs/`(已被 Git 忽略), 并把服务器, `version.json`, `xdma.ko`, FFTW/RKNN 动态库, 配置文件和 `scripts/` 打包进去. 模型路径由 `configs/rknn_config.json` 配置.
 
-`setup_all.sh` 负责插线即用配置(静态 IP + dnsmasq DHCP + 开机服务); `build/scripts/` 也保留了各个独立板端脚本, 便于手动执行.
+`scripts/setup/setup_all.sh` 负责插线即用配置(静态 IP + dnsmasq DHCP + 开机服务); `build/scripts/` 也保留了分类后的板端脚本, 便于手动执行. 板端脚本位于 `vuprs/scripts/{runtime,setup,debug,update}/`.
 
 ## 配置
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
-| `server_config.json` | TCP 端口, 最大负载与队列长度 |
+| `configs/hardware/fpga_config.json` | FPGA 总线地址, DMA 与寄存器布局 |
+| `server_config.json` | TCP 端口, 最大负载, 队列长度, 升级端口与升级 token |
 | `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
-| `fir_config.json` | FIR 滤波器参数 |
+| `fir_config.json` | FIR 滤波器参数 (`length` 必须为 2 的幂, 可通过 `set_fir_config` 配置) |
 | `rknn_config.json` | 推理频率范围, 帧时长与模型路径 |
 | `hybrid_default_config.json` | 采样率, 目标指向, 声速, DMA 缓冲等默认参数 |
 | `logger_config.json` | 日志输出目录 |
 
 ## 网络协议
 
-服务器使用单 TCP 端口的帧式协议: JSON 控制命令, 以及波束形成结果, 扫描图与推理 tensor 的二进制数据流. 完整命令集, 错误码与负载格式见 [协议](protocol_cmd_cn.md).
+服务器使用帧式 TCP 协议: 默认 `8080` 端口提供 JSON 控制命令与波束形成/扫描/推理二进制数据流, 默认 `8081` 端口提供带 SHA-256 校验的服务器升级协议. 完整命令集, 错误码, 负载格式以及服务器升级/模型更新流程见 [协议](protocol_cmd_cn.md).
 
 ## FPGA 调试工具
 
 先加载 XDMA 驱动, 再使用 `fpga_tool` 读写 FPGA 寄存器与内存:
 
 ```bash
-sudo bash ./mount_xdma.sh
+sudo bash ./scripts/debug/mount_xdma.sh
 ```
 
 详细用法见 [FPGA 工具使用说明](ug-fpga-tool_cn.md).
@@ -187,6 +187,7 @@ sudo bash ./mount_xdma.sh
 
 - [构建与使用指南](build_and_usage_cn.md)
 - [构建流程](build_pipeline_cn.md) - 本地构建与 GitHub Release 流程.
+- [更新流程](update_flow_cn.md) - 服务器升级, 模型上传与阵列配置流程.
 - [网络协议](protocol_cmd_cn.md)
 - [FPGA 工具手册](ug-fpga-tool_cn.md)
 
