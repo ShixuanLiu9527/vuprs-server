@@ -5,7 +5,7 @@
 <b>English</b> &nbsp;|&nbsp; <a href="./protocol_cmd_cn.md">简体中文</a>
 
 > Protocol version: 1  
-> Transport: TCP, single port, little-endian  
+> Transport: TCP, control port 8080 + update port 8081, little-endian  
 > Implementation: `server/net/` (Asio 1.30.2, Standalone)  
 > Note: The legacy `[HEADER]/[TAILER]` polling protocol has been removed; this document is the only protocol.
 
@@ -17,6 +17,7 @@
 - The client sends control requests; the server returns control responses and actively pushes BF/scan/inference data.
 - There is no more `get_bf/get_scan` polling.
 - Control responses are sent before data frames; there is only one writer at any time, so frames never interleave.
+- Server binary updates use a separate TCP port (default `8081`) with the same 40-byte frame format; see sections 11-13.
 
 ## 2. Frame Format
 
@@ -29,7 +30,7 @@
 | 12 | 4 | `payload_bytes` | payload length, max 8 MB (configurable) |
 | 16 | 4 | `request_id` | pairs control requests/responses; 0 for data frames |
 | 20 | 4 | `reserved` | 0 |
-| 24 | 8 | `sequence` | data frame sequence number; 0 for control frames |
+| 24 | 8 | `sequence` | data frame sequence number; 0 for control frames; for `UPDATE_CHUNK` it carries the file byte offset |
 | 32 | 8 | `timestamp_ns` | server send time (UTC nanoseconds) |
 
 Both the server and the client first read a full 40 bytes, then read the payload according to `payload_bytes`; no tail marker is searched for.
@@ -43,8 +44,15 @@ Both the server and the client first read a full 40 bytes, then read the payload
 | `0x0003` | `BF_DATA` | server → client | binary |
 | `0x0004` | `SCAN_DATA` | server → client | binary |
 | `0x0005` | `INFERENCE_DATA` | server → client | binary |
+| `0x0006` | `MODEL_DATA` | client → server (8080) | binary model chunk |
+| `0x0010` | `UPDATE_HELLO` | client → server (8081) | JSON |
+| `0x0011` | `UPDATE_READY` | server → client (8081) | JSON |
+| `0x0012` | `UPDATE_CHUNK` | client → server (8081) | binary, `sequence` = file offset |
+| `0x0013` | `UPDATE_ACK` | server → client (8081) | JSON |
+| `0x0014` | `UPDATE_FINISH` | client → server (8081) | JSON |
+| `0x0015` | `UPDATE_RESULT` | server → client (8081) | JSON |
 
-The connection is closed when the magic/version is wrong, the type is unknown, the direction is wrong, or the payload exceeds the limit.
+The connection is closed when the magic/version is wrong, the type is unknown, the direction is wrong, or the payload exceeds the limit. `MODEL_DATA` is only accepted on the control port; `UPDATE_*` messages are only used on the update port.
 
 ## 4. Control Protocol
 
@@ -71,6 +79,8 @@ Error codes:
 | 4 | Device/algorithm not ready |
 | 5 | Busy (control queue full) |
 | 6 | Internal error |
+| 7 | Unauthorized (invalid update token) |
+| 8 | Update in progress |
 
 Commands:
 
@@ -88,10 +98,22 @@ Commands:
 | `enable_scan` | `{"points":"70","alt_min":"15.0","algorithm":"mvdr_dl"}` | enable scanning and push scan frames |
 | `disable_scan` | `{}` | disable scanning |
 | `get_status` | `{}` | running/connection/inference/scan status, inference tensor length |
+| `get_array_config` | `{}` | return the saved `array_config.json` as `params.array_config` |
+| `set_array_config` | `{"array_config":{...}}` | validate and persist `configs/array_config.json`; takes effect on next server start |
+| `update_prepare` | `{"token":"..."}` | stop signal processing and enter the update state; returns `update_port`, `current_version`, `max_chunk_bytes` |
+| `update_cancel` | `{"token":"..."}` | cancel a pending update (not allowed while applying) |
+| `update_status` | `{}` | return update `state`, `from_version`, `to_version`, `message`, `updated_at`, `current_version` |
+| `model_update_begin` | `{"token":"...","size":"...","sha256":"..."}` | start a model file upload; returns `restart_required` |
+| `model_update_end` | `{"token":"..."}` | verify size/SHA-256 and replace the model file; returns `model_path`, `restart_required` |
+| `model_update_abort` | `{"token":"..."}` | abort the model upload and remove the temporary file |
 
 All numeric parameters still use JSON strings. `enable_scan` accepts an optional `algorithm` (`"mvdr_dl"` by default, or `"cbf"`). MVDR-DL falls back to CBF per bin when the loaded solve fails. `get_status` reports the active value as `scan_algorithm`.
 
 The `params` of `ack` and `get_status` return `inference_tensor_length` (element count, `0` when not ready) and `inference_format` (`"q31"`). Clients should query this length before receiving inference data.
+
+`ack.server_version` is read from `vuprs/version.json` (`version`). `get_status` also returns `server_version` and `update_state`.
+
+Update and model update commands require `params.token` to match `update-token` in `configs/server_config.json`; an empty token disables updates. A missing or wrong token returns error `7`. While an update is active (`prepared`, `receiving`, `verifying` or `applying`), only `ack`, `get_status`, `update_status`, `update_cancel` and `get_array_config` are accepted; other commands return error `8`.
 
 `ping` is the client heartbeat. It is answered immediately on the network thread, not queued behind `start/stop` or other control work, with a response such as:
 
@@ -173,6 +195,10 @@ server/net/session.h/.cpp          # single-connection read/write, priority writ
 server/net/frame_publisher.h/.cpp  # thread-safe bridge from DSP/scan/inference threads to Session
 server/net/asio_server.h/.cpp      # single-port acceptor, io_context, lifecycle
 server/server_core.h/.cpp          # algorithm/configuration/command execution, publishes BF/scan/inference frames
+server/update/update_server.h/.cpp # update upload protocol server (port 8081)
+server/update/update_manager.h/.cpp # update state, staging, verification/apply launcher
+server/update/sha256.h/.cpp        # SHA-256 for model upload verification
+scripts/runtime/update/apply_update.sh # independent updater (verify, replace, restart, rollback)
 server/test/mock_control_service.h  # mock control service
 server/test/mock_server.cpp         # board-less mock server
 server/test/net_tests.cpp           # frame encode/decode + loopback control/data tests
@@ -190,6 +216,138 @@ ctest --test-dir build -R vuprs_net_tests --output-on-failure
 ```
 
 The mock server supports control commands and synthetic BF/scan data, does not depend on FPGA/RKNN, and can run on Windows/Linux hosts, which facilitates client integration testing.
+
+## 11. Server Update Protocol (port 8081)
+
+Server updates are sent by the client to a separate TCP port (default `8081`,
+configured by `update-port` in `configs/server_config.json`). Frames use the
+same 40-byte header format as the control port.
+
+The client must first call `update_prepare` on port `8080` with the static
+token. That command stops all signal processing (beamformer threads, scan,
+inference, FPGA ADC/FIR/CBUF/DMA/predelay) and puts the server into the
+`prepared` state.
+
+### 11.1 Messages
+
+| Message | Direction | Payload |
+| :--- | :--- | :--- |
+| `UPDATE_HELLO` | client → server | JSON `{"token":"...","size":"<bytes>","sha256":"<64 hex>"}` |
+| `UPDATE_READY` | server → client | JSON `{"ok":true,"resume_offset":"<n>","chunk_size":"<n>"}` or `{"ok":false,"error":"...","info":"..."}` |
+| `UPDATE_CHUNK` | client → server | binary chunk; `header.sequence` is the byte offset in the package |
+| `UPDATE_ACK` | server → client | JSON `{"ok":true,"received":"<n>"}` or `{"ok":false,"error":"...","info":"..."}` |
+| `UPDATE_FINISH` | client → server | JSON `{}` |
+| `UPDATE_RESULT` | server → client | JSON `{"ok":true,"state":"applying","info":"..."}` or `{"ok":false,"state":"failed","error":"...","info":"..."}` |
+
+Chunk offsets must equal the number of bytes already received; chunks must not
+exceed the announced package size or the frame payload limit. The server
+advertises a suggested `chunk_size` of 1 MB.
+
+If the connection is interrupted during upload, reconnect to port `8081` and
+send the same `UPDATE_HELLO`; when `sha256` and `size` match the staged file,
+`UPDATE_READY.resume_offset` returns the bytes already received.
+
+### 11.2 Verification and installation
+
+On `UPDATE_FINISH` the server verifies:
+
+- SHA-256 of the received tarball matches the `sha256` from `UPDATE_HELLO`;
+- the tarball contains only `vuprs/` paths and includes `vuprs/server` and
+  `vuprs/version.json`;
+- `version.json` has valid `version`, `min_version`, `arch` (`aarch64`) and
+  `kernel_vermagic`;
+- `kernel_vermagic` matches the installed server when known;
+- all config files under `vuprs/configs/` except `array_config.json` equal the
+  installed files; for `server_config.json`, the `update-token` and
+  `update-port` fields are ignored. Any other config difference rejects both
+  upgrades and downgrades (hardware configuration differs);
+- for a downgrade (`target.version < current.version`),
+  `target.version >= current.min_version`.
+
+On success the server launches the independent updater
+(`vuprs/scripts/update/apply_update.sh`) and returns
+`UPDATE_RESULT {"ok":true,"state":"applying"}`; the response is followed by
+the connection closing and the server restarting. The client should reconnect
+to port `8080` and query `update_status`.
+
+On failure the server returns `UPDATE_RESULT {"ok":false,"state":"failed",...}`
+and remains running in the update state; the client can call `update_cancel`
+on port `8080` (or fix/re-send after `update_prepare`).
+
+The updater:
+
+- replaces only `vuprs/server` and `vuprs/version.json`; configs, model,
+  `xdma.ko`, `fftw3` and `rknpu2` are not replaced;
+- stops the running server (systemd service if active, otherwise the PID file
+  `/run/vuprs.pid` or matching server process);
+- backs up the current `server` and `version.json`, atomically replaces them,
+  starts the server and waits for the health check;
+- rolls back to the backup and restarts the old server if the new server does
+  not become healthy;
+- records the result in `vuprs/update_state.json`.
+
+`update_status` states: `idle`, `prepared`, `receiving`, `verifying`,
+`applying`, `success`, `failed`, `rolled_back`.
+
+### 11.3 `vuprs/version.json`
+
+```json
+{
+    "name": "vuprs-server",
+    "version": "1.0.0",
+    "min_version": "1.0.0",
+    "arch": "aarch64",
+    "protocol_version": 1,
+    "kernel_vermagic": "4.19.232 SMP mod_unload aarch64"
+}
+```
+
+`min_version` is the lowest version the installed release allows downgrading
+to. Upgrades are allowed when the target version is newer; downgrades require
+`target.version >= installed min_version`.
+
+### 11.4 Authentication and integrity
+
+Authentication is a static token from `server_config.json` (`update-token`).
+The shipped config uses the default token `vuprs-update`; change it on the
+board and in the client before deployment. Integrity is SHA-256 only; no
+encryption or package signature is used. The client supplies the expected
+SHA-256 (from the release `SHA256SUMS.txt`).
+
+## 12. Model Update (port 8080)
+
+Model files are updated through control commands and binary `MODEL_DATA`
+frames on the control port, independently of server updates. All model
+commands require `params.token`.
+
+1. Send `model_update_begin` with
+   `{"token":"...","size":"<bytes>","sha256":"<64 hex>"}`. The server opens a
+   temporary file next to the configured model path
+   (`configs/rknn_config.json` → `rknn-model.path`). Response includes
+   `"restart_required":"1"`.
+2. Send one or more `MODEL_DATA` frames (`0x0006`, payload is raw file bytes)
+   on the same connection. Total bytes must equal `size`. A rejected chunk
+   closes the connection.
+3. Send `model_update_end` with `{"token":"..."}`. The server verifies the
+   received size and SHA-256, atomically replaces the model file and returns
+   `{"model_path":"...","restart_required":"1"}`.
+4. `model_update_abort` removes the temporary file and cancels an active
+   upload.
+
+The new model takes effect after the server restarts.
+
+## 13. Array Configuration Commands
+
+`array_config.json` is persisted on the board and is excluded from update
+compatibility checks.
+
+- `get_array_config` returns the current saved file in
+  `params.array_config` (same JSON schema as `configs/array_config.json`).
+- `set_array_config` accepts `params.array_config` with the full JSON object,
+  validates the array geometry with the same rules as startup, and atomically
+  writes `configs/array_config.json`. The running beamformer is not restarted;
+  the result contains `"effective":"next_start"`, and the new geometry takes
+  effect on the next server start.
 
 ---
 

@@ -20,13 +20,15 @@ scripts/
 ├── prepare/
 │   ├── copy_board_scripts.sh   # 拷贝运行时脚本
 │   └── create_run_dir.sh       # 生成 vuprs/ 运行目录
-├── runtime/                    # 需要拷贝到板端的脚本
-│   ├── run_server.sh
-│   ├── setup_all.sh
-│   ├── net_config.sh
-│   ├── setup_dhcp.sh
-│   ├── install_server_service.sh
-│   └── mount_xdma.sh
+├── runtime/                    # 拷贝到 vuprs/scripts/ 的板端脚本树
+│   ├── runtime/run_server.sh
+│   ├── setup/
+│   │   ├── setup_all.sh
+│   │   ├── net_config.sh
+│   │   ├── setup_dhcp.sh
+│   │   └── install_server_service.sh
+│   ├── debug/mount_xdma.sh
+│   └── update/apply_update.sh
 ├── package_release.sh          # 生成发布 tar 包
 └── verify_release.sh           # 发布前检查
 ```
@@ -36,8 +38,8 @@ scripts/
 | `scripts/build/build_xdma.sh` | 使用目标内核源码树编译/清理 XDMA 内核模块, 仅本地使用. | `build.sh` |
 | `scripts/build/build_server.sh` | 用 CMake 交叉编译 `server` 与 `fpga_tool`, 支持 `--clean`. | `build.sh`, `package_release.sh` |
 | `scripts/prepare/create_run_dir.sh` | 从构建产物生成 `vuprs/` 运行目录. | `build.sh`, `package_release.sh` |
-| `scripts/prepare/copy_board_scripts.sh` | 把 `scripts/runtime/` 下的脚本拷贝到指定目录. | `build.sh`, `create_run_dir.sh` |
-| `scripts/runtime/*.sh` | 板端运行脚本, 构建时只拷贝, 不执行. | `copy_board_scripts.sh` |
+| `scripts/prepare/copy_board_scripts.sh` | 把 `scripts/runtime/` 脚本树拷贝到指定目录. | `build.sh`, `create_run_dir.sh` |
+| `scripts/runtime/` | 板端脚本树 (`runtime/`, `setup/`, `debug/`, `update/`), 构建时只拷贝, 不执行. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | 编译并打包 aarch64 发布 tar 包. | GitHub workflows, 也可手动执行 |
 | `scripts/verify_release.sh` | 检查 tag, 工程版本, 发布说明与预编译模块. | Release workflow, `release.sh` |
 | `release.sh` | 创建并推送附注 tag. | 开发者 |
@@ -88,7 +90,7 @@ build.sh --all
 │       ├── 创建 vuprs/{configs,fftw3,rknpu2,model}
 │       ├── 拷贝 xdma.ko, server, FFTW/RKNN 动态库与 configs
 │       ├── scripts/prepare/copy_board_scripts.sh
-│       │   --source scripts/runtime --output vuprs/
+│       │   --source scripts/runtime --output vuprs/scripts/
 │       └── 若挂载 /mnt/hgfs/share-win, 再拷贝 vuprs/ 与 fpga_tool
 │
 └── copy_board_scripts()

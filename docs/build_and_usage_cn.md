@@ -75,18 +75,25 @@ sudo bash ./scripts/prepare/create_run_dir.sh
 
 ```text
 vuprs/
-├── run_server.sh             # 启动脚本
-├── setup_all.sh              # 一键配置静态 IP + DHCP + 开机服务
-├── net_config.sh             # 静态 IP 配置
-├── setup_dhcp.sh             # dnsmasq DHCP 配置
-├── install_server_service.sh # 服务器开机服务安装
-├── mount_xdma.sh             # XDMA 驱动挂载(调试用)
 ├── server                    # 服务器
+├── version.json              # 发布版本, min_version, 架构, 内核 vermagic
 ├── xdma.ko                   # XDMA 驱动
 ├── configs/                  # 7 个 JSON 配置
 ├── fftw3/                    # FFTW 动态库
 ├── rknpu2/                   # RKNN Runtime 动态库
-└── model/                    # 推理模型目录
+├── model/                    # 推理模型目录
+└── scripts/
+    ├── runtime/
+    │   └── run_server.sh     # 启动脚本
+    ├── setup/
+    │   ├── setup_all.sh      # 一键配置静态 IP + DHCP + 开机服务
+    │   ├── net_config.sh     # 静态 IP 配置
+    │   ├── setup_dhcp.sh     # dnsmasq DHCP 配置
+    │   └── install_server_service.sh # 服务器开机服务安装
+    ├── debug/
+    │   └── mount_xdma.sh     # XDMA 驱动挂载(调试用)
+    └── update/
+        └── apply_update.sh   # 独立服务器升级脚本
 ```
 
 将 RKNN 模型放到 `vuprs/model/model.rknn`(或修改 `configs/rknn_config.json` 中的 `rknn-model.path`).
@@ -95,7 +102,7 @@ vuprs/
 
 ## 6. 配置板端网络(可选)
 
-编辑 [`scripts/runtime/net_config.sh`](../scripts/runtime/net_config.sh) 中的网络参数. 直连默认值:
+编辑 [`scripts/runtime/setup/net_config.sh`](../scripts/runtime/setup/net_config.sh) 中的网络参数. 直连默认值:
 
 ```shell
 INTERFACE="eth0"
@@ -108,7 +115,7 @@ DNS=""
 在板端 `vuprs/` 目录执行:
 
 ```bash
-sudo bash ./net_config.sh
+sudo bash ./scripts/setup/net_config.sh
 ```
 
 脚本会把原配置备份为 `/etc/network/interfaces.bak_vuprs`. 直连时 `GATEWAY`/`DNS` 留空, 脚本不会写入对应行.
@@ -124,7 +131,7 @@ sudo bash ./net_config.sh
 **一键完成(推荐)**, 在 `vuprs/` 运行目录下执行:
 
 ```bash
-sudo bash ./setup_all.sh
+sudo bash ./scripts/setup/setup_all.sh
 ```
 
 它会依次完成: 设置板子静态 IP(默认 `192.168.50.10/24`)→ 配置并启动 dnsmasq DHCP → 安装并启动 `vuprs-server.service`.
@@ -133,27 +140,27 @@ sudo bash ./setup_all.sh
 
 ```bash
 # 自定义网卡/IP(DHCP 池默认使用同一 /24 的 .100-.200)
-sudo bash ./setup_all.sh --iface eth0 --ip 192.168.50.10
+sudo bash ./scripts/setup/setup_all.sh --iface eth0 --ip 192.168.50.10
 
 # 只安装/设置, 不立即启动服务器
-sudo bash ./setup_all.sh --no-start
+sudo bash ./scripts/setup/setup_all.sh --no-start
 
 # 查看帮助
-sudo bash ./setup_all.sh --help
+sudo bash ./scripts/setup/setup_all.sh --help
 ```
 
 也可以按下面的步骤手动执行(与 `setup_all.sh` 等价):
 
 ```bash
 # 1. 设置板子静态 IP(默认 192.168.50.10/24)
-sudo bash ./net_config.sh
+sudo bash ./scripts/setup/net_config.sh
 
 # 2. 安装并启动 DHCP 服务(只监听 eth0, 地址池 .100-.200)
-sudo bash ./setup_dhcp.sh
+sudo bash ./scripts/setup/setup_dhcp.sh
 
 # 3. 安装服务器开机自启服务
 #    --start 表示安装后立即启动; 不加则只 enable, 开机后自动启动
-sudo bash ./install_server_service.sh "$(pwd)" --start
+sudo bash ./scripts/setup/install_server_service.sh "$(pwd)" --start
 ```
 
 脚本会生成:
@@ -194,10 +201,10 @@ Test-NetConnection 192.168.50.10 -Port 8080
 
 注意:
 
-- `run_server.sh` 和 `vuprs-server.service` 二选一, 不要同时启动, 否则 8080 端口冲突;
-- 如果板子实际使用 NetworkManager/networkd, `net_config.sh` 可能不生效, 请改用对应网络配置(见 README 网络说明), DHCP 仍可用 `setup_dhcp.sh` 的独立 dnsmasq 服务;
+- `scripts/runtime/run_server.sh` 和 `vuprs-server.service` 二选一, 不要同时启动, 否则 8080 端口冲突;
+- 如果板子实际使用 NetworkManager/networkd, `scripts/setup/net_config.sh` 可能不生效, 请改用对应网络配置(见 README 网络说明), DHCP 仍可用 `scripts/setup/setup_dhcp.sh` 的独立 dnsmasq 服务;
 - 如果启动失败, 查看 `journalctl -u vuprs-dhcp -n 50` 或 `journalctl -u vuprs-server -n 50`;
-- 若修改板子 IP 或地址池, 优先使用 `setup_all.sh --ip/--pool-start/--pool-end`; 手动执行脚本时, 需同时修改 `net_config.sh` 和 `setup_dhcp.sh` 顶部的变量.
+- 若修改板子 IP 或地址池, 优先使用 `scripts/setup/setup_all.sh --ip/--pool-start/--pool-end`; 手动执行脚本时, 需同时修改 `scripts/setup/net_config.sh` 和 `scripts/setup/setup_dhcp.sh` 顶部的变量.
 
 ## 7. 启动服务器
 
@@ -205,7 +212,7 @@ Test-NetConnection 192.168.50.10 -Port 8080
 
 ```bash
 cd vuprs/
-sudo bash ./run_server.sh
+sudo bash ./scripts/runtime/run_server.sh
 ```
 
 启动脚本会:
@@ -250,7 +257,7 @@ ctest --test-dir build -R vuprs_net_tests --output-on-failure
 先加载 XDMA 驱动, 再运行 `fpga_tool`:
 
 ```bash
-sudo bash ./mount_xdma.sh
+sudo bash ./scripts/debug/mount_xdma.sh
 ./build/tools/fpga-cli/fpga_tool
 ```
 
@@ -260,9 +267,9 @@ sudo bash ./mount_xdma.sh
 
 - **`build.sh` 报内核路径错误**: 确认 `XDMA_KERNEL_DIR` 指向已配置, 已编译的目标内核源码树.
 - **驱动加载失败**: 确认以 root 执行, 且 PCIe 设备已被系统识别; 可先执行 `rmmod xdma` 再重试.
-- **启动时找不到动态库**: 确认 `vuprs/fftw3/` 与 `vuprs/rknpu2/` 存在; `run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
+- **启动时找不到动态库**: 确认 `vuprs/fftw3/` 与 `vuprs/rknpu2/` 存在; `scripts/runtime/run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
 - **推理始终未启动**: 检查 `configs/rknn_config.json` 中的模型路径, 以及 DMA buffer 长度是否足够容纳一帧推理数据.
-- **配置文件路径**: `run_server.sh` 默认使用当前目录下的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
+- **配置文件路径**: `scripts/runtime/run_server.sh` 会根据脚本位置定位 `vuprs/` 根目录并使用其中的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
 
 ## 12. GitHub 自动发布
 

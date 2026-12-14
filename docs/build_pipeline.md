@@ -21,13 +21,15 @@ scripts/
 ├── prepare/
 │   ├── copy_board_scripts.sh   # copy the runtime scripts
 │   └── create_run_dir.sh       # generate the vuprs/ runtime directory
-├── runtime/                    # scripts copied to the board
-│   ├── run_server.sh
-│   ├── setup_all.sh
-│   ├── net_config.sh
-│   ├── setup_dhcp.sh
-│   ├── install_server_service.sh
-│   └── mount_xdma.sh
+├── runtime/                    # scripts tree copied to vuprs/scripts/
+│   ├── runtime/run_server.sh
+│   ├── setup/
+│   │   ├── setup_all.sh
+│   │   ├── net_config.sh
+│   │   ├── setup_dhcp.sh
+│   │   └── install_server_service.sh
+│   ├── debug/mount_xdma.sh
+│   └── update/apply_update.sh
 ├── package_release.sh          # build the release tarball
 └── verify_release.sh           # release preflight checks
 ```
@@ -37,8 +39,8 @@ scripts/
 | `scripts/build/build_xdma.sh` | Compile or clean the XDMA kernel module against the target kernel tree. Local only. | `build.sh` |
 | `scripts/build/build_server.sh` | Cross-compile `server` and `fpga_tool` with CMake. Also supports `--clean`. | `build.sh`, `package_release.sh` |
 | `scripts/prepare/create_run_dir.sh` | Generate the `vuprs/` runtime directory from build outputs. | `build.sh`, `package_release.sh` |
-| `scripts/prepare/copy_board_scripts.sh` | Copy the scripts from `scripts/runtime/` to an output directory. | `build.sh`, `create_run_dir.sh` |
-| `scripts/runtime/*.sh` | Board-side runtime scripts. They are copied, not executed, during a build. | `copy_board_scripts.sh` |
+| `scripts/prepare/copy_board_scripts.sh` | Copy the `scripts/runtime/` tree to an output directory. | `build.sh`, `create_run_dir.sh` |
+| `scripts/runtime/` | Board-side scripts tree (`runtime/`, `setup/`, `debug/`, `update/`). Copied, not executed, during a build. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | Build and package the aarch64 release tarball. | GitHub workflows, or manually |
 | `scripts/verify_release.sh` | Check tag, project version, release notes and the prebuilt module. | Release workflow, `release.sh` |
 | `release.sh` | Create and push an annotated release tag. | Developer |
@@ -89,7 +91,7 @@ build.sh --all
 │       ├── create vuprs/{configs,fftw3,rknpu2,model}
 │       ├── copy xdma.ko, server, FFTW/RKNN libraries and configs
 │       ├── scripts/prepare/copy_board_scripts.sh
-│       │   --source scripts/runtime --output vuprs/
+│       │   --source scripts/runtime --output vuprs/scripts/
 │       └── if /mnt/hgfs/share-win is mounted, copy vuprs/ and fpga_tool there
 │
 └── copy_board_scripts()
