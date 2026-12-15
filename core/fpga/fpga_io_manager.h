@@ -29,9 +29,9 @@
 #endif
 
 #define __AXI_LITE_DEVICE_COUNT__ 6U                                           /* must equal to AXI-Lite device number */
-#define __XDMA_AXI_LITE_MMAP_SIZE__ (__AXI_LITE_DEVICE_COUNT__ * 64U * 1024UL) /* N * 64 kB address in VUPRS FPGA AXI-Lite bus address space */
+#define __XDMA_AXI_LITE_MMAP_SIZE__ (__AXI_LITE_DEVICE_COUNT__ * 64U * 1024UL) /* N * 64 kB address in BeamEdge FPGA AXI-Lite bus address space */
 
-namespace vuprs
+namespace beamedge
 {
     /**
      * @brief Base class for IOManager.

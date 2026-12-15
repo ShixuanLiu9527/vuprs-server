@@ -3,7 +3,7 @@
 `xdma.ko` is the precompiled aarch64 XDMA driver used by
 `scripts/package_release.sh` and the GitHub release workflow. The workflow
 deliberately does not compile kernel modules; it copies this file into
-`vuprs/xdma.ko`.
+`beamedge/xdma.ko`.
 
 The local root `build.sh` still compiles the module from `pcie/xdma` against
 the configured target kernel tree and writes it to `build/xdma/xdma.ko`.

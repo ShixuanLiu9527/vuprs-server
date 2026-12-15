@@ -30,7 +30,7 @@ BAND_WASH = "#f4f7fb"
 
 # Sequential blue ramp (100 -> 700) from the reference palette.
 SEQUENTIAL_BLUE = LinearSegmentedColormap.from_list(
-    "vuprs_blue",
+    "beamedge_blue",
     ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"],
 )
 

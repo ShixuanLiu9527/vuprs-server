@@ -3,7 +3,7 @@
 
 #include "fpga/fpga_module_template.h"
 
-namespace vuprs
+namespace beamedge
 {
     class FPGA_Memory__DDR : public FPGAMemoryTemplate
     {

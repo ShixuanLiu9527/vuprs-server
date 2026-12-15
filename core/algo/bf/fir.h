@@ -9,7 +9,7 @@
 #include "algo/dsp/dsp.h"
 #include "misc/mt.h"
 
-namespace vuprs
+namespace beamedge
 {
     /** @brief Raised-cosine bandpass transition width in DFT bins. */
     constexpr int FIR_BANDPASS_TRANSITION_BINS = 40;

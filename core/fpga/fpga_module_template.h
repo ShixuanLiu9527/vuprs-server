@@ -22,7 +22,7 @@
 #define FPGA_CLEAR_REG_BIT(REG, BIT) ((uint32_t)((REG) & ~(1U << (BIT))))
 #define FPGA_SET_REG_BIT(REG, BIT) ((uint32_t)((REG) | (1U << (BIT))))
 
-namespace vuprs
+namespace beamedge
 {
     enum class FPGABus
     {

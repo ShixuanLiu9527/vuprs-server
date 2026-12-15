@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Usage:
-#   sudo bash scripts/setup/install_server_service.sh [vuprs_dir] [--start]
+#   sudo bash scripts/setup/install_server_service.sh [beamedge_dir] [--start]
 #
-# vuprs_dir defaults to the current directory when it contains server and
-# xdma.ko, otherwise to ./vuprs or the vuprs root above this script.
+# beamedge_dir defaults to the current directory when it contains server and
+# xdma.ko, otherwise to ./beamedge or the beamedge root above this script.
 
 RED='\033[1;31m'
 GREEN='\033[1;32m'
@@ -12,14 +12,14 @@ YELLOW='\033[1;33m'
 BLUE='\033[1;34m'
 NC='\033[0m'  # No Color
 
-SERVICE_FILE="/etc/systemd/system/vuprs-server.service"
+SERVICE_FILE="/etc/systemd/system/beamedge-server.service"
 START_NOW=0
-VUPRS_DIR=""
+BEAMEDGE_DIR=""
 
 for arg in "$@"; do
     case "${arg}" in
         --start) START_NOW=1 ;;
-        *) VUPRS_DIR="${arg}" ;;
+        *) BEAMEDGE_DIR="${arg}" ;;
     esac
 done
 
@@ -30,54 +30,54 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-if [ -z "${VUPRS_DIR}" ]; then
+if [ -z "${BEAMEDGE_DIR}" ]; then
     if [ -f "./server" ] && [ -f "./xdma.ko" ]; then
-        VUPRS_DIR="$(pwd)"
-    elif [ -f "./vuprs/server" ] && [ -f "./vuprs/xdma.ko" ]; then
-        VUPRS_DIR="$(pwd)/vuprs"
+        BEAMEDGE_DIR="$(pwd)"
+    elif [ -f "./beamedge/server" ] && [ -f "./beamedge/xdma.ko" ]; then
+        BEAMEDGE_DIR="$(pwd)/beamedge"
     elif [ -f "${SCRIPT_DIR}/../../server" ] && [ -f "${SCRIPT_DIR}/../../xdma.ko" ]; then
-        VUPRS_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+        BEAMEDGE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
     else
-        echo -e "${RED}Cannot find the vuprs runtime directory.${NC}"
-        echo -e "${YELLOW}Usage: sudo bash ${0} /path/to/vuprs [--start]${NC}"
+        echo -e "${RED}Cannot find the beamedge runtime directory.${NC}"
+        echo -e "${YELLOW}Usage: sudo bash ${0} /path/to/beamedge [--start]${NC}"
         exit 1
     fi
 fi
 
-VUPRS_DIR="$(cd "${VUPRS_DIR}" && pwd)" || {
-    echo -e "${RED}Invalid vuprs directory.${NC}"
+BEAMEDGE_DIR="$(cd "${BEAMEDGE_DIR}" && pwd)" || {
+    echo -e "${RED}Invalid beamedge directory.${NC}"
     exit 1
 }
 
 for file in server xdma.ko scripts/runtime/run_server.sh; do
-    if [ ! -f "${VUPRS_DIR}/${file}" ]; then
-        echo -e "${RED}Missing ${VUPRS_DIR}/${file}${NC}"
+    if [ ! -f "${BEAMEDGE_DIR}/${file}" ]; then
+        echo -e "${RED}Missing ${BEAMEDGE_DIR}/${file}${NC}"
         exit 1
     fi
 done
 for dir in configs fftw3 rknpu2; do
-    if [ ! -d "${VUPRS_DIR}/${dir}" ]; then
-        echo -e "${RED}Missing ${VUPRS_DIR}/${dir}${NC}"
+    if [ ! -d "${BEAMEDGE_DIR}/${dir}" ]; then
+        echo -e "${RED}Missing ${BEAMEDGE_DIR}/${dir}${NC}"
         exit 1
     fi
 done
 
 if ! command -v systemctl >/dev/null 2>&1; then
     echo -e "${RED}systemctl not found; cannot install a systemd service.${NC}"
-    echo -e "${YELLOW}Start the server manually with: cd ${VUPRS_DIR} && sudo bash scripts/runtime/run_server.sh${NC}"
+    echo -e "${YELLOW}Start the server manually with: cd ${BEAMEDGE_DIR} && sudo bash scripts/runtime/run_server.sh${NC}"
     exit 1
 fi
 
 cat > "${SERVICE_FILE}" <<EOF
 [Unit]
-Description=VUPRS server
+Description=BeamEdge server
 After=network.target
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=${VUPRS_DIR}
-ExecStart=/bin/bash "${VUPRS_DIR}/scripts/runtime/run_server.sh"
+WorkingDirectory=${BEAMEDGE_DIR}
+ExecStart=/bin/bash "${BEAMEDGE_DIR}/scripts/runtime/run_server.sh"
 Restart=on-failure
 RestartSec=2
 
@@ -86,25 +86,25 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable vuprs-server.service
+systemctl enable beamedge-server.service
 
 echo -e "${GREEN}Installed ${SERVICE_FILE}${NC}"
-echo -e "  WorkingDirectory: ${BLUE}${VUPRS_DIR}${NC}"
+echo -e "  WorkingDirectory: ${BLUE}${BEAMEDGE_DIR}${NC}"
 
 if [ "${START_NOW}" -eq 1 ]; then
-    if systemctl restart vuprs-server.service; then
+    if systemctl restart beamedge-server.service; then
         sleep 1
-        if systemctl is-active --quiet vuprs-server.service; then
-            echo -e "${GREEN}vuprs-server.service is running.${NC}"
+        if systemctl is-active --quiet beamedge-server.service; then
+            echo -e "${GREEN}beamedge-server.service is running.${NC}"
         else
-            echo -e "${RED}Service failed to start. Check: journalctl -u vuprs-server -n 50${NC}"
+            echo -e "${RED}Service failed to start. Check: journalctl -u beamedge-server -n 50${NC}"
             exit 1
         fi
     else
-        echo -e "${RED}Failed to start vuprs-server.service.${NC}"
+        echo -e "${RED}Failed to start beamedge-server.service.${NC}"
         exit 1
     fi
 else
     echo -e "${YELLOW}Service enabled at boot. Start it now with:${NC}"
-    echo -e "  sudo systemctl start vuprs-server.service"
+    echo -e "  sudo systemctl start beamedge-server.service"
 fi

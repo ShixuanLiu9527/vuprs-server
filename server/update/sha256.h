@@ -1,11 +1,11 @@
-#ifndef VUPRS_SERVER_UPDATE_SHA256_H
-#define VUPRS_SERVER_UPDATE_SHA256_H
+#ifndef BEAMEDGE_SERVER_UPDATE_SHA256_H
+#define BEAMEDGE_SERVER_UPDATE_SHA256_H
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
-namespace vuprs
+namespace beamedge
 {
     namespace update
     {

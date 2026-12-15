@@ -8,7 +8,7 @@
 #include "logger/check.h"
 #include "misc/aligned_vec.h"
 
-namespace vuprs
+namespace beamedge
 {
     class BeamFormingArray;
 

@@ -1,6 +1,6 @@
 # 服务器更新流程
 
-本文描述 VUPRS 服务器运行时的完整更新流程: 服务器升级/降级, RKNN 模型上传和
+本文描述 BeamEdge 服务器运行时的完整更新流程: 服务器升级/降级, RKNN 模型上传和
 阵列/FIR 配置更新. 具体帧格式与命令参数见 [通信协议](protocol_cmd_cn.md).
 
 ## 1. 概述
@@ -12,23 +12,23 @@
 | 阵列/FIR 配置更新 | `8080` 端口控制命令 | `configs/array_config.json`, `configs/fir_config.json` (`length`) | 服务器重启后 |
 
 服务器升级/降级不会替换 configs, model, `xdma.ko`, `fftw3` 或 `rknpu2`.
-发布包仍然是完整的 `vuprs/` 运行目录, 因此同一个压缩包也可用于全新部署.
+发布包仍然是完整的 `beamedge/` 运行目录, 因此同一个压缩包也可用于全新部署.
 
 涉及组件:
 
 - `server` 仅在 `configs/server_config.json` 中 `update-port > 0` 且
   `update-token` 非空时启动升级监听端口.
 - `server/update/update_manager.*` 将升级包暂存到
-  `vuprs/.update/package.tar.gz`, 并维护 `vuprs/update_state.json`.
-- `vuprs/scripts/update/apply_update.sh` 负责校验, 安装, 重启和回滚.
-- `vuprs/scripts/update/vuprs-update-tool` 是脚本调用的 C++ 辅助工具, 负责
+  `beamedge/.update/package.tar.gz`, 并维护 `beamedge/update_state.json`.
+- `beamedge/scripts/update/apply_update.sh` 负责校验, 安装, 重启和回滚.
+- `beamedge/scripts/update/beamedge-update-tool` 是脚本调用的 C++ 辅助工具, 负责
   SHA-256, JSON 读写与比较, 版本/配置校验和端口查询.
 
 ## 2. 服务器升级/降级流程
 
 ### 2.1 在 8080 端口准备
 
-1. 客户端获取 `VUPRS-Server-<version>-aarch64.tar.gz` 以及
+1. 客户端获取 `BeamEdge-Server-<version>-aarch64.tar.gz` 以及
    `SHA256SUMS.txt` 中对应的 SHA-256.
 2. 客户端在 `8080` 端口 (默认) 发送 `update_prepare`, 参数
    `{"token":"<update-token>"}`.
@@ -70,9 +70,9 @@ bash ./scripts/update/apply_update.sh --verify \
 辅助工具和脚本依次校验:
 
 1. **SHA-256**: 接收到的 tar 包与 `UPDATE_HELLO` 中声明的值一致.
-2. **压缩包安全**: 所有条目都在 `vuprs/` 下, 不含通过 `..` 逃逸的路径, 且
-   包含 `vuprs/server` 和 `vuprs/version.json`.
-3. **版本信息**: `vuprs/version.json` 是合法 JSON, 包含可解析的 `version`,
+2. **压缩包安全**: 所有条目都在 `beamedge/` 下, 不含通过 `..` 逃逸的路径, 且
+   包含 `beamedge/server` 和 `beamedge/version.json`.
+3. **版本信息**: `beamedge/version.json` 是合法 JSON, 包含可解析的 `version`,
    `arch == "aarch64"`, 以及 `kernel_vermagic`.
 4. **平台兼容**: `arch` 与已安装版本一致; `kernel_vermagic` 与已安装值一致
    (优先取已安装 `version.json`, 缺失时从 `xdma.ko` 提取).
@@ -90,20 +90,20 @@ bash ./scripts/update/apply_update.sh --verify \
 校验通过后服务器设置 `state: "applying"`, 返回
 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, 然后后台启动
 `apply_update.sh --apply`. 服务器由 systemd 管理时, 升级脚本作为独立临时
-systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; 手动启动时
+systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止; 手动启动时
 使用 `setsid`/`nohup`. 升级脚本停止旧服务器. 升级脚本的步骤:
 
 1. 再次校验升级包, 并持有排他锁 (`.update/lock`), 防止并发升级.
 2. 判断重启模式:
-   - **systemd 模式**: `vuprs-server.service` 处于活动状态, 使用
+   - **systemd 模式**: `beamedge-server.service` 处于活动状态, 使用
      `systemctl stop/start` 和 `systemctl is-active`.
-   - **手动模式**: 通过 `/run/vuprs.pid` 或匹配 `server --server-config` 的
+   - **手动模式**: 通过 `/run/beamedge.pid` 或匹配 `server --server-config` 的
      进程启停, 并使用 `scripts/runtime/run_server.sh` (setsid/nohup) 重启,
      日志写入 `.update/server.log`.
-3. 只从包中解压 `vuprs/server` 和 `vuprs/version.json`, 并将当前文件备份到
+3. 只从包中解压 `beamedge/server` 和 `beamedge/version.json`, 并将当前文件备份到
    `.update/backup/`.
 4. 停止正在运行的服务器.
-5. 原子替换 `vuprs/server` 和 `vuprs/version.json` (先写到 `.update/` 下的
+5. 原子替换 `beamedge/server` 和 `beamedge/version.json` (先写到 `.update/` 下的
    临时文件再 `mv`); 不修改其他文件.
 6. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且
    `configs/server_config.json` 中的控制端口可以建立 TCP 连接.
@@ -136,13 +136,13 @@ systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; �
 读到状态. 状态文件包含 `state`, `from_version`, `to_version`, `message` 和
 `updated_at`.
 
-## 3. `vuprs/version.json`
+## 3. `beamedge/version.json`
 
-发布包在 `vuprs/` 根目录包含 `version.json`:
+发布包在 `beamedge/` 根目录包含 `version.json`:
 
 ```json
 {
-    "name": "vuprs-server",
+    "name": "beamedge-server",
     "version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
@@ -206,7 +206,7 @@ systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; �
 
 - 认证使用 `configs/server_config.json` 中的静态 token (`update-token`),
   服务器升级, 模型更新以及 `update_prepare` / `update_cancel` 共用. 发布包
-  默认 token 为 `vuprs-update`, 部署前请在板端和客户端修改. token 为空时
+  默认 token 为 `beamedge-update`, 部署前请在板端和客户端修改. token 为空时
   升级命令和升级监听端口均禁用.
 - 完整性只使用 SHA-256, 不加密也不使用包签名; 客户端在 `UPDATE_HELLO` 中
   传入期望校验值 (来自 `SHA256SUMS.txt`), 服务器/升级脚本在安装前校验.
@@ -228,6 +228,6 @@ systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; �
 | `server/server_core.cpp` | 控制命令与 `update_prepare` 停机逻辑 |
 | `scripts/runtime/update/apply_update.sh` | 校验, 安装与回滚编排脚本 |
 | `tools/update-tool/main.cpp` | C++ 辅助工具 (`verify-sha256`, `verify-package`, `write-state`, `get-version`, `get-port`) |
-| `vuprs/version.json` | 发布包内的版本信息 |
-| `vuprs/update_state.json` | 板端持久化的升级状态 |
+| `beamedge/version.json` | 发布包内的版本信息 |
+| `beamedge/update_state.json` | 板端持久化的升级状态 |
 | `docs/protocol_cmd_cn.md` | 线协议与命令参考 |

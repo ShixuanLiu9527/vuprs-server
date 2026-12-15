@@ -11,7 +11,7 @@
 #include <vector>
 #include "logger/check.h"
 
-namespace vuprs
+namespace beamedge
 {
     /** @brief Default worker count: 2 x logical CPUs. */
     inline size_t DefaultThreadPoolSize()

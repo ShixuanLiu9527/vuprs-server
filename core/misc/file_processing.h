@@ -5,7 +5,7 @@
 #include <vector>
 #include <complex>
 
-namespace vuprs
+namespace beamedge
 {
     std::string FileAbsolutePath(const std::string &path, const std::string &filename);
     std::string AddPath(const std::string &base_path, const std::string &added_path);

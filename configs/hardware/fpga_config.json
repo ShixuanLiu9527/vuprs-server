@@ -1,5 +1,5 @@
 {
-    "description": "VUPRS FPGA Configurations",
+    "description": "BeamEdge FPGA Configurations",
     "platform": "RK3568-XC7A100T",
     "author": "Shixuan Liu",
     "bus": {

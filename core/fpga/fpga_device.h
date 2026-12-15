@@ -5,7 +5,7 @@
 
 #define INVALID_SG_DESCRIPTOR_POINTER (uint32_t)0x0FFFFFFF
 
-namespace vuprs
+namespace beamedge
 {
 
     /* ---------------------------------------------------------------------- */

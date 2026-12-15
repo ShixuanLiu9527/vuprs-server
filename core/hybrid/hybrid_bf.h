@@ -19,7 +19,7 @@ namespace spdlog
     class logger;
 }
 
-namespace vuprs
+namespace beamedge
 {
     class BeamFormingEngine;
     class BeamFormingAlgo;

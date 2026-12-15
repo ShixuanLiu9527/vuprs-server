@@ -5,8 +5,8 @@ int main(int argc, char *argv[])
 {
     std::vector<std::string> args, args_lower, register_name_list;
     std::vector<uint32_t> register_offset_list, register_value_list;
-    vuprs::FPGAController controller;
-    vuprs::AlignedBufferDMA buffer;
+    beamedge::FPGAController controller;
+    beamedge::AlignedBufferDMA buffer;
     tool::_FPGA_TOOL_CommandParseResult cmd;
     uint32_t read_value = 0;
     uint32_t memory_transfer_size = 0;

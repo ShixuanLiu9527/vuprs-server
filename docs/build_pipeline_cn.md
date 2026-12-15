@@ -4,7 +4,7 @@
 
 <a href="./build_pipeline.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-本文说明 VUPRS Server 在本地开发虚拟机和 GitHub Release workflow 中的构建过程,
+本文说明 BeamEdge Server 在本地开发虚拟机和 GitHub Release workflow 中的构建过程,
 以及 `scripts/` 下各脚本的调用关系. 板端部署与运行方式见
 [构建与使用](build_and_usage_cn.md).
 
@@ -19,8 +19,8 @@ scripts/
 │   └── build_server.sh         # server + fpga_tool 的 CMake 编译/清理
 ├── prepare/
 │   ├── copy_board_scripts.sh   # 拷贝运行时脚本
-│   └── create_run_dir.sh       # 生成 vuprs/ 运行目录
-├── runtime/                    # 拷贝到 vuprs/scripts/ 的板端脚本树
+│   └── create_run_dir.sh       # 生成 beamedge/ 运行目录
+├── runtime/                    # 拷贝到 beamedge/scripts/ 的板端脚本树
 │   ├── runtime/run_server.sh
 │   ├── setup/
 │   │   ├── setup_all.sh
@@ -37,7 +37,7 @@ scripts/
 | :--- | :--- | :--- |
 | `scripts/build/build_xdma.sh` | 使用目标内核源码树编译/清理 XDMA 内核模块, 仅本地使用. | `build.sh` |
 | `scripts/build/build_server.sh` | 用 CMake 交叉编译 `server` 与 `fpga_tool`, 支持 `--clean`. | `build.sh`, `package_release.sh` |
-| `scripts/prepare/create_run_dir.sh` | 从构建产物生成 `vuprs/` 运行目录. | `build.sh`, `package_release.sh` |
+| `scripts/prepare/create_run_dir.sh` | 从构建产物生成 `beamedge/` 运行目录. | `build.sh`, `package_release.sh` |
 | `scripts/prepare/copy_board_scripts.sh` | 把 `scripts/runtime/` 脚本树拷贝到指定目录. | `build.sh`, `create_run_dir.sh` |
 | `scripts/runtime/` | 板端脚本树 (`runtime/`, `setup/`, `debug/`, `update/`), 构建时只拷贝, 不执行. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | 编译并打包 aarch64 发布 tar 包. | GitHub workflows, 也可手动执行 |
@@ -63,8 +63,8 @@ userspace server 使用不同的工具链.
 
 userspace 编译使用
 [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake), 默认路径是
-本地 Linaro 7.5.0 工具链. Release workflow 会通过 `VUPRS_C_COMPILER` 和
-`VUPRS_CXX_COMPILER` 覆盖这两个路径.
+本地 Linaro 7.5.0 工具链. Release workflow 会通过 `BEAMEDGE_C_COMPILER` 和
+`BEAMEDGE_CXX_COMPILER` 覆盖这两个路径.
 
 ### 2.2 `build.sh --all`
 
@@ -87,18 +87,18 @@ build.sh --all
 │   └── scripts/prepare/create_run_dir.sh
 │       ├── 要求 build/xdma/xdma.ko, build/server,
 │       │   build/tools/fpga-cli/fpga_tool 都存在
-│       ├── 创建 vuprs/{configs,fftw3,rknpu2,model}
+│       ├── 创建 beamedge/{configs,fftw3,rknpu2,model}
 │       ├── 拷贝 xdma.ko, server, FFTW/RKNN 动态库与 configs
 │       ├── scripts/prepare/copy_board_scripts.sh
-│       │   --source scripts/runtime --output vuprs/scripts/
-│       └── 若挂载 /mnt/hgfs/share-win, 再拷贝 vuprs/ 与 fpga_tool
+│       │   --source scripts/runtime --output beamedge/scripts/
+│       └── 若挂载 /mnt/hgfs/share-win, 再拷贝 beamedge/ 与 fpga_tool
 │
 └── copy_board_scripts()
     └── scripts/prepare/copy_board_scripts.sh
         --source scripts/runtime --output build/scripts
 ```
 
-只有三个构建产物都存在时, `deploy_run_dir()` 才会生成 `vuprs/`. 因此单独执行
+只有三个构建产物都存在时, `deploy_run_dir()` 才会生成 `beamedge/`. 因此单独执行
 `build.sh --server` 而没有先执行 `build.sh --xdma` 时, 会跳过运行目录生成并打印提示.
 
 ### 2.3 其他命令
@@ -121,10 +121,10 @@ build.sh --help         -> 帮助
 | `build/tools/fpga-cli/fpga_tool` | FPGA 调试工具 |
 | `build/3rdparty/fftw3/` | CMake 编译出的 FFTW 动态库 |
 | `build/scripts/` | 板端脚本副本 |
-| `vuprs/` | 仓库根目录下的运行目录(Git 忽略) |
+| `beamedge/` | 仓库根目录下的运行目录(Git 忽略) |
 
 如果挂载了 `/mnt/hgfs/share-win`, 还会复制到
-`/mnt/hgfs/share-win/vuprs/`, 并把 `fpga_tool` 复制到
+`/mnt/hgfs/share-win/beamedge/`, 并把 `fpga_tool` 复制到
 `/mnt/hgfs/share-win/fpga_tool`.
 
 ## 3. GitHub Release Workflow
@@ -161,19 +161,19 @@ tag 并只推送该 tag. tag 推送后会启动 workflow.
 │   ├── docs/releases/<tag>.md 存在且非空
 │   └── .github/prebuilt/xdma.ko 存在且为 aarch64
 ├── 安装/缓存 ARM GNU 8.3 aarch64 交叉工具链
-│   └── 设置 VUPRS_C_COMPILER, VUPRS_CXX_COMPILER
+│   └── 设置 BEAMEDGE_C_COMPILER, BEAMEDGE_CXX_COMPILER
 ├── scripts/package_release.sh
 │   ├── 从 tag 或 CMakeLists.txt 得到版本号
-│   ├── 默认设置 VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
+│   ├── 默认设置 BEAMEDGE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
 │   ├── scripts/build/build_server.sh
 │   │   └── cmake -S . -B build-release (通过环境变量覆盖工具链)
 │   ├── scripts/prepare/create_run_dir.sh
 │   │   --build-dir build-release
 │   │   --xdma-ko .github/prebuilt/xdma.ko
-│   │   --output build-release/staging/vuprs
+│   │   --output build-release/staging/beamedge
 │   │   --no-share
 │   │   └── scripts/prepare/copy_board_scripts.sh
-│   ├── tar -C build-release/staging -czf dist/VUPRS-Server-<version>-aarch64.tar.gz vuprs
+│   ├── tar -C build-release/staging -czf dist/BeamEdge-Server-<version>-aarch64.tar.gz beamedge
 │   └── sha256sum -> dist/SHA256SUMS.txt
 ├── actions/upload-artifact
 └── softprops/action-gh-release
@@ -192,10 +192,10 @@ workflow 不会调用 `scripts/build/build_xdma.sh`, 也不需要目标内核源
 | 共享库符号 | `-Wl,--allow-shlib-undefined`(`librknnrt.so` 的 C++ 符号在板端由 libstdc++ 解析) |
 | filesystem 库 | `-lstdc++fs`(GCC 8 中仍是独立库) |
 | 构建目录 | `build-release/` |
-| 暂存目录 | `build-release/staging/vuprs/` |
+| 暂存目录 | `build-release/staging/beamedge/` |
 
-workflow 会缓存工具链压缩包. 编译器路径通过 `VUPRS_C_COMPILER` 和
-`VUPRS_CXX_COMPILER` 传入, 工具链文件会优先使用它们, 而不是本地默认路径.
+workflow 会缓存工具链压缩包. 编译器路径通过 `BEAMEDGE_C_COMPILER` 和
+`BEAMEDGE_CXX_COMPILER` 传入, 工具链文件会优先使用它们, 而不是本地默认路径.
 缓存与安装步骤通过
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)
 与 Pre-checkin workflow 共用.
@@ -204,11 +204,11 @@ workflow 会缓存工具链压缩包. 编译器路径通过 `VUPRS_C_COMPILER` �
 
 | 路径 | 说明 |
 | :--- | :--- |
-| `dist/VUPRS-Server-<version>-aarch64.tar.gz` | 根目录为 `vuprs/` 的 tar 包 |
+| `dist/BeamEdge-Server-<version>-aarch64.tar.gz` | 根目录为 `beamedge/` 的 tar 包 |
 | `dist/SHA256SUMS.txt` | tar 包的 SHA-256 |
 | `docs/releases/<tag>.md` | 作为 GitHub Release 正文的发布说明 |
 
-同样的文件也会作为 GitHub Actions workflow artifact 上传. tar 包内的 `vuprs/`
+同样的文件也会作为 GitHub Actions workflow artifact 上传. tar 包内的 `beamedge/`
 目录结构与本地构建一致, 区别只在编译器和链接方式.
 
 ## 4. PR 预检构建
@@ -233,7 +233,7 @@ precheckin --skip-test --package
 ```
 
 默认情况下 Pre-checkin 只构建 server 和 FPGA 工具, 不打包, 不生成发布产物. 加上
-`--package` 才会继续生成 `vuprs/` 目录, `dist/VUPRS-Server-<version>-aarch64.tar.gz`
+`--package` 才会继续生成 `beamedge/` 目录, `dist/BeamEdge-Server-<version>-aarch64.tar.gz`
 和 `SHA256SUMS.txt`, 并上传为 workflow artifact.
 
 `--skip-test` 会作为 `skip_test` 传给 workflow, 当前不改变行为, 保留给后续开发.
@@ -269,7 +269,7 @@ bash ./precheckin.sh --skip-test --docs-only
 workflow 使用与发布流程相同的工具链和 `scripts/package_release.sh`, 但不校验
 发布 tag, 也不发布 Release. 默认的仅构建路径给脚本传 `--build-only`; 只有启用
 `package` 时才把 `dist/*.tar.gz` 和 `dist/SHA256SUMS.txt` 上传为
-`vuprs-server-precheck` artifact.
+`beamedge-server-precheck` artifact.
 
 工具链缓存与安装步骤位于
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain),
@@ -293,9 +293,9 @@ scripts/verify_release.sh
 | 构建目录 | `build/` | `build-release/` |
 | 编译器 | Linaro 7.5.0(工具链文件默认值) | ARM GNU 8.3(环境变量覆盖) |
 | C++ 运行时 | 动态 libstdc++ | 静态 libstdc++/libgcc |
-| `vuprs/` 输出 | `<repo>/vuprs/` | `build-release/staging/vuprs/` |
+| `beamedge/` 输出 | `<repo>/beamedge/` | `build-release/staging/beamedge/` |
 | VMware 共享目录 | 挂载时自动复制 | `--no-share`, 不复制 |
-| 最终产物 | `build/` + `vuprs/` | `dist/*.tar.gz` + `SHA256SUMS.txt` |
+| 最终产物 | `build/` + `beamedge/` | `dist/*.tar.gz` + `SHA256SUMS.txt` |
 
 ## 6. 运行兼容性说明
 
@@ -323,7 +323,7 @@ getconf GNU_LIBC_VERSION
 ## 7. 快速参考
 
 ```bash
-# 本地: 内核模块 + server + fpga_tool + vuprs/
+# 本地: 内核模块 + server + fpga_tool + beamedge/
 sudo bash ./build.sh --all
 
 # 本地: 只编译 server + fpga_tool

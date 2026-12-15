@@ -4,7 +4,7 @@
 
 #define NET_LOG(level) _LOG(this->config_.logger, level)
 
-vuprs::net::AsioServer::AsioServer(AsioServerConfig config, std::shared_ptr<IControlService> service)
+beamedge::net::AsioServer::AsioServer(AsioServerConfig config, std::shared_ptr<IControlService> service)
     : config_(std::move(config)),
       service_(std::move(service)),
       acceptor_(io_),
@@ -22,12 +22,12 @@ vuprs::net::AsioServer::AsioServer(AsioServerConfig config, std::shared_ptr<ICon
         this->config_.logger = spdlog::default_logger();
 }
 
-vuprs::net::AsioServer::~AsioServer()
+beamedge::net::AsioServer::~AsioServer()
 {
     this->Stop();
 }
 
-bool vuprs::net::AsioServer::Start(std::string *error)
+bool beamedge::net::AsioServer::Start(std::string *error)
 {
     if (this->started_)
         return true;
@@ -74,7 +74,7 @@ bool vuprs::net::AsioServer::Start(std::string *error)
     return true;
 }
 
-void vuprs::net::AsioServer::Stop()
+void beamedge::net::AsioServer::Stop()
 {
     if (this->stopped_)
         return;
@@ -92,7 +92,7 @@ void vuprs::net::AsioServer::Stop()
     this->io_.stop();
 }
 
-void vuprs::net::AsioServer::DoAccept()
+void beamedge::net::AsioServer::DoAccept()
 {
     if (this->stopped_)
         return;
@@ -103,7 +103,7 @@ void vuprs::net::AsioServer::DoAccept()
         });
 }
 
-void vuprs::net::AsioServer::OnAccept(const asio::error_code &ec, asio::ip::tcp::socket socket)
+void beamedge::net::AsioServer::OnAccept(const asio::error_code &ec, asio::ip::tcp::socket socket)
 {
     if (this->stopped_)
         return;
@@ -139,7 +139,7 @@ void vuprs::net::AsioServer::OnAccept(const asio::error_code &ec, asio::ip::tcp:
     this->DoAccept();
 }
 
-void vuprs::net::AsioServer::OnSessionClosed(Session *session)
+void beamedge::net::AsioServer::OnSessionClosed(Session *session)
 {
     if (this->session_.get() != session)
         return;

@@ -4,9 +4,9 @@
 #include <Eigen/Dense>
 #include <vector>
 
-namespace vuprs
+namespace beamedge
 {
-    /** @brief VUPRS aligned Eigen vector. */
+    /** @brief BeamEdge aligned Eigen vector. */
     template <typename T>
     using aligned_vector = std::vector<T, Eigen::aligned_allocator<T>>;
 }

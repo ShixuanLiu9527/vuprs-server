@@ -17,7 +17,7 @@ BLUE='\033[1;34m'
 NC='\033[0m'  # No Color
 
 NETWORK_INTERFACES_CONFIG="${NETWORK_INTERFACES_CONFIG:-/etc/network/interfaces}"
-BACKUP_FILE="${NETWORK_INTERFACES_CONFIG}.bak_vuprs"
+BACKUP_FILE="${NETWORK_INTERFACES_CONFIG}.bak_beamedge"
 
 # Writing /etc/network/interfaces and restarting networking requires root.
 if [[ $EUID -ne 0 ]]; then

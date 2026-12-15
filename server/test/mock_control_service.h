@@ -1,5 +1,5 @@
-#ifndef VUPRS_MOCK_CONTROL_SERVICE_H
-#define VUPRS_MOCK_CONTROL_SERVICE_H
+#ifndef BEAMEDGE_MOCK_CONTROL_SERVICE_H
+#define BEAMEDGE_MOCK_CONTROL_SERVICE_H
 
 #include <atomic>
 #include <chrono>
@@ -8,18 +8,18 @@
 #include <string>
 #include "server/net/control_worker.h"
 
-namespace vuprs
+namespace beamedge
 {
     namespace mock
     {
-        class MockControlService : public vuprs::net::IControlService
+        class MockControlService : public beamedge::net::IControlService
         {
         public:
-            vuprs::net::ControlResult Execute(const std::string &cmd,
+            beamedge::net::ControlResult Execute(const std::string &cmd,
                                               const nlohmann::json &params) override
             {
-                using vuprs::net::ControlError;
-                using vuprs::net::ControlResult;
+                using beamedge::net::ControlError;
+                using beamedge::net::ControlResult;
 
                 if (cmd == "ack")
                 {
@@ -243,17 +243,17 @@ namespace vuprs
             double SampleRate() const { return this->fs_.load(); }
 
         private:
-            static vuprs::net::ControlResult Ok()
+            static beamedge::net::ControlResult Ok()
             {
-                vuprs::net::ControlResult result;
+                beamedge::net::ControlResult result;
                 result.ok = true;
-                result.error = static_cast<int>(vuprs::net::ControlError::OK);
+                result.error = static_cast<int>(beamedge::net::ControlError::OK);
                 return result;
             }
 
-            static vuprs::net::ControlResult Err(vuprs::net::ControlError code, const std::string &info)
+            static beamedge::net::ControlResult Err(beamedge::net::ControlError code, const std::string &info)
             {
-                vuprs::net::ControlResult result;
+                beamedge::net::ControlResult result;
                 result.ok = false;
                 result.error = static_cast<int>(code);
                 result.info = info;

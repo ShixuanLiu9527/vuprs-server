@@ -13,27 +13,27 @@
 /* ------------------------------------------- Beam Forming Element ---------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
 
-vuprs::BeamFormingElement::BeamFormingElement()
+beamedge::BeamFormingElement::BeamFormingElement()
 {
 }
 
-void vuprs::BeamFormingElement::UpdataTimeDelay(double target_alt, double target_az, double wave_velocity)
+void beamedge::BeamFormingElement::UpdataTimeDelay(double target_alt, double target_az, double wave_velocity)
 {
-    this->time_delay = -vuprs::AltAz2PointingVector(target_alt, target_az).dot(this->position_vector) / wave_velocity;
+    this->time_delay = -beamedge::AltAz2PointingVector(target_alt, target_az).dot(this->position_vector) / wave_velocity;
 }
 
-void vuprs::BeamFormingElement::AddWindowForSignal()
+void beamedge::BeamFormingElement::AddWindowForSignal()
 {
     RUNTIME_CHECK(!this->adc_channel.empty(), "bf", "Cannot do FFT in an empty element");
     RUNTIME_CHECK(this->element_signal_time_domain.size() > 0, "bf", "Signal is empty");
     /* Add window */
-    vuprs::stdVector2eigenVector<Eigen::dcomplex>(this->element_signal_time_domain, &this->windowed_signal_eigen);
+    beamedge::stdVector2eigenVector<Eigen::dcomplex>(this->element_signal_time_domain, &this->windowed_signal_eigen);
     Eigen::dcomplex mean = this->windowed_signal_eigen.mean(); /* - average */
     this->windowed_signal_eigen.array() -= mean;
-    vuprs::AddWindow<Eigen::dcomplex>(&this->windowed_signal_eigen, vuprs::WindowType::SIG_WINDOW__HAMMING);
+    beamedge::AddWindow<Eigen::dcomplex>(&this->windowed_signal_eigen, beamedge::WindowType::SIG_WINDOW__HAMMING);
 }
 
-bool vuprs::BeamFormingElement::RunDFT()
+bool beamedge::BeamFormingElement::RunDFT()
 {
     this->AddWindowForSignal();
     int N = this->windowed_signal_eigen.rows();
@@ -44,11 +44,11 @@ bool vuprs::BeamFormingElement::RunDFT()
         this->element_signal_frequency_domain_eigen.resize(N, 1);
     }
     this->fft_manager.DoDFT(this->windowed_signal_eigen.data(), this->element_signal_frequency_domain_eigen.data());
-    vuprs::CutTheFirstHalf(&this->element_signal_frequency_domain_eigen);
+    beamedge::CutTheFirstHalf(&this->element_signal_frequency_domain_eigen);
     return true;
 }
 
-bool vuprs::BeamFormingElement::empty() const
+bool beamedge::BeamFormingElement::empty() const
 {
     return this->adc_channel.empty();
 }
@@ -57,27 +57,27 @@ bool vuprs::BeamFormingElement::empty() const
 /* -------------------------------------------- Beam Forming Array ----------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
 
-vuprs::BeamFormingArray::BeamFormingArray()
+beamedge::BeamFormingArray::BeamFormingArray()
 {
     this->fs = 0.0;
     this->sampling_time = 0.0;
     this->signal_point_counts = 0;
     this->wave_velocity = DEFAULT_WAVE_VELOCITY;
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
+    this->thread_pool = std::make_shared<beamedge::ThreadPool>(beamedge::DefaultThreadPoolSize());
 }
 
-void vuprs::BeamFormingArray::SetThreadPool(std::shared_ptr<vuprs::ThreadPool> pool)
+void beamedge::BeamFormingArray::SetThreadPool(std::shared_ptr<beamedge::ThreadPool> pool)
 {
     RUNTIME_CHECK(pool != nullptr, "bf", "Thread pool cannot be NULL");
     this->thread_pool = std::move(pool);
 }
 
-vuprs::BeamFormingArrayBase::~BeamFormingArrayBase()
+beamedge::BeamFormingArrayBase::~BeamFormingArrayBase()
 {
-    vuprs::aligned_vector<vuprs::BeamFormingElement>().swap(this->element_array);
+    beamedge::aligned_vector<beamedge::BeamFormingElement>().swap(this->element_array);
 }
 
-double vuprs::BeamFormingArray::CalculateSteeringVectorErrorRadius(double signal_frequency) const
+double beamedge::BeamFormingArray::CalculateSteeringVectorErrorRadius(double signal_frequency) const
 {
     RUNTIME_CHECK(!this->empty(), "bf", "Array is empty");
     PARAM_CHECK(this->wave_velocity > 0.0, "bf", "Wave velocity must be positive.");
@@ -90,7 +90,7 @@ double vuprs::BeamFormingArray::CalculateSteeringVectorErrorRadius(double signal
     return 4.0 * (double)this->element_array.size() * s * s;
 }
 
-bool vuprs::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filename)
+bool beamedge::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filename)
 {
     std::ifstream f;
     f.open(filename);
@@ -121,14 +121,14 @@ bool vuprs::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filename)
         RUNTIME_CHECK(array_data[i].contains("adc-channel"), "bf", "Missing key adc_channel");
         double x = 0, y = 0, z = 0;
         std::string adc_channel;
-        vuprs::BeamFormingElement one_element;
-        vuprs::__JsonStringParseFLOAT<double>(&x, array_data[i], "position-x", true);
-        vuprs::__JsonStringParseFLOAT<double>(&y, array_data[i], "position-y", true);
-        vuprs::__JsonStringParseFLOAT<double>(&z, array_data[i], "position-z", true);
+        beamedge::BeamFormingElement one_element;
+        beamedge::__JsonStringParseFLOAT<double>(&x, array_data[i], "position-x", true);
+        beamedge::__JsonStringParseFLOAT<double>(&y, array_data[i], "position-y", true);
+        beamedge::__JsonStringParseFLOAT<double>(&z, array_data[i], "position-z", true);
         one_element.position_vector(0, 0) = x;
         one_element.position_vector(1, 0) = y;
         one_element.position_vector(2, 0) = z;
-        vuprs::__JsonParseString(&adc_channel, array_data[i], "adc-channel", true);
+        beamedge::__JsonParseString(&adc_channel, array_data[i], "adc-channel", true);
         one_element.adc_channel = adc_channel;
         RUNTIME_CHECK(IS_ADC_CHANNEL_NAME(adc_channel), "bf", " Invalid ADC channel name in file: " + filename);
         this->element_array.push_back(std::move(one_element));
@@ -139,7 +139,7 @@ bool vuprs::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filename)
     std::vector<bool> channel_seen(ADC_CHANNEL_NUMBER, false);
     for (const auto &element : this->element_array)
     {
-        int channel_index = vuprs::FindValueInVec(vuprs::ADC_CHANNEL_ADDR_MAP, element.adc_channel);
+        int channel_index = beamedge::FindValueInVec(beamedge::ADC_CHANNEL_ADDR_MAP, element.adc_channel);
         RUNTIME_CHECK(channel_index >= 0, "bf", " Invalid ADC channel name in file: " + filename);
         RUNTIME_CHECK(!channel_seen[channel_index], "bf", " Duplicate ADC channel name in file: " + filename);
         channel_seen[channel_index] = true;
@@ -147,24 +147,24 @@ bool vuprs::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filename)
     /* Sort into ADC channel order (A1..A8, B1..B8). */
     std::stable_sort(this->element_array.begin(),
                      this->element_array.end(),
-                     [](const vuprs::BeamFormingElement &lhs, const vuprs::BeamFormingElement &rhs)
+                     [](const beamedge::BeamFormingElement &lhs, const beamedge::BeamFormingElement &rhs)
                      {
-                         return vuprs::FindValueInVec(vuprs::ADC_CHANNEL_ADDR_MAP, lhs.adc_channel) <
-                                vuprs::FindValueInVec(vuprs::ADC_CHANNEL_ADDR_MAP, rhs.adc_channel);
+                         return beamedge::FindValueInVec(beamedge::ADC_CHANNEL_ADDR_MAP, lhs.adc_channel) <
+                                beamedge::FindValueInVec(beamedge::ADC_CHANNEL_ADDR_MAP, rhs.adc_channel);
                      });
     for (size_t i = 0; i < this->element_array.size(); i++)
     {
-        RUNTIME_CHECK(this->element_array[i].adc_channel == vuprs::ADC_CHANNEL_ADDR_MAP[i],
+        RUNTIME_CHECK(this->element_array[i].adc_channel == beamedge::ADC_CHANNEL_ADDR_MAP[i],
                       "bf", " Array element order mismatch after sorting.");
     }
-    vuprs::__JsonStringParseFLOAT<double>(&this->max_element_position_error,
+    beamedge::__JsonStringParseFLOAT<double>(&this->max_element_position_error,
                                           info,
                                           "max-element-position-error-radius",
                                           true);
     return true;
 }
 
-void vuprs::BeamFormingArray::UpdateTimeDelay(double target_alt, double target_az, double wave_velocity)
+void beamedge::BeamFormingArray::UpdateTimeDelay(double target_alt, double target_az, double wave_velocity)
 {
     this->wave_velocity = wave_velocity;
     int array_size = this->element_array.size();
@@ -177,7 +177,7 @@ void vuprs::BeamFormingArray::UpdateTimeDelay(double target_alt, double target_a
     }
 }
 
-void vuprs::BeamFormingArray::InputElementSignal(vuprs::SignalData &&adc_data)
+void beamedge::BeamFormingArray::InputElementSignal(beamedge::SignalData &&adc_data)
 {
     RUNTIME_CHECK(!this->element_array.empty(), "bf", "Cannot input signal to an empty array.");
     RUNTIME_CHECK(adc_data._channel_data.size() == this->element_array.size(),
@@ -195,23 +195,23 @@ void vuprs::BeamFormingArray::InputElementSignal(vuprs::SignalData &&adc_data)
     }
 }
 
-bool vuprs::BeamFormingArrayBase::empty() const
+bool beamedge::BeamFormingArrayBase::empty() const
 {
     return this->element_array.empty();
 }
 
-Eigen::VectorXcd vuprs::BeamFormingArray::GetSteeringVector(double frequency) const
+Eigen::VectorXcd beamedge::BeamFormingArray::GetSteeringVector(double frequency) const
 {
     return (-this->time_delay_vector * std::complex<double>(0, 1) * 2.0 * PI * frequency).array().exp().matrix();
 }
 
-void vuprs::BeamFormingArray::GetSteeringVectorMatrix(Eigen::MatrixXcd *matrix) const
+void beamedge::BeamFormingArray::GetSteeringVectorMatrix(Eigen::MatrixXcd *matrix) const
 {
-    Eigen::VectorXcd _j_omega = -2.0 * PI * vuprs::GenerateComplexFrequencyList(this->signal_point_counts, this->fs); /* -j * omega */
+    Eigen::VectorXcd _j_omega = -2.0 * PI * beamedge::GenerateComplexFrequencyList(this->signal_point_counts, this->fs); /* -j * omega */
     *matrix = (this->time_delay_vector * _j_omega.transpose()).array().exp().matrix();                                /* exp(-jwT{i}) */
 }
 
-void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matrix, double *fs, bool frequency_domain)
+void beamedge::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matrix, double *fs, bool frequency_domain)
 {
     uint64_t data_size = this->signal_point_counts;
     uint64_t element_size = this->element_array.size();
@@ -234,7 +234,7 @@ void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matr
                     signal_matrix->row(i) = this->element_array[i].element_signal_frequency_domain_eigen.transpose();
                 }));
         }
-        vuprs::WaitForAllFutures(futures);
+        beamedge::WaitForAllFutures(futures);
     }
     else
     {
@@ -249,12 +249,12 @@ void vuprs::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matr
         *fs = this->fs;
 }
 
-double vuprs::BeamFormingArray::GetMaxAbsoluteTimeDelay() const
+double beamedge::BeamFormingArray::GetMaxAbsoluteTimeDelay() const
 {
     return this->time_delay_vector.array().abs().matrix().maxCoeff();
 }
 
-Eigen::MatrixXd vuprs::BeamFormingArrayBase::GetTimeDelay(const std::vector<double> &alt,
+Eigen::MatrixXd beamedge::BeamFormingArrayBase::GetTimeDelay(const std::vector<double> &alt,
                                                           const std::vector<double> &az,
                                                           double wave_velocity) const
 {
@@ -272,7 +272,7 @@ Eigen::MatrixXd vuprs::BeamFormingArrayBase::GetTimeDelay(const std::vector<doub
     }
     for (int i = 0; i < k; i++)
     {
-        pointing_vector = vuprs::AltAz2PointingVector(alt[i], az[i]);
+        pointing_vector = beamedge::AltAz2PointingVector(alt[i], az[i]);
         res.col(i) = element_position_matrix * pointing_vector / wave_velocity;
     }
     return res;
@@ -282,16 +282,16 @@ Eigen::MatrixXd vuprs::BeamFormingArrayBase::GetTimeDelay(const std::vector<doub
 /* ------------------------------------------------ Tool functions ----------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
 
-bool vuprs::SaveToCSV(const Eigen::VectorXd &data, const std::string &filename)
+bool beamedge::SaveToCSV(const Eigen::VectorXd &data, const std::string &filename)
 {
     std::vector<double> _data;
-    vuprs::eigenVector2stdVector<double>(data, &_data);
-    return vuprs::SaveToCSV(_data, filename);
+    beamedge::eigenVector2stdVector<double>(data, &_data);
+    return beamedge::SaveToCSV(_data, filename);
 }
 
-bool vuprs::SaveToCSV_complex(const Eigen::VectorXcd &data, const std::string &filename)
+bool beamedge::SaveToCSV_complex(const Eigen::VectorXcd &data, const std::string &filename)
 {
     std::vector<std::complex<double>> _data;
-    vuprs::eigenVector2stdVector<std::complex<double>>(data, &_data);
-    return vuprs::SaveToCSV_complex(_data, filename);
+    beamedge::eigenVector2stdVector<std::complex<double>>(data, &_data);
+    return beamedge::SaveToCSV_complex(_data, filename);
 }

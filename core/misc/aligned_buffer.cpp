@@ -18,14 +18,14 @@
 /* ---------------------------------------- Aligned Data Structure ----------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
 
-vuprs::AlignedBuffer::AlignedBuffer()
+beamedge::AlignedBuffer::AlignedBuffer()
 {
     this->byte_size = 0;
     this->byte_capacity = 0;
     this->allocated = nullptr;
 }
 
-bool vuprs::AlignedBuffer::malloc(uint64_t byte_size)
+bool beamedge::AlignedBuffer::malloc(uint64_t byte_size)
 {
     void *_allocated;
     this->release(); /* free all */
@@ -59,7 +59,7 @@ bool vuprs::AlignedBuffer::malloc(uint64_t byte_size)
     return true;
 }
 
-bool vuprs::AlignedBuffer::ensure_capacity(uint64_t byte_size)
+bool beamedge::AlignedBuffer::ensure_capacity(uint64_t byte_size)
 {
     if (this->allocated != nullptr && this->byte_capacity >= byte_size)
     {
@@ -69,7 +69,7 @@ bool vuprs::AlignedBuffer::ensure_capacity(uint64_t byte_size)
     return this->malloc(byte_size);
 }
 
-vuprs::AlignedBuffer::AlignedBuffer(uint64_t byte_size)
+beamedge::AlignedBuffer::AlignedBuffer(uint64_t byte_size)
 {
     if (!this->malloc(byte_size))
     {
@@ -77,27 +77,27 @@ vuprs::AlignedBuffer::AlignedBuffer(uint64_t byte_size)
     }
 }
 
-vuprs::AlignedBuffer::~AlignedBuffer()
+beamedge::AlignedBuffer::~AlignedBuffer()
 {
     this->release();
 }
 
-void vuprs::AlignedBuffer::set_bytesize(const uint64_t &bytesize)
+void beamedge::AlignedBuffer::set_bytesize(const uint64_t &bytesize)
 {
     this->byte_size = bytesize;
 }
 
-void vuprs::AlignedBuffer::set_capacity(const uint64_t &capacity)
+void beamedge::AlignedBuffer::set_capacity(const uint64_t &capacity)
 {
     this->byte_capacity = capacity;
 }
 
-void vuprs::AlignedBuffer::set_allocated(void *allocated)
+void beamedge::AlignedBuffer::set_allocated(void *allocated)
 {
     this->allocated = allocated;
 }
 
-void vuprs::AlignedBuffer::release()
+void beamedge::AlignedBuffer::release()
 {
     if (this->allocated != nullptr)
     {
@@ -112,32 +112,32 @@ void vuprs::AlignedBuffer::release()
     this->allocated = nullptr;
 }
 
-uint64_t vuprs::AlignedBuffer::size() const
+uint64_t beamedge::AlignedBuffer::size() const
 {
     return this->byte_size;
 }
 
-uint64_t vuprs::AlignedBuffer::capacity() const
+uint64_t beamedge::AlignedBuffer::capacity() const
 {
     return this->byte_capacity;
 }
 
-void *vuprs::AlignedBuffer::data() const
+void *beamedge::AlignedBuffer::data() const
 {
     return this->allocated;
 }
 
-bool vuprs::AlignedBuffer::is_allocated() const
+bool beamedge::AlignedBuffer::is_allocated() const
 {
     return this->allocated != nullptr;
 }
 
-bool vuprs::AlignedBuffer::to_file(const std::string &filename)
+bool beamedge::AlignedBuffer::to_file(const std::string &filename)
 {
     return this->to_file(filename, 0, this->byte_size);
 }
 
-bool vuprs::AlignedBuffer::to_file(const std::string &filename, const uint64_t &file_offset, uint64_t write_bytes) const
+bool beamedge::AlignedBuffer::to_file(const std::string &filename, const uint64_t &file_offset, uint64_t write_bytes) const
 {
     if (!this->is_allocated() || this->byte_size == 0 || write_bytes == 0)
     {
@@ -173,7 +173,7 @@ bool vuprs::AlignedBuffer::to_file(const std::string &filename, const uint64_t &
     return true;
 }
 
-bool vuprs::AlignedBuffer::from_file(const std::string &filename)
+bool beamedge::AlignedBuffer::from_file(const std::string &filename)
 {
     struct stat file_stat;
     if (stat(filename.c_str(), &file_stat) == -1)
@@ -188,7 +188,7 @@ bool vuprs::AlignedBuffer::from_file(const std::string &filename)
     return this->from_file(filename, 0, static_cast<uint64_t>(file_bytesize));
 }
 
-bool vuprs::AlignedBuffer::from_file(const std::string &filename, const uint64_t &file_offset, uint64_t loadBytes)
+bool beamedge::AlignedBuffer::from_file(const std::string &filename, const uint64_t &file_offset, uint64_t loadBytes)
 {
     PARAM_CHECK(!filename.empty(), "misc", " Empty filename.");
     if (loadBytes == 0)
@@ -231,7 +231,7 @@ bool vuprs::AlignedBuffer::from_file(const std::string &filename, const uint64_t
     return true;
 }
 
-bool vuprs::AlignedBufferDMA::malloc(uint64_t byte_size)
+bool beamedge::AlignedBufferDMA::malloc(uint64_t byte_size)
 {
     void *_allocated;
     this->release(); /* free all */
@@ -265,7 +265,7 @@ bool vuprs::AlignedBufferDMA::malloc(uint64_t byte_size)
     return true;
 }
 
-bool vuprs::AlignedBufferServer::malloc(uint64_t byte_size)
+bool beamedge::AlignedBufferServer::malloc(uint64_t byte_size)
 {
     void *_allocated;
     this->release(); /* free all */

@@ -124,7 +124,7 @@ if [ "${LOCAL_EXISTS}" -eq 1 ] || [ "${REMOTE_EXISTS}" -eq 1 ]; then
 fi
 
 echo "Creating annotated tag ${TAG}..."
-git tag -a "${TAG}" -m "VUPRS Server ${VERSION}" || fail "Failed to create tag ${TAG}."
+git tag -a "${TAG}" -m "BeamEdge Server ${VERSION}" || fail "Failed to create tag ${TAG}."
 
 echo "Pushing tag ${TAG} to origin..."
 if ! git push origin "${TAG}"; then

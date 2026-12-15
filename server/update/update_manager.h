@@ -1,5 +1,5 @@
-#ifndef VUPRS_SERVER_UPDATE_MANAGER_H
-#define VUPRS_SERVER_UPDATE_MANAGER_H
+#ifndef BEAMEDGE_SERVER_UPDATE_MANAGER_H
+#define BEAMEDGE_SERVER_UPDATE_MANAGER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include <string>
 #include "3rdparty/nlohmann/json.hpp"
 
-namespace vuprs
+namespace beamedge
 {
     namespace update
     {

@@ -46,22 +46,22 @@ namespace
         return value;
     }
 
-    bool IsKnownType(vuprs::net::MessageType type)
+    bool IsKnownType(beamedge::net::MessageType type)
     {
         switch (type)
         {
-        case vuprs::net::MessageType::CONTROL_REQUEST:
-        case vuprs::net::MessageType::CONTROL_RESPONSE:
-        case vuprs::net::MessageType::BF_DATA:
-        case vuprs::net::MessageType::SCAN_DATA:
-        case vuprs::net::MessageType::INFERENCE_DATA:
-        case vuprs::net::MessageType::MODEL_DATA:
-        case vuprs::net::MessageType::UPDATE_HELLO:
-        case vuprs::net::MessageType::UPDATE_READY:
-        case vuprs::net::MessageType::UPDATE_CHUNK:
-        case vuprs::net::MessageType::UPDATE_ACK:
-        case vuprs::net::MessageType::UPDATE_FINISH:
-        case vuprs::net::MessageType::UPDATE_RESULT:
+        case beamedge::net::MessageType::CONTROL_REQUEST:
+        case beamedge::net::MessageType::CONTROL_RESPONSE:
+        case beamedge::net::MessageType::BF_DATA:
+        case beamedge::net::MessageType::SCAN_DATA:
+        case beamedge::net::MessageType::INFERENCE_DATA:
+        case beamedge::net::MessageType::MODEL_DATA:
+        case beamedge::net::MessageType::UPDATE_HELLO:
+        case beamedge::net::MessageType::UPDATE_READY:
+        case beamedge::net::MessageType::UPDATE_CHUNK:
+        case beamedge::net::MessageType::UPDATE_ACK:
+        case beamedge::net::MessageType::UPDATE_FINISH:
+        case beamedge::net::MessageType::UPDATE_RESULT:
             return true;
         default:
             return false;
@@ -75,7 +75,7 @@ namespace
     }
 }
 
-uint64_t vuprs::net::NowNs()
+uint64_t beamedge::net::NowNs()
 {
     return static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -83,7 +83,7 @@ uint64_t vuprs::net::NowNs()
             .count());
 }
 
-std::string vuprs::net::MessageTypeName(MessageType type)
+std::string beamedge::net::MessageTypeName(MessageType type)
 {
     switch (type)
     {
@@ -116,7 +116,7 @@ std::string vuprs::net::MessageTypeName(MessageType type)
     }
 }
 
-std::array<uint8_t, vuprs::net::FRAME_HEADER_SIZE> vuprs::net::EncodeFrameHeader(const FrameHeader &header)
+std::array<uint8_t, beamedge::net::FRAME_HEADER_SIZE> beamedge::net::EncodeFrameHeader(const FrameHeader &header)
 {
     std::array<uint8_t, FRAME_HEADER_SIZE> out{};
     std::memcpy(out.data(), FRAME_MAGIC.data(), FRAME_MAGIC.size());
@@ -131,7 +131,7 @@ std::array<uint8_t, vuprs::net::FRAME_HEADER_SIZE> vuprs::net::EncodeFrameHeader
     return out;
 }
 
-bool vuprs::net::DecodeFrameHeader(const uint8_t *data, size_t bytes, FrameHeader *header, std::string *error)
+bool beamedge::net::DecodeFrameHeader(const uint8_t *data, size_t bytes, FrameHeader *header, std::string *error)
 {
     if (data == nullptr || header == nullptr || bytes < FRAME_HEADER_SIZE)
     {
@@ -168,7 +168,7 @@ bool vuprs::net::DecodeFrameHeader(const uint8_t *data, size_t bytes, FrameHeade
     return true;
 }
 
-std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeBfDataHeader(const BfDataHeader &header)
+std::array<uint8_t, beamedge::net::DATA_HEADER_SIZE> beamedge::net::EncodeBfDataHeader(const BfDataHeader &header)
 {
     std::array<uint8_t, DATA_HEADER_SIZE> out{};
     PutU32(out.data() + 0, header.sample_rate_millihz);
@@ -179,7 +179,7 @@ std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeBfDataHeader
     return out;
 }
 
-std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeInferenceDataHeader(const InferenceDataHeader &header)
+std::array<uint8_t, beamedge::net::DATA_HEADER_SIZE> beamedge::net::EncodeInferenceDataHeader(const InferenceDataHeader &header)
 {
     std::array<uint8_t, DATA_HEADER_SIZE> out{};
     PutU32(out.data() + 0, header.tensor_length);
@@ -189,7 +189,7 @@ std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeInferenceDat
     return out;
 }
 
-std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeScanDataHeader(const ScanDataHeader &header)
+std::array<uint8_t, beamedge::net::DATA_HEADER_SIZE> beamedge::net::EncodeScanDataHeader(const ScanDataHeader &header)
 {
     std::array<uint8_t, DATA_HEADER_SIZE> out{};
     PutU32(out.data() + 0, header.points_half);
@@ -203,7 +203,7 @@ std::array<uint8_t, vuprs::net::DATA_HEADER_SIZE> vuprs::net::EncodeScanDataHead
     return out;
 }
 
-bool vuprs::net::DecodeBfDataHeader(const uint8_t *data, size_t bytes, BfDataHeader *header, std::string *error)
+bool beamedge::net::DecodeBfDataHeader(const uint8_t *data, size_t bytes, BfDataHeader *header, std::string *error)
 {
     if (data == nullptr || header == nullptr || bytes < DATA_HEADER_SIZE)
     {
@@ -223,7 +223,7 @@ bool vuprs::net::DecodeBfDataHeader(const uint8_t *data, size_t bytes, BfDataHea
     return true;
 }
 
-bool vuprs::net::DecodeInferenceDataHeader(const uint8_t *data, size_t bytes, InferenceDataHeader *header, std::string *error)
+bool beamedge::net::DecodeInferenceDataHeader(const uint8_t *data, size_t bytes, InferenceDataHeader *header, std::string *error)
 {
     if (data == nullptr || header == nullptr || bytes < DATA_HEADER_SIZE)
     {
@@ -242,7 +242,7 @@ bool vuprs::net::DecodeInferenceDataHeader(const uint8_t *data, size_t bytes, In
     return true;
 }
 
-bool vuprs::net::DecodeScanDataHeader(const uint8_t *data, size_t bytes, ScanDataHeader *header, std::string *error)
+bool beamedge::net::DecodeScanDataHeader(const uint8_t *data, size_t bytes, ScanDataHeader *header, std::string *error)
 {
     if (data == nullptr || header == nullptr || bytes < DATA_HEADER_SIZE)
     {
@@ -265,7 +265,7 @@ bool vuprs::net::DecodeScanDataHeader(const uint8_t *data, size_t bytes, ScanDat
     return true;
 }
 
-vuprs::net::OutFrame vuprs::net::MakeJsonFrame(MessageType type, uint32_t request_id, const std::string &payload)
+beamedge::net::OutFrame beamedge::net::MakeJsonFrame(MessageType type, uint32_t request_id, const std::string &payload)
 {
     OutFrame frame;
     FrameHeader header;
@@ -280,7 +280,7 @@ vuprs::net::OutFrame vuprs::net::MakeJsonFrame(MessageType type, uint32_t reques
     return frame;
 }
 
-vuprs::net::OutFrame vuprs::net::MakeBfFrame(const BfDataHeader &data_header,
+beamedge::net::OutFrame beamedge::net::MakeBfFrame(const BfDataHeader &data_header,
                                              std::shared_ptr<const std::vector<uint32_t>> samples,
                                              uint64_t sequence,
                                              uint64_t timestamp_ns)
@@ -299,7 +299,7 @@ vuprs::net::OutFrame vuprs::net::MakeBfFrame(const BfDataHeader &data_header,
     return frame;
 }
 
-vuprs::net::OutFrame vuprs::net::MakeScanFrame(const ScanDataHeader &data_header,
+beamedge::net::OutFrame beamedge::net::MakeScanFrame(const ScanDataHeader &data_header,
                                                std::shared_ptr<const std::vector<uint16_t>> values,
                                                uint64_t sequence,
                                                uint64_t timestamp_ns)
@@ -318,7 +318,7 @@ vuprs::net::OutFrame vuprs::net::MakeScanFrame(const ScanDataHeader &data_header
     return frame;
 }
 
-vuprs::net::OutFrame vuprs::net::MakeInferenceFrame(const InferenceDataHeader &data_header,
+beamedge::net::OutFrame beamedge::net::MakeInferenceFrame(const InferenceDataHeader &data_header,
                                                     std::shared_ptr<const std::vector<uint32_t>> tensor,
                                                     uint64_t sequence,
                                                     uint64_t timestamp_ns)

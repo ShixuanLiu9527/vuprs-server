@@ -20,7 +20,7 @@ static std::string EnsureTrailingSlash(const std::string &path)
     return path;
 }
 
-void vuprs::SplitFile(const std::string &fullpath, std::string *dir, std::string *filename, std::string *extension)
+void beamedge::SplitFile(const std::string &fullpath, std::string *dir, std::string *filename, std::string *extension)
 {
     size_t slash_pos = fullpath.find_last_of("/\\");
     size_t dot_pos = fullpath.find_last_of('.');
@@ -48,19 +48,19 @@ void vuprs::SplitFile(const std::string &fullpath, std::string *dir, std::string
     }
 }
 
-std::string vuprs::FileAbsolutePath(const std::string &path, const std::string &filename)
+std::string beamedge::FileAbsolutePath(const std::string &path, const std::string &filename)
 {
     std::string normalized_path = EnsureTrailingSlash(path);
     return normalized_path + filename;
 }
 
-std::string vuprs::AddPath(const std::string &base_path, const std::string &added_path)
+std::string beamedge::AddPath(const std::string &base_path, const std::string &added_path)
 {
     std::string normalized_base = EnsureTrailingSlash(base_path);
     return normalized_base + added_path;
 }
 
-bool vuprs::MakeDir(const std::string &dir)
+bool beamedge::MakeDir(const std::string &dir)
 {
     PARAM_CHECK(!dir.empty(), "misc", " dir empty.");
     std::string path;
@@ -84,7 +84,7 @@ bool vuprs::MakeDir(const std::string &dir)
     return true;
 }
 
-bool vuprs::PathExist(const std::string &path)
+bool beamedge::PathExist(const std::string &path)
 {
     struct stat info;
     if (stat(path.c_str(), &info) != 0)
@@ -92,7 +92,7 @@ bool vuprs::PathExist(const std::string &path)
     return S_ISDIR(info.st_mode);
 }
 
-bool vuprs::FileExist(const std::string &file)
+bool beamedge::FileExist(const std::string &file)
 {
     struct stat info;
     if (stat(file.c_str(), &info) != 0)
@@ -100,17 +100,17 @@ bool vuprs::FileExist(const std::string &file)
     return S_ISREG(info.st_mode);
 }
 
-bool vuprs::SaveToCSV(const std::vector<double> &data, const std::string &filename)
+bool beamedge::SaveToCSV(const std::vector<double> &data, const std::string &filename)
 {
     if (data.empty())
     {
         return true;
     }
     std::string dir;
-    vuprs::SplitFile(filename, &dir, nullptr, nullptr);
-    if (!dir.empty() && !vuprs::PathExist(dir))
+    beamedge::SplitFile(filename, &dir, nullptr, nullptr);
+    if (!dir.empty() && !beamedge::PathExist(dir))
     {
-        vuprs::MakeDir(dir);
+        beamedge::MakeDir(dir);
     }
     std::ofstream file(filename);
     if (!file.is_open())
@@ -126,7 +126,7 @@ bool vuprs::SaveToCSV(const std::vector<double> &data, const std::string &filena
     return true;
 }
 
-bool vuprs::SaveToCSV(const std::vector<std::vector<double>> &data, const std::string &filename)
+bool beamedge::SaveToCSV(const std::vector<std::vector<double>> &data, const std::string &filename)
 {
     if (data.empty())
         return true;
@@ -137,10 +137,10 @@ bool vuprs::SaveToCSV(const std::vector<std::vector<double>> &data, const std::s
             return false;
     }
     std::string dir;
-    vuprs::SplitFile(filename, &dir, nullptr, nullptr);
-    if (!dir.empty() && !vuprs::PathExist(dir))
+    beamedge::SplitFile(filename, &dir, nullptr, nullptr);
+    if (!dir.empty() && !beamedge::PathExist(dir))
     {
-        vuprs::MakeDir(dir);
+        beamedge::MakeDir(dir);
     }
     std::ofstream file(filename);
     if (!file.is_open())
@@ -160,17 +160,17 @@ bool vuprs::SaveToCSV(const std::vector<std::vector<double>> &data, const std::s
     return true;
 }
 
-bool vuprs::SaveToCSV_complex(const std::vector<std::complex<double>> &data, const std::string &filename)
+bool beamedge::SaveToCSV_complex(const std::vector<std::complex<double>> &data, const std::string &filename)
 {
     if (data.empty())
     {
         return true;
     }
     std::string dir;
-    vuprs::SplitFile(filename, &dir, nullptr, nullptr);
-    if (!dir.empty() && !vuprs::PathExist(dir))
+    beamedge::SplitFile(filename, &dir, nullptr, nullptr);
+    if (!dir.empty() && !beamedge::PathExist(dir))
     {
-        vuprs::MakeDir(dir);
+        beamedge::MakeDir(dir);
     }
     std::ofstream file(filename);
     if (!file.is_open())

@@ -7,10 +7,10 @@ YELLOW='\033[1;33m'
 NC='\033[0m'  # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-BUILD_OUTPUT="${VUPRS_ROOT}/build"
-RUNTIME_SCRIPTS_DIR="${VUPRS_ROOT}/scripts/runtime"
-OUTPUT_DIR="${VUPRS_ROOT}/vuprs"
+BEAMEDGE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+BUILD_OUTPUT="${BEAMEDGE_ROOT}/build"
+RUNTIME_SCRIPTS_DIR="${BEAMEDGE_ROOT}/scripts/runtime"
+OUTPUT_DIR="${BEAMEDGE_ROOT}/beamedge"
 XDMA_KO_OVERRIDE=""
 VERSION_OVERRIDE=""
 DEPLOY_SHARE=1
@@ -20,12 +20,12 @@ usage()
     cat <<EOF
 Usage: $0 [options]
 
-Generate the vuprs/ runtime directory from build outputs.
+Generate the beamedge/ runtime directory from build outputs.
 
 Options:
   --build-dir DIR   Build directory (default: <repo>/build)
   --xdma-ko FILE    XDMA module to package (default: <build-dir>/xdma/xdma.ko)
-  --output DIR      Runtime directory (default: <repo>/vuprs)
+  --output DIR      Runtime directory (default: <repo>/beamedge)
   --version VERSION Release version written to version.json (default: CMakeLists.txt)
   --no-share        Do not deploy to the VMware shared folder
   -h, --help        Show this help
@@ -73,20 +73,20 @@ done
 XDMA_DRIVER="${XDMA_KO_OVERRIDE:-${BUILD_OUTPUT}/xdma/xdma.ko}"
 SERVER="${BUILD_OUTPUT}/server"
 FPGA_TOOL="${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool"
-UPDATE_TOOL="${BUILD_OUTPUT}/vuprs-update-tool"
-CONFIGS="${VUPRS_ROOT}/configs"
+UPDATE_TOOL="${BUILD_OUTPUT}/beamedge-update-tool"
+CONFIGS="${BEAMEDGE_ROOT}/configs"
 FFTW_OUTPUT_DIR="${BUILD_OUTPUT}/3rdparty/fftw3"
 RUN_SHELL="${RUNTIME_SCRIPTS_DIR}/runtime/run_server.sh"
 
-CMAKE_FILE="${VUPRS_ROOT}/CMakeLists.txt"
+CMAKE_FILE="${BEAMEDGE_ROOT}/CMakeLists.txt"
 if [ -z "${VERSION_OVERRIDE}" ]; then
-    VERSION_OVERRIDE="$(sed -n 's/^[[:space:]]*project[[:space:]]*([[:space:]]*vuprs[[:space:]]\+VERSION[[:space:]]\+\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p' "${CMAKE_FILE}" | head -n 1)"
+    VERSION_OVERRIDE="$(sed -n 's/^[[:space:]]*project[[:space:]]*([[:space:]]*beamedge[[:space:]]\+VERSION[[:space:]]\+\([0-9]\+\.[0-9]\+\.[0-9]\+\).*/\1/p' "${CMAKE_FILE}" | head -n 1)"
 fi
 if ! [[ "${VERSION_OVERRIDE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo -e "${RED}Cannot determine a valid version (got '${VERSION_OVERRIDE}').${NC}"
     exit 1
 fi
-RKNPU2_LIB_DIR="${VUPRS_ROOT}/3rdparty/rknpu2/librknn_api/aarch64"
+RKNPU2_LIB_DIR="${BEAMEDGE_ROOT}/3rdparty/rknpu2/librknn_api/aarch64"
 VM_SHARE_DIR="/mnt/hgfs/share-win"  # VMware shared folder mount point
 
 # Check file or directories exits.
@@ -116,8 +116,8 @@ mkdir -p "${OUTPUT_DIR}/model"
 cp "${XDMA_DRIVER}" "${OUTPUT_DIR}/xdma.ko"
 bash "${SCRIPT_DIR}/copy_board_scripts.sh" --source "${RUNTIME_SCRIPTS_DIR}" --output "${OUTPUT_DIR}/scripts" || exit 1
 mkdir -p "${OUTPUT_DIR}/scripts/update"
-cp "${UPDATE_TOOL}" "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
-chmod +x "${OUTPUT_DIR}/scripts/update/vuprs-update-tool"
+cp "${UPDATE_TOOL}" "${OUTPUT_DIR}/scripts/update/beamedge-update-tool"
+chmod +x "${OUTPUT_DIR}/scripts/update/beamedge-update-tool"
 cp "${SERVER}" "${OUTPUT_DIR}/server"
 cp "${RKNPU2_LIB_DIR}"/*.so "${OUTPUT_DIR}/rknpu2/"
 cp -R "${CONFIGS}/." "${OUTPUT_DIR}/configs/"
@@ -138,7 +138,7 @@ if [ -z "${KERNEL_VERMAGIC}" ]; then
 fi
 cat > "${OUTPUT_DIR}/version.json" <<EOF
 {
-    "name": "vuprs-server",
+    "name": "beamedge-server",
     "version": "${VERSION_OVERRIDE}",
     "arch": "aarch64",
     "protocol_version": 1,
@@ -146,13 +146,13 @@ cat > "${OUTPUT_DIR}/version.json" <<EOF
 }
 EOF
 
-# Deploy vuprs/ and fpga_tool to the VMware shared folder (if mounted).
+# Deploy beamedge/ and fpga_tool to the VMware shared folder (if mounted).
 if [ "${DEPLOY_SHARE}" -eq 0 ]; then
     echo -e "${BLUE}Skip deploy to VMware shared folder (--no-share).${NC}"
 elif mountpoint -q "${VM_SHARE_DIR}"; then
-    # fpga_tool sits next to vuprs/ in the shared folder.
-    if mkdir -p "${VM_SHARE_DIR}/vuprs" \
-        && cp -rf "${OUTPUT_DIR}/." "${VM_SHARE_DIR}/vuprs/" \
+    # fpga_tool sits next to beamedge/ in the shared folder.
+    if mkdir -p "${VM_SHARE_DIR}/beamedge" \
+        && cp -rf "${OUTPUT_DIR}/." "${VM_SHARE_DIR}/beamedge/" \
         && cp "${FPGA_TOOL}" "${VM_SHARE_DIR}/fpga_tool"; then
         echo -e "${GREEN}Deploy to VMware shared folder DONE: ${VM_SHARE_DIR}${NC}"
     else
@@ -164,5 +164,5 @@ else
 fi
 
 echo -e "${GREEN}Generate DONE${NC}"
-echo -e "${GREEN}You can find vuprs in ${OUTPUT_DIR}${NC}"
-echo -e "${BLUE}Note: Before running, you need to place the *.rknn in the directory: vuprs/model ${NC}"
+echo -e "${GREEN}You can find beamedge in ${OUTPUT_DIR}${NC}"
+echo -e "${BLUE}Note: Before running, you need to place the *.rknn in the directory: beamedge/model ${NC}"

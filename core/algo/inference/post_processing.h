@@ -4,7 +4,7 @@
 #include <math.h>
 #include <Eigen/Dense>
 
-namespace vuprs
+namespace beamedge
 {
     Eigen::VectorXd softmax(const Eigen::VectorXd &vec);
 }

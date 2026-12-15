@@ -29,13 +29,13 @@ jobs:
       - name: Build and package
         env:
           # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
-          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+          BEAMEDGE_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
         run: bash scripts/package_release.sh
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v6
         with:
-          name: vuprs-server-${{ github.ref_name }}
+          name: beamedge-server-${{ github.ref_name }}
           path: |
             dist/*.tar.gz
             dist/SHA256SUMS.txt
@@ -44,7 +44,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
-          name: VUPRS Server ${{ github.ref_name }}
+          name: BeamEdge Server ${{ github.ref_name }}
           body_path: docs/releases/${{ github.ref_name }}.md
           files: |
             dist/*.tar.gz

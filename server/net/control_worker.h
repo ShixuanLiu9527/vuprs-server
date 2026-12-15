@@ -1,5 +1,5 @@
-#ifndef VUPRS_NET_CONTROL_WORKER_H
-#define VUPRS_NET_CONTROL_WORKER_H
+#ifndef BEAMEDGE_NET_CONTROL_WORKER_H
+#define BEAMEDGE_NET_CONTROL_WORKER_H
 
 #include <atomic>
 #include <condition_variable>
@@ -13,7 +13,7 @@
 #include <thread>
 #include "3rdparty/nlohmann/json.hpp"
 
-namespace vuprs
+namespace beamedge
 {
     namespace net
     {

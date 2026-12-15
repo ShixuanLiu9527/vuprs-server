@@ -4,7 +4,7 @@
 
 <b>English</b> &nbsp;|&nbsp; <a href="./build_and_usage_cn.md">简体中文</a>
 
-This document describes the compilation, deployment and running workflow of VUPRS Server. For protocol details see [`protocol_cmd.md`](protocol_cmd.md), and for the FPGA debug tool see [`ug-fpga-tool.md`](ug-fpga-tool.md).
+This document describes the compilation, deployment and running workflow of BeamEdge Server. For protocol details see [`protocol_cmd.md`](protocol_cmd.md), and for the FPGA debug tool see [`ug-fpga-tool.md`](ug-fpga-tool.md).
 
 ## 1. Environment Preparation
 
@@ -71,10 +71,10 @@ build/
 sudo bash ./scripts/prepare/create_run_dir.sh
 ```
 
-This script generates the `vuprs/` directory at the repository root (next to `build.sh`), containing:
+This script generates the `beamedge/` directory at the repository root (next to `build.sh`), containing:
 
 ```text
-vuprs/
+beamedge/
 ├── server                    # Server
 ├── version.json              # Release version, arch, kernel_vermagic
 ├── xdma.ko                   # XDMA driver
@@ -96,12 +96,12 @@ vuprs/
     │   └── mount_xdma.sh     # XDMA driver mount (for debugging)
     └── update/
         ├── apply_update.sh   # Independent server updater
-        └── vuprs-update-tool # C++ verifier/state helper (JSON/SHA-256)
+        └── beamedge-update-tool # C++ verifier/state helper (JSON/SHA-256)
 ```
 
-Place the RKNN model at `vuprs/model/model.rknn` (or modify `rknn-model.path` in `configs/rknn_config.json`).
+Place the RKNN model at `beamedge/model/model.rknn` (or modify `rknn-model.path` in `configs/rknn_config.json`).
 
-If the development machine has the VMware shared directory `/mnt/hgfs/share-win` mounted, the script additionally copies `vuprs/` and `fpga_tool` to that directory, making it easier to transfer them to the board.
+If the development machine has the VMware shared directory `/mnt/hgfs/share-win` mounted, the script additionally copies `beamedge/` and `fpga_tool` to that directory, making it easier to transfer them to the board.
 
 ## 6. Configure Board-side Networking (Optional)
 
@@ -115,13 +115,13 @@ GATEWAY=""
 DNS=""
 ```
 
-In the board-side `vuprs/` directory, run:
+In the board-side `beamedge/` directory, run:
 
 ```bash
 sudo bash ./scripts/setup/net_config.sh
 ```
 
-The script backs up the original configuration to `/etc/network/interfaces.bak_vuprs`. For a direct connection, leave `GATEWAY`/`DNS` empty and the script will not write the corresponding lines.
+The script backs up the original configuration to `/etc/network/interfaces.bak_beamedge`. For a direct connection, leave `GATEWAY`/`DNS` empty and the script will not write the corresponding lines.
 
 ### 6.1 Plug-and-play (dnsmasq DHCP)
 
@@ -131,13 +131,13 @@ Applicable conditions:
 - `eth0` is directly connected to the host computer and is not connected to the office LAN;
 - `dnsmasq` is installed; if it is not, `setup_all.sh` attempts to install it automatically via apt/opkg/dnf/yum/apk.
 
-**One-key setup (recommended)**, run in the `vuprs/` runtime directory:
+**One-key setup (recommended)**, run in the `beamedge/` runtime directory:
 
 ```bash
 sudo bash ./scripts/setup/setup_all.sh
 ```
 
-It performs the following in order: set the board's static IP (default `192.168.50.10/24`) → configure and start dnsmasq DHCP → install and start `vuprs-server.service`.
+It performs the following in order: set the board's static IP (default `192.168.50.10/24`) → configure and start dnsmasq DHCP → install and start `beamedge-server.service`.
 
 Common options:
 
@@ -168,9 +168,9 @@ sudo bash ./scripts/setup/install_server_service.sh "$(pwd)" --start
 
 The scripts generate:
 
-- `/etc/vuprs-dhcp.conf`: DHCP configuration;
-- `/etc/systemd/system/vuprs-dhcp.service`: DHCP boot service;
-- `/etc/systemd/system/vuprs-server.service`: server boot service.
+- `/etc/beamedge-dhcp.conf`: DHCP configuration;
+- `/etc/systemd/system/beamedge-dhcp.service`: DHCP boot service;
+- `/etc/systemd/system/beamedge-server.service`: server boot service.
 
 DHCP configuration characteristics:
 
@@ -189,8 +189,8 @@ Verification:
 
 ```bash
 ip -4 addr show eth0
-systemctl status vuprs-dhcp.service
-systemctl status vuprs-server.service
+systemctl status beamedge-dhcp.service
+systemctl status beamedge-server.service
 ss -lunp | grep ':67'
 ss -ltnp | grep ':8080'
 ```
@@ -204,17 +204,17 @@ Test-NetConnection 192.168.50.10 -Port 8080
 
 Notes:
 
-- Use either `scripts/runtime/run_server.sh` or `vuprs-server.service`, not both, otherwise port 8080 will conflict;
+- Use either `scripts/runtime/run_server.sh` or `beamedge-server.service`, not both, otherwise port 8080 will conflict;
 - If the board actually uses NetworkManager/networkd, `scripts/setup/net_config.sh` may not take effect; use the corresponding network configuration instead (see the networking notes in the README). DHCP can still use the standalone dnsmasq service from `scripts/setup/setup_dhcp.sh`;
-- If startup fails, check `journalctl -u vuprs-dhcp -n 50` or `journalctl -u vuprs-server -n 50`;
+- If startup fails, check `journalctl -u beamedge-dhcp -n 50` or `journalctl -u beamedge-server -n 50`;
 - If you change the board IP or address pool, prefer `scripts/setup/setup_all.sh --ip/--pool-start/--pool-end`; when running the scripts manually, modify the variables at the top of both `scripts/setup/net_config.sh` and `scripts/setup/setup_dhcp.sh`.
 
 ## 7. Start the Server
 
-Copy the `vuprs/` directory to any location on the board, enter the directory and run with **root** privileges:
+Copy the `beamedge/` directory to any location on the board, enter the directory and run with **root** privileges:
 
 ```bash
-cd vuprs/
+cd beamedge/
 sudo bash ./scripts/runtime/run_server.sh
 ```
 
@@ -245,14 +245,14 @@ The network layer (`server/net/`) does not depend on FPGA/RKNN and can be built 
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target vuprs_mock_server vuprs_net_tests
-ctest --test-dir build -R vuprs_net_tests --output-on-failure
+cmake --build build --target beamedge_mock_server beamedge_net_tests
+ctest --test-dir build -R beamedge_net_tests --output-on-failure
 ```
 
 Start the mock server:
 
 ```bash
-./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
+./build/beamedge_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
 ## 10. FPGA Debug Tool
@@ -270,9 +270,9 @@ See [`ug-fpga-tool.md`](ug-fpga-tool.md) for detailed commands.
 
 - **`build.sh` reports a kernel path error**: make sure `XDMA_KERNEL_DIR` points to a configured, compiled target kernel source tree.
 - **Driver fails to load**: make sure you are running as root and that the PCIe device is recognized by the system; you can run `rmmod xdma` first and then retry.
-- **Shared libraries not found at startup**: make sure `vuprs/fftw3/` and `vuprs/rknpu2/` exist; `scripts/runtime/run_server.sh` sets `LD_LIBRARY_PATH` automatically.
+- **Shared libraries not found at startup**: make sure `beamedge/fftw3/` and `beamedge/rknpu2/` exist; `scripts/runtime/run_server.sh` sets `LD_LIBRARY_PATH` automatically.
 - **Inference never starts**: check the model path in `configs/rknn_config.json`, and whether the DMA buffer length is sufficient to hold one frame of inference data.
-- **Configuration file paths**: `scripts/runtime/run_server.sh` resolves the `vuprs/` root from its own location and uses `./configs/` inside it; customize it by modifying the 7 path variables in the script.
+- **Configuration file paths**: `scripts/runtime/run_server.sh` resolves the `beamedge/` root from its own location and uses `./configs/` inside it; customize it by modifying the 7 path variables in the script.
 
 ## 12. Automated GitHub Release
 
@@ -296,7 +296,7 @@ release.
 
 Release preconditions, checked by `scripts/verify_release.sh` before building:
 
-- The tag must be `v<version>` and match `project(vuprs VERSION ...)` in
+- The tag must be `v<version>` and match `project(beamedge VERSION ...)` in
   `CMakeLists.txt`.
 - The release notes file must exist at `docs/releases/<tag>.md`.
 - The prebuilt kernel module `.github/prebuilt/xdma.ko` must exist and be an
@@ -337,7 +337,7 @@ Install or restore ARM GNU 8.3 aarch64 cross toolchain
         v
 scripts/package_release.sh
    - scripts/build/build_server.sh (server + fpga_tool, no kernel module)
-   - scripts/prepare/create_run_dir.sh (stage vuprs/ with the prebuilt xdma.ko)
+   - scripts/prepare/create_run_dir.sh (stage beamedge/ with the prebuilt xdma.ko)
    - tar czf + SHA256SUMS.txt
         |
         v
@@ -352,7 +352,7 @@ The workflow has `contents: write` permission and uses the temporary
 
 Release assets:
 
-- `VUPRS-Server-<version>-aarch64.tar.gz` - the `vuprs/` runtime directory
+- `BeamEdge-Server-<version>-aarch64.tar.gz` - the `beamedge/` runtime directory
   (the same layout produced by `scripts/prepare/create_run_dir.sh`).
 - `SHA256SUMS.txt` - SHA-256 of the tarball.
 - Release notes from `docs/releases/<tag>.md`.
@@ -377,7 +377,7 @@ When the board kernel changes, rebuild the module locally and replace
 
 `scripts/package_release.sh` is the same script the workflow runs. It builds
 into `build-release/` and uses the prebuilt module, so it does not touch the
-local `build/` and `vuprs/` outputs:
+local `build/` and `beamedge/` outputs:
 
 ```bash
 bash ./scripts/package_release.sh

@@ -1,5 +1,5 @@
-#ifndef VUPRS_SERVER_UPDATE_SERVER_H
-#define VUPRS_SERVER_UPDATE_SERVER_H
+#ifndef BEAMEDGE_SERVER_UPDATE_SERVER_H
+#define BEAMEDGE_SERVER_UPDATE_SERVER_H
 
 #include <atomic>
 #include <cstdint>
@@ -16,7 +16,7 @@ namespace spdlog
     class logger;
 }
 
-namespace vuprs
+namespace beamedge
 {
     namespace update
     {

@@ -113,7 +113,7 @@ namespace
     }
 }
 
-vuprs::update::UpdateManager::UpdateManager(const std::string &root_dir,
+beamedge::update::UpdateManager::UpdateManager(const std::string &root_dir,
                                             const std::string &token,
                                             uint16_t update_port,
                                             const std::string &current_version)
@@ -129,45 +129,45 @@ vuprs::update::UpdateManager::UpdateManager(const std::string &root_dir,
     this->RefreshStateLocked();
 }
 
-vuprs::update::UpdateManager::~UpdateManager()
+beamedge::update::UpdateManager::~UpdateManager()
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     this->CloseUploadLocked(false);
 }
 
-std::string vuprs::update::UpdateManager::StagingDir() const
+std::string beamedge::update::UpdateManager::StagingDir() const
 {
     return this->root_dir_ + "/.update";
 }
 
-std::string vuprs::update::UpdateManager::PackagePath() const
+std::string beamedge::update::UpdateManager::PackagePath() const
 {
     return this->StagingDir() + "/package.tar.gz";
 }
 
-std::string vuprs::update::UpdateManager::MetaPath() const
+std::string beamedge::update::UpdateManager::MetaPath() const
 {
     return this->StagingDir() + "/package.meta";
 }
 
-std::string vuprs::update::UpdateManager::StateFilePath() const
+std::string beamedge::update::UpdateManager::StateFilePath() const
 {
     return this->root_dir_ + "/update_state.json";
 }
 
-std::string vuprs::update::UpdateManager::UpdaterScriptPath() const
+std::string beamedge::update::UpdateManager::UpdaterScriptPath() const
 {
     return this->root_dir_ + "/scripts/update/apply_update.sh";
 }
 
-bool vuprs::update::UpdateManager::CheckToken(const std::string &token) const
+bool beamedge::update::UpdateManager::CheckToken(const std::string &token) const
 {
     if (this->token_.empty())
         return false;
     return token == this->token_;
 }
 
-void vuprs::update::UpdateManager::RefreshStateLocked()
+void beamedge::update::UpdateManager::RefreshStateLocked()
 {
     std::ifstream file(this->StateFilePath());
     if (!file.is_open())
@@ -199,7 +199,7 @@ void vuprs::update::UpdateManager::RefreshStateLocked()
         this->state_.state = "idle";
 }
 
-bool vuprs::update::UpdateManager::SaveStateLocked(const std::string &state,
+bool beamedge::update::UpdateManager::SaveStateLocked(const std::string &state,
                                                    const std::string &to_version,
                                                    const std::string &message)
 {
@@ -231,7 +231,7 @@ bool vuprs::update::UpdateManager::SaveStateLocked(const std::string &state,
     return true;
 }
 
-void vuprs::update::UpdateManager::CloseUploadLocked(bool remove_files)
+void beamedge::update::UpdateManager::CloseUploadLocked(bool remove_files)
 {
     if (this->upload_fd_ >= 0)
     {
@@ -249,7 +249,7 @@ void vuprs::update::UpdateManager::CloseUploadLocked(bool remove_files)
     }
 }
 
-bool vuprs::update::UpdateManager::IsActive() const
+bool beamedge::update::UpdateManager::IsActive() const
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     const_cast<UpdateManager *>(this)->RefreshStateLocked();
@@ -259,21 +259,21 @@ bool vuprs::update::UpdateManager::IsActive() const
            this->state_.state == "applying";
 }
 
-bool vuprs::update::UpdateManager::IsApplying() const
+bool beamedge::update::UpdateManager::IsApplying() const
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     const_cast<UpdateManager *>(this)->RefreshStateLocked();
     return this->state_.state == "applying";
 }
 
-bool vuprs::update::UpdateManager::IsUploading() const
+bool beamedge::update::UpdateManager::IsUploading() const
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     const_cast<UpdateManager *>(this)->RefreshStateLocked();
     return this->state_.state == "receiving";
 }
 
-bool vuprs::update::UpdateManager::Prepare(const std::string &token, std::string *error)
+bool beamedge::update::UpdateManager::Prepare(const std::string &token, std::string *error)
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     if (!this->CheckToken(token))
@@ -300,7 +300,7 @@ bool vuprs::update::UpdateManager::Prepare(const std::string &token, std::string
     return true;
 }
 
-bool vuprs::update::UpdateManager::Cancel(const std::string &token, std::string *error)
+bool beamedge::update::UpdateManager::Cancel(const std::string &token, std::string *error)
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     if (!this->CheckToken(token))
@@ -326,7 +326,7 @@ bool vuprs::update::UpdateManager::Cancel(const std::string &token, std::string 
     return true;
 }
 
-nlohmann::json vuprs::update::UpdateManager::StatusJson() const
+nlohmann::json beamedge::update::UpdateManager::StatusJson() const
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     const_cast<UpdateManager *>(this)->RefreshStateLocked();
@@ -340,7 +340,7 @@ nlohmann::json vuprs::update::UpdateManager::StatusJson() const
     return json_data;
 }
 
-bool vuprs::update::UpdateManager::BeginUpload(const std::string &token,
+bool beamedge::update::UpdateManager::BeginUpload(const std::string &token,
                                                uint64_t size,
                                                const std::string &sha256,
                                                uint64_t *resume_offset,
@@ -442,7 +442,7 @@ bool vuprs::update::UpdateManager::BeginUpload(const std::string &token,
     return true;
 }
 
-bool vuprs::update::UpdateManager::WriteChunk(uint64_t offset,
+bool beamedge::update::UpdateManager::WriteChunk(uint64_t offset,
                                               const uint8_t *data,
                                               size_t length,
                                               uint64_t *received,
@@ -503,7 +503,7 @@ bool vuprs::update::UpdateManager::WriteChunk(uint64_t offset,
     return true;
 }
 
-bool vuprs::update::UpdateManager::VerifyPackageLocked(const std::string &sha256,
+bool beamedge::update::UpdateManager::VerifyPackageLocked(const std::string &sha256,
                                                        std::string *output,
                                                        std::string *error)
 {
@@ -519,18 +519,18 @@ bool vuprs::update::UpdateManager::VerifyPackageLocked(const std::string &sha256
     return true;
 }
 
-bool vuprs::update::UpdateManager::LaunchApplyLocked(const std::string &sha256, std::string *error)
+bool beamedge::update::UpdateManager::LaunchApplyLocked(const std::string &sha256, std::string *error)
 {
     const std::string apply_command = "cd " + ShellQuote(this->root_dir_) +
                                       " && bash ./scripts/update/apply_update.sh --apply --package .update/package.tar.gz --sha256 " +
                                       sha256;
     const std::string working_directory = "\"$(cd " + ShellQuote(this->root_dir_) + " && pwd)\"";
     /* Under systemd, a process started from this service stays in the
-     * vuprs-server cgroup even after setsid(), so systemctl stop would kill
+     * beamedge-server cgroup even after setsid(), so systemctl stop would kill
      * the updater before it replaces the files. Launch it as a separate
      * transient unit instead; manual starts use setsid/nohup as before. */
     const std::string command =
-        "if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet vuprs-server 2>/dev/null; then "
+        "if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet beamedge-server 2>/dev/null; then "
         "if ! command -v systemd-run >/dev/null 2>&1; then "
         "echo 'systemd-run is required to update a systemd-managed server' >&2; exit 1; fi; "
         "systemd-run --quiet --collect --working-directory=" + working_directory +
@@ -554,7 +554,7 @@ bool vuprs::update::UpdateManager::LaunchApplyLocked(const std::string &sha256, 
     return true;
 }
 
-bool vuprs::update::UpdateManager::FinishUpload(const std::string &token,
+bool beamedge::update::UpdateManager::FinishUpload(const std::string &token,
                                                 std::string *error,
                                                 std::string *info)
 {
@@ -620,7 +620,7 @@ bool vuprs::update::UpdateManager::FinishUpload(const std::string &token,
     return true;
 }
 
-void vuprs::update::UpdateManager::AbortUpload()
+void beamedge::update::UpdateManager::AbortUpload()
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     this->CloseUploadLocked(true);

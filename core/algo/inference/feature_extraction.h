@@ -8,7 +8,7 @@
 #include "algo/dsp/dsp.h"
 #include "logger/check.h"
 
-namespace vuprs
+namespace beamedge
 {
     inline double f2mel(double f) { return 2595.0 * log10(1.0 + f / 700.0); }
 

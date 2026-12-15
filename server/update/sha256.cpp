@@ -36,7 +36,7 @@ namespace
     }
 }
 
-vuprs::update::Sha256::Sha256()
+beamedge::update::Sha256::Sha256()
     : bit_length_(0), buffer_length_(0)
 {
     this->state_[0] = 0x6a09e667;
@@ -49,7 +49,7 @@ vuprs::update::Sha256::Sha256()
     this->state_[7] = 0x5be0cd19;
 }
 
-void vuprs::update::Sha256::Transform(const uint8_t block[64])
+void beamedge::update::Sha256::Transform(const uint8_t block[64])
 {
     uint32_t w[64];
     for (int i = 0; i < 16; i++)
@@ -99,7 +99,7 @@ void vuprs::update::Sha256::Transform(const uint8_t block[64])
     this->state_[7] += h;
 }
 
-void vuprs::update::Sha256::Update(const uint8_t *data, size_t length)
+void beamedge::update::Sha256::Update(const uint8_t *data, size_t length)
 {
     this->bit_length_ += static_cast<uint64_t>(length) * 8ULL;
     while (length > 0)
@@ -118,7 +118,7 @@ void vuprs::update::Sha256::Update(const uint8_t *data, size_t length)
     }
 }
 
-std::string vuprs::update::Sha256::FinalHex()
+std::string beamedge::update::Sha256::FinalHex()
 {
     uint8_t padding[64] = {0};
     padding[0] = 0x80;
@@ -147,7 +147,7 @@ std::string vuprs::update::Sha256::FinalHex()
     return result;
 }
 
-bool vuprs::update::Sha256::HashFile(const std::string &path, std::string *hex)
+bool beamedge::update::Sha256::HashFile(const std::string &path, std::string *hex)
 {
     if (hex == nullptr)
         return false;

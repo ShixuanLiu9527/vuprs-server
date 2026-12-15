@@ -1,5 +1,5 @@
-#ifndef VUPRS_NET_SESSION_H
-#define VUPRS_NET_SESSION_H
+#ifndef BEAMEDGE_NET_SESSION_H
+#define BEAMEDGE_NET_SESSION_H
 
 #include <array>
 #include <atomic>
@@ -17,7 +17,7 @@ namespace spdlog
     class logger;
 }
 
-namespace vuprs
+namespace beamedge
 {
     namespace net
     {

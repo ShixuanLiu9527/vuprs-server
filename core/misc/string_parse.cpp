@@ -3,7 +3,7 @@
 #include "misc/string_parse.h"
 #include "logger/check.h"
 
-uint64_t vuprs::ParseHexFromString(const std::string &data_string, bool *status)
+uint64_t beamedge::ParseHexFromString(const std::string &data_string, bool *status)
 {
     std::string hex_string = data_string;
     if (status != nullptr)
@@ -45,7 +45,7 @@ uint64_t vuprs::ParseHexFromString(const std::string &data_string, bool *status)
     }
 }
 
-int vuprs::ParseIntegerFromString(const std::string &data_string, bool *status)
+int beamedge::ParseIntegerFromString(const std::string &data_string, bool *status)
 {
     std::string parse_string = data_string;
     if (status != nullptr)
@@ -79,7 +79,7 @@ int vuprs::ParseIntegerFromString(const std::string &data_string, bool *status)
     }
 }
 
-double vuprs::ParseDoubleFromString(const std::string &data_string, bool *status)
+double beamedge::ParseDoubleFromString(const std::string &data_string, bool *status)
 {
     if (status != nullptr)
     {
@@ -104,20 +104,20 @@ double vuprs::ParseDoubleFromString(const std::string &data_string, bool *status
     }
 }
 
-uint64_t vuprs::ParseNumberFromString(const std::string &data_string, bool *status)
+uint64_t beamedge::ParseNumberFromString(const std::string &data_string, bool *status)
 {
     bool parse_status = false;
     uint64_t parse_data;
     if (status != nullptr)
         (*status) = false;
-    parse_data = vuprs::ParseHexFromString(data_string, &parse_status);
+    parse_data = beamedge::ParseHexFromString(data_string, &parse_status);
     if (parse_status)
     {
         if (status != nullptr)
             (*status) = true;
         return parse_data;
     }
-    parse_data = vuprs::ParseIntegerFromString(data_string, &parse_status);
+    parse_data = beamedge::ParseIntegerFromString(data_string, &parse_status);
     if (parse_status)
     {
         if (status != nullptr)
@@ -127,14 +127,14 @@ uint64_t vuprs::ParseNumberFromString(const std::string &data_string, bool *stat
     return 0;
 }
 
-std::string vuprs::Number2HexString(const uint64_t &num)
+std::string beamedge::Number2HexString(const uint64_t &num)
 {
     std::stringstream ss;
     ss << "0x" << std::hex << std::uppercase << num;
     return ss.str();
 }
 
-void vuprs::__JsonParseString(std::string *target, const nlohmann::json &json, const std::string &item, bool required)
+void beamedge::__JsonParseString(std::string *target, const nlohmann::json &json, const std::string &item, bool required)
 {
     PARAM_CHECK(target != nullptr, "misc", " Target cannot be NULL.");
     if (json.contains(item))
@@ -147,7 +147,7 @@ void vuprs::__JsonParseString(std::string *target, const nlohmann::json &json, c
     }
 }
 
-std::string vuprs::RemoveFrameIfExists(const std::string &message, const std::string &header, const std::string &tailer)
+std::string beamedge::RemoveFrameIfExists(const std::string &message, const std::string &header, const std::string &tailer)
 {
     std::string result = message;
     if (!header.empty() && result.size() >= header.size() &&
@@ -163,7 +163,7 @@ std::string vuprs::RemoveFrameIfExists(const std::string &message, const std::st
     return result;
 }
 
-std::string vuprs::AddFrameIfMissing(const std::string &message, const std::string &header, const std::string &tailer)
+std::string beamedge::AddFrameIfMissing(const std::string &message, const std::string &header, const std::string &tailer)
 {
     std::string result = message;
     const bool has_header = (!header.empty() && result.size() >= header.size() &&

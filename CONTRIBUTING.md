@@ -1,6 +1,6 @@
 # Contributing
 
-VUPRS Server is developed on short-lived branches and merged through pull
+BeamEdge Server is developed on short-lived branches and merged through pull
 requests targeting `main`. Normal development does not push directly to `main`.
 
 ## Before you start
@@ -55,6 +55,6 @@ successful `Pre-checkin` status.
 - Use short, imperative commit subjects such as `fix: ...`, `docs: ...` or
   `ci: ...`.
 - Do not commit generated build output (`build/`, `build-release/`, `dist/`,
-  `vuprs/`) or local toolchain files.
+  `beamedge/`) or local toolchain files.
 - Releases are created by maintainers with `./release.sh`; normal pull requests
   never publish a release.

@@ -7,7 +7,7 @@
 #include "algo/bf/fir.h"
 #include "misc/mt.h"
 
-namespace vuprs
+namespace beamedge
 {
     class BeamFormingAlgo;
 

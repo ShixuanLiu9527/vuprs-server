@@ -101,21 +101,21 @@ jobs:
         if: ${{ !inputs.docs_only && !inputs.package }}
         env:
           # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
-          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+          BEAMEDGE_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
         run: bash scripts/package_release.sh --build-only
 
       - name: Build and package
         if: ${{ !inputs.docs_only && inputs.package }}
         env:
           # GCC 8 keeps std::filesystem in the separate libstdc++fs library.
-          VUPRS_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
+          BEAMEDGE_CXX_STANDARD_LIBRARIES: "-lstdc++fs"
         run: bash scripts/package_release.sh
 
       - name: Upload pre-checkin package
         if: ${{ !inputs.docs_only && inputs.package }}
         uses: actions/upload-artifact@v6
         with:
-          name: vuprs-server-precheck
+          name: beamedge-server-precheck
           path: |
             dist/*.tar.gz
             dist/SHA256SUMS.txt

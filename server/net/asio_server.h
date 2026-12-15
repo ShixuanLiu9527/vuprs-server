@@ -1,5 +1,5 @@
-#ifndef VUPRS_NET_ASIO_SERVER_H
-#define VUPRS_NET_ASIO_SERVER_H
+#ifndef BEAMEDGE_NET_ASIO_SERVER_H
+#define BEAMEDGE_NET_ASIO_SERVER_H
 
 #include <cstdint>
 #include <memory>
@@ -14,7 +14,7 @@ namespace spdlog
     class logger;
 }
 
-namespace vuprs
+namespace beamedge
 {
     namespace net
     {
@@ -30,7 +30,7 @@ namespace vuprs
         };
 
         /**
-         * @brief Single-port Asio server for the VUPRS protocol.
+         * @brief Single-port Asio server for the BeamEdge protocol.
          *
          * Lifecycle: Start() before running Io(); Stop() from the io thread
          * (e.g. via asio::post) or after Io().run() has returned.

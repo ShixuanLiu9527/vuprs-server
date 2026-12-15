@@ -24,7 +24,7 @@
 #error __DEFAULT_ALIGNMENT_BYTES__ must bigger than 4U.
 #endif
 
-namespace vuprs
+namespace beamedge
 {
 
     class AlignedBuffer

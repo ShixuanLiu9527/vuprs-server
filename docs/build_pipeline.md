@@ -4,7 +4,7 @@
 
 <b>English</b> &nbsp;|&nbsp; <a href="./build_pipeline_cn.md">简体中文</a>
 
-This document describes how VUPRS Server is built locally in the development
+This document describes how BeamEdge Server is built locally in the development
 VM and by the GitHub release workflow, and how the scripts under `scripts/`
 call each other. For board deployment and runtime usage see
 [Build and Usage](build_and_usage.md).
@@ -20,8 +20,8 @@ scripts/
 │   └── build_server.sh         # server + fpga_tool CMake build/clean
 ├── prepare/
 │   ├── copy_board_scripts.sh   # copy the runtime scripts
-│   └── create_run_dir.sh       # generate the vuprs/ runtime directory
-├── runtime/                    # scripts tree copied to vuprs/scripts/
+│   └── create_run_dir.sh       # generate the beamedge/ runtime directory
+├── runtime/                    # scripts tree copied to beamedge/scripts/
 │   ├── runtime/run_server.sh
 │   ├── setup/
 │   │   ├── setup_all.sh
@@ -38,7 +38,7 @@ scripts/
 | :--- | :--- | :--- |
 | `scripts/build/build_xdma.sh` | Compile or clean the XDMA kernel module against the target kernel tree. Local only. | `build.sh` |
 | `scripts/build/build_server.sh` | Cross-compile `server` and `fpga_tool` with CMake. Also supports `--clean`. | `build.sh`, `package_release.sh` |
-| `scripts/prepare/create_run_dir.sh` | Generate the `vuprs/` runtime directory from build outputs. | `build.sh`, `package_release.sh` |
+| `scripts/prepare/create_run_dir.sh` | Generate the `beamedge/` runtime directory from build outputs. | `build.sh`, `package_release.sh` |
 | `scripts/prepare/copy_board_scripts.sh` | Copy the `scripts/runtime/` tree to an output directory. | `build.sh`, `create_run_dir.sh` |
 | `scripts/runtime/` | Board-side scripts tree (`runtime/`, `setup/`, `debug/`, `update/`). Copied, not executed, during a build. | `copy_board_scripts.sh` |
 | `scripts/package_release.sh` | Build and package the aarch64 release tarball. | GitHub workflows, or manually |
@@ -66,7 +66,7 @@ different toolchains.
 
 The userspace build uses [`cmake/rk3568_toolchain.cmake`](../cmake/rk3568_toolchain.cmake).
 Its default compiler paths are the local Linaro 7.5.0 toolchain. The release
-workflow overrides them through `VUPRS_C_COMPILER` and `VUPRS_CXX_COMPILER`.
+workflow overrides them through `BEAMEDGE_C_COMPILER` and `BEAMEDGE_CXX_COMPILER`.
 
 ### 2.2 `build.sh --all`
 
@@ -88,18 +88,18 @@ build.sh --all
 ├── deploy_run_dir()
 │   └── scripts/prepare/create_run_dir.sh
 │       ├── require build/xdma/xdma.ko, build/server, build/tools/fpga-cli/fpga_tool
-│       ├── create vuprs/{configs,fftw3,rknpu2,model}
+│       ├── create beamedge/{configs,fftw3,rknpu2,model}
 │       ├── copy xdma.ko, server, FFTW/RKNN libraries and configs
 │       ├── scripts/prepare/copy_board_scripts.sh
-│       │   --source scripts/runtime --output vuprs/scripts/
-│       └── if /mnt/hgfs/share-win is mounted, copy vuprs/ and fpga_tool there
+│       │   --source scripts/runtime --output beamedge/scripts/
+│       └── if /mnt/hgfs/share-win is mounted, copy beamedge/ and fpga_tool there
 │
 └── copy_board_scripts()
     └── scripts/prepare/copy_board_scripts.sh
         --source scripts/runtime --output build/scripts
 ```
 
-`deploy_run_dir()` only generates `vuprs/` when all three build artifacts
+`deploy_run_dir()` only generates `beamedge/` when all three build artifacts
 exist. Running `build.sh --server` without a previous `build.sh --xdma` therefore
 skips runtime-directory generation and prints a note.
 
@@ -123,10 +123,10 @@ build.sh --help         -> usage
 | `build/tools/fpga-cli/fpga_tool` | FPGA debug tool |
 | `build/3rdparty/fftw3/` | FFTW shared libraries built by CMake |
 | `build/scripts/` | Copy of the board scripts |
-| `vuprs/` | Runtime directory at the repository root (Git-ignored) |
+| `beamedge/` | Runtime directory at the repository root (Git-ignored) |
 
-When `/mnt/hgfs/share-win` is mounted, the same `vuprs/` tree is also copied to
-`/mnt/hgfs/share-win/vuprs/`, and `fpga_tool` to
+When `/mnt/hgfs/share-win` is mounted, the same `beamedge/` tree is also copied to
+`/mnt/hgfs/share-win/beamedge/`, and `fpga_tool` to
 `/mnt/hgfs/share-win/fpga_tool`.
 
 ## 3. GitHub Release Workflow
@@ -163,19 +163,19 @@ workflow.
 │   ├── docs/releases/<tag>.md exists and is non-empty
 │   └── .github/prebuilt/xdma.ko exists and is aarch64
 ├── install/cache ARM GNU 8.3 aarch64 cross toolchain
-│   └── set VUPRS_C_COMPILER, VUPRS_CXX_COMPILER
+│   └── set BEAMEDGE_C_COMPILER, BEAMEDGE_CXX_COMPILER
 ├── scripts/package_release.sh
 │   ├── derive version from the tag or CMakeLists.txt
-│   ├── default VUPRS_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
+│   ├── default BEAMEDGE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc -Wl,--allow-shlib-undefined
 │   ├── scripts/build/build_server.sh
 │   │   └── cmake -S . -B build-release (toolchain env overrides)
 │   ├── scripts/prepare/create_run_dir.sh
 │   │   --build-dir build-release
 │   │   --xdma-ko .github/prebuilt/xdma.ko
-│   │   --output build-release/staging/vuprs
+│   │   --output build-release/staging/beamedge
 │   │   --no-share
 │   │   └── scripts/prepare/copy_board_scripts.sh
-│   ├── tar -C build-release/staging -czf dist/VUPRS-Server-<version>-aarch64.tar.gz vuprs
+│   ├── tar -C build-release/staging -czf dist/BeamEdge-Server-<version>-aarch64.tar.gz beamedge
 │   └── sha256sum -> dist/SHA256SUMS.txt
 ├── actions/upload-artifact
 └── softprops/action-gh-release
@@ -195,10 +195,10 @@ target kernel tree. The kernel module in the package is
 | Shared-library symbols | `-Wl,--allow-shlib-undefined` (`librknnrt.so` resolves its C++ symbols from the target libstdc++ at runtime) |
 | Filesystem library | `-lstdc++fs` (GCC 8 keeps it separate) |
 | Build directory | `build-release/` |
-| Staging directory | `build-release/staging/vuprs/` |
+| Staging directory | `build-release/staging/beamedge/` |
 
 The toolchain archive is cached by the workflow. The compiler paths are passed
-through `VUPRS_C_COMPILER` and `VUPRS_CXX_COMPILER`, which the toolchain file
+through `BEAMEDGE_C_COMPILER` and `BEAMEDGE_CXX_COMPILER`, which the toolchain file
 prefers over its local defaults. The cache and install steps are shared with
 the pre-checkin workflow through
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain).
@@ -207,12 +207,12 @@ the pre-checkin workflow through
 
 | Path | Description |
 | :--- | :--- |
-| `dist/VUPRS-Server-<version>-aarch64.tar.gz` | Tarball whose root is `vuprs/` |
+| `dist/BeamEdge-Server-<version>-aarch64.tar.gz` | Tarball whose root is `beamedge/` |
 | `dist/SHA256SUMS.txt` | SHA-256 of the tarball |
 | `docs/releases/<tag>.md` | Release notes used as the Release body |
 
 The same files are uploaded as a GitHub Actions workflow artifact. The tarball
-contains the same `vuprs/` layout as a local build; only the compiler and link
+contains the same `beamedge/` layout as a local build; only the compiler and link
 settings differ.
 
 ## 4. Pre-checkin Build
@@ -236,8 +236,8 @@ precheckin --skip-test --package
 ```
 
 By default Pre-checkin builds the server and FPGA tool but skips packaging, so
-no package artifact is produced. `--package` additionally stages `vuprs/`,
-creates `dist/VUPRS-Server-<version>-aarch64.tar.gz` and `SHA256SUMS.txt`, and
+no package artifact is produced. `--package` additionally stages `beamedge/`,
+creates `dist/BeamEdge-Server-<version>-aarch64.tar.gz` and `SHA256SUMS.txt`, and
 uploads them as workflow artifacts.
 
 `--skip-test` is passed to the workflow as `skip_test` and currently has no
@@ -278,7 +278,7 @@ The workflow uses the same toolchain action and `scripts/package_release.sh`
 as the release workflow, but it does not verify a release tag and does not
 publish a release. The default build-only path runs the script with
 `--build-only`; when `package` is enabled it uploads `dist/*.tar.gz` and
-`dist/SHA256SUMS.txt` as the `vuprs-server-precheck` artifact.
+`dist/SHA256SUMS.txt` as the `beamedge-server-precheck` artifact.
 
 The toolchain install/cache steps live in
 [`.github/actions/install-aarch64-toolchain`](../.github/actions/install-aarch64-toolchain)
@@ -302,9 +302,9 @@ scripts/verify_release.sh
 | Build directory | `build/` | `build-release/` |
 | Compiler | Linaro 7.5.0 (toolchain file default) | ARM GNU 8.3 (environment override) |
 | C++ runtime | Dynamic libstdc++ | Static libstdc++/libgcc |
-| `vuprs/` output | `<repo>/vuprs/` | `build-release/staging/vuprs/` |
+| `beamedge/` output | `<repo>/beamedge/` | `build-release/staging/beamedge/` |
 | VMware share copy | Enabled when mounted | Disabled with `--no-share` |
-| Final output | `build/` + `vuprs/` | `dist/*.tar.gz` + `SHA256SUMS.txt` |
+| Final output | `build/` + `beamedge/` | `dist/*.tar.gz` + `SHA256SUMS.txt` |
 
 ## 6. Runtime Compatibility Notes
 
@@ -337,7 +337,7 @@ toolchain matching the board rootfs or use the locally built package.
 ## 7. Quick Reference
 
 ```bash
-# Local: kernel module + server + fpga_tool + vuprs/
+# Local: kernel module + server + fpga_tool + beamedge/
 sudo bash ./build.sh --all
 
 # Local: server + fpga_tool only

@@ -11,15 +11,15 @@
 /* ---------------------------------- DCRCB ------------------------------------- */
 /* ------------------------------------------------------------------------------ */
 
-vuprs::BF_DCRCB::BF_DCRCB()
+beamedge::BF_DCRCB::BF_DCRCB()
 {
 }
 
-vuprs::BF_DCRCB::~BF_DCRCB()
+beamedge::BF_DCRCB::~BF_DCRCB()
 {
 }
 
-void vuprs::BF_DCRCB::Prepare(int freq_num, int element_num)
+void beamedge::BF_DCRCB::Prepare(int freq_num, int element_num)
 {
     (void)element_num;
     this->gamma.resize(freq_num);
@@ -36,11 +36,11 @@ void vuprs::BF_DCRCB::Prepare(int freq_num, int element_num)
         this->eig_solver_cache.resize(worker_count);
 }
 
-void vuprs::BF_DCRCB::CalculateOneFrequency(int freq_idx,
+void beamedge::BF_DCRCB::CalculateOneFrequency(int freq_idx,
                                             int chunk_id,
-                                            const vuprs::BeamFormingArray &array,
+                                            const beamedge::BeamFormingArray &array,
                                             const Eigen::MatrixXcd &steering_vectors,
-                                            const vuprs::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
+                                            const beamedge::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
                                             const Eigen::VectorXd &signal_frequency_list,
                                             Eigen::MatrixXcd *result_weight_vectors)
 {
@@ -88,7 +88,7 @@ void vuprs::BF_DCRCB::CalculateOneFrequency(int freq_idx,
             return s2 / (s1 * s1) - rho;
         };
         /* - Generate range. The lower bound is a pole of f(lambda); nudge it inward. */
-        vuprs::IterationConfig iter;
+        beamedge::IterationConfig iter;
         iter.region_lo = -(1.0 / max_eig);                                              /* -1/max(eig) */
         iter.region_hi = ((1.0 / min_eig) - sqrt_M_rho / max_eig) / (sqrt_M_rho - 1.0); /* (1/min(eig) - sqrt(M*rho)/max(eig)) / (sqrt(M*rho) - 1) */
         iter.func = func_lambda;
@@ -97,7 +97,7 @@ void vuprs::BF_DCRCB::CalculateOneFrequency(int freq_idx,
                       "bf", " Invalid lambda region.");
         /* - Iteration */
         double lambda; /* result lambda */
-        RUNTIME_CHECK(vuprs::BisectionIteration1D(iter, &lambda), "bf", " Lambda iteration failed.");
+        RUNTIME_CHECK(beamedge::BisectionIteration1D(iter, &lambda), "bf", " Lambda iteration failed.");
 
         /** STEP 3: Get ps_hat. */
         /* - Apply (gamma.^-1 + lambda .* I).^-1 without materializing it: (U * D * U.H) * x = U * (D .* (U.H * x)). - */
@@ -124,7 +124,7 @@ void vuprs::BF_DCRCB::CalculateOneFrequency(int freq_idx,
     catch (const std::exception &)
     {
         /* DCRCB failed: fall back to MVDR with diagonal loading. */
-        (*result_weight_vectors).col(freq_idx) = vuprs::MVDRWithDiagonalLoading(solver, ps, R);
+        (*result_weight_vectors).col(freq_idx) = beamedge::MVDRWithDiagonalLoading(solver, ps, R);
     }
 }
 
@@ -132,32 +132,32 @@ void vuprs::BF_DCRCB::CalculateOneFrequency(int freq_idx,
 /* ------------------------------------ CBF ------------------------------------- */
 /* ------------------------------------------------------------------------------ */
 
-vuprs::BF_CBF::BF_CBF()
+beamedge::BF_CBF::BF_CBF()
 {
 }
 
-vuprs::BF_CBF::~BF_CBF()
+beamedge::BF_CBF::~BF_CBF()
 {
 }
 
-void vuprs::BF_CBF::Prepare(int freq_num, int element_num)
+void beamedge::BF_CBF::Prepare(int freq_num, int element_num)
 {
     (void)freq_num;
     (void)element_num;
 }
 
-void vuprs::BF_CBF::CalculateOneFrequency(int freq_idx,
+void beamedge::BF_CBF::CalculateOneFrequency(int freq_idx,
                                           int chunk_id,
-                                          const vuprs::BeamFormingArray &array,
+                                          const beamedge::BeamFormingArray &array,
                                           const Eigen::MatrixXcd &steering_vectors,
-                                          const vuprs::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
+                                          const beamedge::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
                                           const Eigen::VectorXd &signal_frequency_list,
                                           Eigen::MatrixXcd *result_weight_vectors)
 {
     (void)chunk_id; /* CBF has no per-worker cache */
     (void)covariance_matrices;
     (void)signal_frequency_list;
-    (*result_weight_vectors).col(freq_idx) = vuprs::CBFWeight(steering_vectors.col(freq_idx),
+    (*result_weight_vectors).col(freq_idx) = beamedge::CBFWeight(steering_vectors.col(freq_idx),
                                                               static_cast<int>(array.size()));
 }
 
@@ -165,15 +165,15 @@ void vuprs::BF_CBF::CalculateOneFrequency(int freq_idx,
 /* ------------------------------------ MVDR ------------------------------------ */
 /* ------------------------------------------------------------------------------ */
 
-vuprs::BF_MVDR::BF_MVDR()
+beamedge::BF_MVDR::BF_MVDR()
 {
 }
 
-vuprs::BF_MVDR::~BF_MVDR()
+beamedge::BF_MVDR::~BF_MVDR()
 {
 }
 
-void vuprs::BF_MVDR::Prepare(int freq_num, int element_num)
+void beamedge::BF_MVDR::Prepare(int freq_num, int element_num)
 {
     (void)freq_num;
     (void)element_num;
@@ -183,11 +183,11 @@ void vuprs::BF_MVDR::Prepare(int freq_num, int element_num)
         this->eig_solver_cache.resize(worker_count);
 }
 
-void vuprs::BF_MVDR::CalculateOneFrequency(int freq_idx,
+void beamedge::BF_MVDR::CalculateOneFrequency(int freq_idx,
                                            int chunk_id,
-                                           const vuprs::BeamFormingArray &array,
+                                           const beamedge::BeamFormingArray &array,
                                            const Eigen::MatrixXcd &steering_vectors,
-                                           const vuprs::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
+                                           const beamedge::aligned_vector<Eigen::MatrixXcd> &covariance_matrices,
                                            const Eigen::VectorXd &signal_frequency_list,
                                            Eigen::MatrixXcd *result_weight_vectors)
 {
@@ -196,7 +196,7 @@ void vuprs::BF_MVDR::CalculateOneFrequency(int freq_idx,
     RUNTIME_CHECK(chunk_id >= 0 && chunk_id < static_cast<int>(this->eig_solver_cache.size()),
                   "bf", " Invalid chunk id.");
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &solver = this->eig_solver_cache[chunk_id];
-    (*result_weight_vectors).col(freq_idx) = vuprs::MVDRWithDiagonalLoading(solver,
+    (*result_weight_vectors).col(freq_idx) = beamedge::MVDRWithDiagonalLoading(solver,
                                                                             steering_vectors.col(freq_idx),
                                                                             covariance_matrices[freq_idx]);
 }

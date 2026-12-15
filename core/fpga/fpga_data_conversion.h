@@ -80,7 +80,7 @@ constexpr uint16_t ADC_FRAME_TAILER__L = (uint16_t)(ADC_FRAME_TAILER & 0xFFFF);
      VAL == ADC_CHANNEL_NAME__B5 || VAL == ADC_CHANNEL_NAME__B6 || \
      VAL == ADC_CHANNEL_NAME__B7 || VAL == ADC_CHANNEL_NAME__B8)
 
-namespace vuprs
+namespace beamedge
 {
     class AlignedBufferDMA;
 

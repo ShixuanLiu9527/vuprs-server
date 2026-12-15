@@ -1,5 +1,5 @@
-#ifndef VUPRS_NET_FRAME_H
-#define VUPRS_NET_FRAME_H
+#ifndef BEAMEDGE_NET_FRAME_H
+#define BEAMEDGE_NET_FRAME_H
 
 #include <array>
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace vuprs
+namespace beamedge
 {
     namespace net
     {
@@ -16,7 +16,7 @@ namespace vuprs
         constexpr size_t MAX_PAYLOAD_BYTES = 8UL * 1024UL * 1024UL;
         constexpr uint16_t PROTOCOL_VERSION = 1;
 
-        constexpr std::array<uint8_t, 4> FRAME_MAGIC = {'V', 'U', 'P', 'R'};
+        constexpr std::array<uint8_t, 4> FRAME_MAGIC = {'B', 'E', 'A', 'M'};
 
         enum class MessageType : uint16_t
         {
