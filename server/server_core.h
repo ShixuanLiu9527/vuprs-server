@@ -1,5 +1,5 @@
-#ifndef VUPRS_SERVER_CORE_H
-#define VUPRS_SERVER_CORE_H
+#ifndef BEAMEDGE_SERVER_CORE_H
+#define BEAMEDGE_SERVER_CORE_H
 
 #include <atomic>
 #include <cstdint>
@@ -18,7 +18,7 @@ namespace spdlog
     class logger;
 }
 
-namespace vuprs
+namespace beamedge
 {
     struct SystemLoggerConfig
     {

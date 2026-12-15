@@ -194,7 +194,7 @@ void tool::FPGA_TOOL_ParseCommand(const std::vector<std::string> &args, const st
             result->operation = _FPGA_OPERATION::DEVICE_REGISTER_OPERATION__PDLY;
 
         result->isread = true;
-        result->offset = vuprs::ParseNumberFromString(args[6], &offset_parse_status);
+        result->offset = beamedge::ParseNumberFromString(args[6], &offset_parse_status);
 
         if (!offset_parse_status)
             result->operation = _FPGA_OPERATION::OPERATION_ERR;
@@ -213,8 +213,8 @@ void tool::FPGA_TOOL_ParseCommand(const std::vector<std::string> &args, const st
             result->operation = _FPGA_OPERATION::DEVICE_REGISTER_OPERATION__PDLY;
 
         result->isread = false;
-        result->offset = vuprs::ParseNumberFromString(args[6], &offset_parse_status);
-        result->value = vuprs::ParseNumberFromString(args[8], &value_parse_status);
+        result->offset = beamedge::ParseNumberFromString(args[6], &offset_parse_status);
+        result->value = beamedge::ParseNumberFromString(args[8], &value_parse_status);
 
         if (!offset_parse_status || !value_parse_status)
             result->operation = _FPGA_OPERATION::OPERATION_ERR;
@@ -237,7 +237,7 @@ void tool::FPGA_TOOL_ParseCommand(const std::vector<std::string> &args, const st
         else
             result->operation = _FPGA_OPERATION::OPERATION_ERR;
 
-        result->offset = vuprs::ParseNumberFromString(args[6], &offset_parse_status);
+        result->offset = beamedge::ParseNumberFromString(args[6], &offset_parse_status);
 
         if (IS_FILE_SIZE(args[8]))
         {
@@ -247,7 +247,7 @@ void tool::FPGA_TOOL_ParseCommand(const std::vector<std::string> &args, const st
         }
         else
         {
-            result->transfer_size = vuprs::ParseNumberFromString(args[8], &transfer_size_parse_status);
+            result->transfer_size = beamedge::ParseNumberFromString(args[8], &transfer_size_parse_status);
             result->transfer_size_if_file_size = false;
         }
 

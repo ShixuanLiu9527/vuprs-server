@@ -1,4 +1,4 @@
-"""Run the VUPRS beamforming simulation and produce the three figure sets.
+"""Run the BeamEdge beamforming simulation and produce the three figure sets.
 
 Usage:
     python main.py                  # all three tasks
@@ -179,7 +179,7 @@ def main() -> None:
         scene = replace(scene, position_error_radius_m=0.0)
     config = replace(config, scene=scene)
 
-    print("Running VUPRS beamforming simulation ...")
+    print("Running BeamEdge beamforming simulation ...")
     result = run_simulation(config)
     print(result.summary())
 

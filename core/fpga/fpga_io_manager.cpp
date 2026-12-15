@@ -7,24 +7,24 @@
 #include "fpga/fpga_io_manager.h"
 #include "logger/check.h"
 
-vuprs::FPGA_IOManagerBase::FPGA_IOManagerBase(const std::string &device_filename)
+beamedge::FPGA_IOManagerBase::FPGA_IOManagerBase(const std::string &device_filename)
 {
     this->fd = -1;
     RUNTIME_CHECK(this->Open(device_filename), "fpga", " Cannot open device file: " + device_filename);
 }
 
-vuprs::FPGA_IOManagerBase::FPGA_IOManagerBase()
+beamedge::FPGA_IOManagerBase::FPGA_IOManagerBase()
 {
     this->fd = -1;
     this->device_filename = "";
 }
 
-vuprs::FPGA_IOManagerBase::~FPGA_IOManagerBase()
+beamedge::FPGA_IOManagerBase::~FPGA_IOManagerBase()
 {
     this->Close();
 }
 
-void vuprs::FPGA_IOManagerBase::Close() noexcept
+void beamedge::FPGA_IOManagerBase::Close() noexcept
 {
     {
         std::lock_guard<std::mutex> lock(this->mut); /* LOCK */
@@ -37,12 +37,12 @@ void vuprs::FPGA_IOManagerBase::Close() noexcept
     }
 }
 
-std::string vuprs::FPGA_IOManagerBase::GetDeviceFilename() const
+std::string beamedge::FPGA_IOManagerBase::GetDeviceFilename() const
 {
     return this->device_filename;
 }
 
-bool vuprs::FPGA_IOManagerBase::Open(const std::string &device_filename) noexcept
+bool beamedge::FPGA_IOManagerBase::Open(const std::string &device_filename) noexcept
 {
     {
         std::lock_guard<std::mutex> lock(this->mut); /* LOCK */
@@ -65,26 +65,26 @@ bool vuprs::FPGA_IOManagerBase::Open(const std::string &device_filename) noexcep
     }
 }
 
-bool vuprs::FPGA_IOManagerBase::IsOpen() const
+bool beamedge::FPGA_IOManagerBase::IsOpen() const
 {
     return this->fd >= 0;
 }
 
 /* --------------------------------- FPGA IO Manager For Devices --------------------------------- */
 
-vuprs::FPGA_IOManagerForDevice::FPGA_IOManagerForDevice()
+beamedge::FPGA_IOManagerForDevice::FPGA_IOManagerForDevice()
 {
     this->is_mmapped = false;
 }
 
-vuprs::FPGA_IOManagerForDevice::FPGA_IOManagerForDevice(const std::string &device_filename)
+beamedge::FPGA_IOManagerForDevice::FPGA_IOManagerForDevice(const std::string &device_filename)
 {
     this->is_mmapped = false;
     this->fd = -1;
     RUNTIME_CHECK(this->Open(device_filename), "fpga", " Cannot open device file: " + device_filename);
 }
 
-vuprs::FPGA_IOManagerForDevice::~FPGA_IOManagerForDevice()
+beamedge::FPGA_IOManagerForDevice::~FPGA_IOManagerForDevice()
 {
     {
         std::lock_guard<std::mutex> lock(this->mut); /* LOCK */
@@ -92,17 +92,17 @@ vuprs::FPGA_IOManagerForDevice::~FPGA_IOManagerForDevice()
     }
 }
 
-int vuprs::FPGA_IOManagerForDevice::OpenFlags()
+int beamedge::FPGA_IOManagerForDevice::OpenFlags()
 {
     return (O_RDWR | O_SYNC);
 }
 
-bool vuprs::FPGA_IOManagerForDevice::OperationAfterOpened()
+bool beamedge::FPGA_IOManagerForDevice::OperationAfterOpened()
 {
     return this->MemoryMap();
 }
 
-bool vuprs::FPGA_IOManagerForDevice::MemoryMap()
+bool beamedge::FPGA_IOManagerForDevice::MemoryMap()
 {
     if (this->IsOpen() && !this->is_mmapped)
     {
@@ -114,7 +114,7 @@ bool vuprs::FPGA_IOManagerForDevice::MemoryMap()
     return false;
 }
 
-bool vuprs::FPGA_IOManagerForDevice::MemoryUnmap()
+bool beamedge::FPGA_IOManagerForDevice::MemoryUnmap()
 {
     if (this->is_mmapped && this->mmap_base != MAP_FAILED)
     {
@@ -126,7 +126,7 @@ bool vuprs::FPGA_IOManagerForDevice::MemoryUnmap()
     return false;
 }
 
-bool vuprs::FPGA_IOManagerForDevice::RegisterIO(uint32_t *io_value, uint32_t absolute_address, bool is_read)
+bool beamedge::FPGA_IOManagerForDevice::RegisterIO(uint32_t *io_value, uint32_t absolute_address, bool is_read)
 {
     RUNTIME_CHECK(this->IsOpen(), "fpga", " FPGA device file is not opened.");
     PARAM_CHECK(io_value != nullptr, "fpga", " iovalue is NULL.");
@@ -157,7 +157,7 @@ bool vuprs::FPGA_IOManagerForDevice::RegisterIO(uint32_t *io_value, uint32_t abs
     return true;
 }
 
-bool vuprs::FPGA_IOManagerForDevice::RegisterListIO(std::vector<uint32_t> *io_value_list, const std::vector<uint32_t> &absolute_address_list, bool is_read)
+bool beamedge::FPGA_IOManagerForDevice::RegisterListIO(std::vector<uint32_t> *io_value_list, const std::vector<uint32_t> &absolute_address_list, bool is_read)
 {
     RUNTIME_CHECK(this->IsOpen(), "fpga", " FPGA device file is not opened.");
     PARAM_CHECK(io_value_list != nullptr, "fpga", " iovalue is NULL.");
@@ -197,33 +197,33 @@ bool vuprs::FPGA_IOManagerForDevice::RegisterListIO(std::vector<uint32_t> *io_va
 
 /* --------------------------------- FPGA IO Manager For Memories --------------------------------- */
 
-vuprs::FPGA_IOManagerForMemory::FPGA_IOManagerForMemory()
+beamedge::FPGA_IOManagerForMemory::FPGA_IOManagerForMemory()
 {
     this->fd = -1;
 }
 
-vuprs::FPGA_IOManagerForMemory::FPGA_IOManagerForMemory(const std::string &device_filename)
+beamedge::FPGA_IOManagerForMemory::FPGA_IOManagerForMemory(const std::string &device_filename)
 {
     this->fd = -1;
     RUNTIME_CHECK(this->Open(device_filename), "fpga", " Cannot open device file: " + device_filename);
 }
 
-vuprs::FPGA_IOManagerForMemory::~FPGA_IOManagerForMemory()
+beamedge::FPGA_IOManagerForMemory::~FPGA_IOManagerForMemory()
 {
     this->fd = -1;
 }
 
-int vuprs::FPGA_IOManagerForMemory::OpenFlags()
+int beamedge::FPGA_IOManagerForMemory::OpenFlags()
 {
     return (O_RDWR);
 }
 
-bool vuprs::FPGA_IOManagerForMemory::OperationAfterOpened()
+bool beamedge::FPGA_IOManagerForMemory::OperationAfterOpened()
 {
     return true;
 }
 
-bool vuprs::FPGA_IOManagerForMemory::BufferIO(void *source, uint32_t absolute_address, uint32_t transferBytes, bool is_read)
+bool beamedge::FPGA_IOManagerForMemory::BufferIO(void *source, uint32_t absolute_address, uint32_t transferBytes, bool is_read)
 {
     RUNTIME_CHECK(this->IsOpen(), "fpga", " FPGA device file is not opened.");
     PARAM_CHECK(source != nullptr, "fpga", " source is NULL.");
@@ -247,18 +247,18 @@ bool vuprs::FPGA_IOManagerForMemory::BufferIO(void *source, uint32_t absolute_ad
 
 /* --------------------------------- FPGA IO Manager For Interrupt --------------------------------- */
 
-vuprs::FPGA_IOManagerForInterrput::FPGA_IOManagerForInterrput()
+beamedge::FPGA_IOManagerForInterrput::FPGA_IOManagerForInterrput()
 {
     this->fd = -1;
 }
 
-vuprs::FPGA_IOManagerForInterrput::FPGA_IOManagerForInterrput(const std::string &device_filename)
+beamedge::FPGA_IOManagerForInterrput::FPGA_IOManagerForInterrput(const std::string &device_filename)
 {
     this->fd = -1;
     RUNTIME_CHECK(this->Open(device_filename), "fpga", " Cannot open device file: " + device_filename);
 }
 
-bool vuprs::FPGA_IOManagerForInterrput::SetTimeout(uint32_t timeout_ms)
+bool beamedge::FPGA_IOManagerForInterrput::SetTimeout(uint32_t timeout_ms)
 {
     if (timeout_ms < 1)
     {
@@ -273,22 +273,22 @@ bool vuprs::FPGA_IOManagerForInterrput::SetTimeout(uint32_t timeout_ms)
     return true;
 }
 
-vuprs::FPGA_IOManagerForInterrput::~FPGA_IOManagerForInterrput()
+beamedge::FPGA_IOManagerForInterrput::~FPGA_IOManagerForInterrput()
 {
     this->fd = -1;
 }
 
-int vuprs::FPGA_IOManagerForInterrput::OpenFlags()
+int beamedge::FPGA_IOManagerForInterrput::OpenFlags()
 {
     return (O_RDONLY);
 }
 
-bool vuprs::FPGA_IOManagerForInterrput::OperationAfterOpened()
+bool beamedge::FPGA_IOManagerForInterrput::OperationAfterOpened()
 {
     return true;
 }
 
-bool vuprs::FPGA_IOManagerForInterrput::ReadEvent(uint32_t *read_value)
+bool beamedge::FPGA_IOManagerForInterrput::ReadEvent(uint32_t *read_value)
 {
     RUNTIME_CHECK(this->IsOpen(), "fpga", " FPGA device file is not opened.");
     *read_value = 0;

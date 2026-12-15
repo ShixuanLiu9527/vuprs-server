@@ -3,7 +3,7 @@
 #include <iostream>
 #include "misc/mt.h"
 
-void vuprs::WaitForAllFutures(std::vector<std::future<void>> &futures)
+void beamedge::WaitForAllFutures(std::vector<std::future<void>> &futures)
 {
     std::exception_ptr first_error;
     for (auto &future : futures)
@@ -22,7 +22,7 @@ void vuprs::WaitForAllFutures(std::vector<std::future<void>> &futures)
         std::rethrow_exception(first_error);
 }
 
-vuprs::ThreadPool::ThreadPool(size_t num_threads) : stop(false)
+beamedge::ThreadPool::ThreadPool(size_t num_threads) : stop(false)
 {
     /* At least one worker; oversubscription is allowed to hide task latency. */
     num_threads = std::max<size_t>(size_t{1}, num_threads);
@@ -61,7 +61,7 @@ vuprs::ThreadPool::ThreadPool(size_t num_threads) : stop(false)
     }
 }
 
-vuprs::ThreadPool::~ThreadPool()
+beamedge::ThreadPool::~ThreadPool()
 {
     {
         std::unique_lock<std::mutex> lock(this->queue_mutex);

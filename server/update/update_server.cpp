@@ -42,7 +42,7 @@ namespace
     }
 }
 
-vuprs::update::UpdateServer::UpdateServer(uint16_t port,
+beamedge::update::UpdateServer::UpdateServer(uint16_t port,
                                           std::shared_ptr<UpdateManager> manager,
                                           std::shared_ptr<spdlog::logger> logger)
     : port_(port),
@@ -52,12 +52,12 @@ vuprs::update::UpdateServer::UpdateServer(uint16_t port,
 {
 }
 
-vuprs::update::UpdateServer::~UpdateServer()
+beamedge::update::UpdateServer::~UpdateServer()
 {
     this->Stop();
 }
 
-bool vuprs::update::UpdateServer::Start(std::string *error)
+bool beamedge::update::UpdateServer::Start(std::string *error)
 {
     if (this->started_)
         return true;
@@ -100,7 +100,7 @@ bool vuprs::update::UpdateServer::Start(std::string *error)
     return true;
 }
 
-void vuprs::update::UpdateServer::Stop()
+void beamedge::update::UpdateServer::Stop()
 {
     if (!this->started_)
         return;
@@ -113,7 +113,7 @@ void vuprs::update::UpdateServer::Stop()
     this->started_ = false;
 }
 
-void vuprs::update::UpdateServer::DoAccept()
+void beamedge::update::UpdateServer::DoAccept()
 {
     if (this->stop_.load())
         return;
@@ -134,7 +134,7 @@ void vuprs::update::UpdateServer::DoAccept()
         });
 }
 
-bool vuprs::update::UpdateServer::ReadExact(Tcp::socket &socket, uint8_t *data, size_t length)
+bool beamedge::update::UpdateServer::ReadExact(Tcp::socket &socket, uint8_t *data, size_t length)
 {
     size_t done = 0;
     while (done < length)
@@ -160,7 +160,7 @@ bool vuprs::update::UpdateServer::ReadExact(Tcp::socket &socket, uint8_t *data, 
     return true;
 }
 
-bool vuprs::update::UpdateServer::ReadFrame(Tcp::socket &socket,
+bool beamedge::update::UpdateServer::ReadFrame(Tcp::socket &socket,
                                             net::FrameHeader *header,
                                             std::vector<uint8_t> *payload)
 {
@@ -184,7 +184,7 @@ bool vuprs::update::UpdateServer::ReadFrame(Tcp::socket &socket,
     return this->ReadExact(socket, payload->data(), payload->size());
 }
 
-bool vuprs::update::UpdateServer::WriteJson(Tcp::socket &socket,
+bool beamedge::update::UpdateServer::WriteJson(Tcp::socket &socket,
                                             net::MessageType type,
                                             uint32_t request_id,
                                             const nlohmann::json &json)
@@ -226,7 +226,7 @@ bool vuprs::update::UpdateServer::WriteJson(Tcp::socket &socket,
     return true;
 }
 
-void vuprs::update::UpdateServer::HandleConnection(Tcp::socket socket)
+void beamedge::update::UpdateServer::HandleConnection(Tcp::socket socket)
 {
     asio::error_code ec;
     socket.set_option(Tcp::no_delay(true), ec);

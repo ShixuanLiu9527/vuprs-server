@@ -15,7 +15,7 @@
  * @note FIR scale: Q16.16
  */
 
-namespace vuprs
+namespace beamedge
 {
     constexpr double FPGA_TYPE_EPS = 1e-18;
     constexpr double Q15_FIXED_SCALE_16BIT = 32768.0;      /* 2^15 */

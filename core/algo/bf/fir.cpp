@@ -4,7 +4,7 @@
 #include "misc/string_parse.h"
 #include "logger/check.h"
 
-vuprs::FIRCalculator::FIRCalculator()
+beamedge::FIRCalculator::FIRCalculator()
 {
     this->fir_length = 0;
     this->fir_minimum_length = 0;
@@ -13,42 +13,42 @@ vuprs::FIRCalculator::FIRCalculator()
     this->freq_range_u = 1000000.0;
     this->last_signal_points = 0;
     this->config_done = false;
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
+    this->thread_pool = std::make_shared<beamedge::ThreadPool>(beamedge::DefaultThreadPoolSize());
 }
 
-void vuprs::FIRCalculator::SetThreadPool(std::shared_ptr<vuprs::ThreadPool> pool)
+void beamedge::FIRCalculator::SetThreadPool(std::shared_ptr<beamedge::ThreadPool> pool)
 {
     RUNTIME_CHECK(pool != nullptr, "bf", "Thread pool cannot be NULL");
     this->thread_pool = std::move(pool);
 }
 
-vuprs::FIRCalculator::~FIRCalculator()
+beamedge::FIRCalculator::~FIRCalculator()
 {
 }
 
-uint32_t vuprs::FIRCalculator::FIRLength() const
+uint32_t beamedge::FIRCalculator::FIRLength() const
 {
     return this->fir_length;
 }
 
-uint32_t vuprs::FIRCalculator::FIRMinimumLength() const
+uint32_t beamedge::FIRCalculator::FIRMinimumLength() const
 {
     return this->fir_minimum_length;
 }
 
-uint32_t vuprs::FIRCalculator::FIRMaximumLength() const
+uint32_t beamedge::FIRCalculator::FIRMaximumLength() const
 {
     return this->fir_maximum_length;
 }
 
-bool vuprs::FIRCalculator::IsValidLength(uint32_t length, uint32_t minimum_length, uint32_t maximum_length)
+bool beamedge::FIRCalculator::IsValidLength(uint32_t length, uint32_t minimum_length, uint32_t maximum_length)
 {
     return minimum_length <= maximum_length &&
            length >= minimum_length && length <= maximum_length &&
            length > 0 && (length & (length - 1)) == 0;
 }
 
-bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filename, uint32_t maximum_length)
+bool beamedge::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filename, uint32_t maximum_length)
 {
     std::ifstream f;
     f.open(json_filename);
@@ -62,10 +62,10 @@ bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filenam
     {
         RUNTIME_CHECK(false, "bf", " Failed to load FIR config from: " + json_filename);
     }
-    vuprs::__JsonStringParseINT<uint32_t>(&this->fir_length, json_data, "length", true);
-    vuprs::__JsonStringParseINT<uint32_t>(&this->fir_minimum_length, json_data, "minimum-length", true);
+    beamedge::__JsonStringParseINT<uint32_t>(&this->fir_length, json_data, "length", true);
+    beamedge::__JsonStringParseINT<uint32_t>(&this->fir_minimum_length, json_data, "minimum-length", true);
     this->fir_maximum_length = maximum_length;
-    RUNTIME_CHECK(vuprs::FIRCalculator::IsValidLength(this->fir_length,
+    RUNTIME_CHECK(beamedge::FIRCalculator::IsValidLength(this->fir_length,
                                                       this->fir_minimum_length,
                                                       this->fir_maximum_length),
                   "bf", " FIR length out of range or not a power of two.");
@@ -73,14 +73,14 @@ bool vuprs::FIRCalculator::ConfigFIRFromJsonFile(const std::string &json_filenam
     return true;
 }
 
-void vuprs::FIRCalculator::SetFrequencyRange(double lo, double hi)
+void beamedge::FIRCalculator::SetFrequencyRange(double lo, double hi)
 {
     PARAM_CHECK(lo < hi, "bf", " Lower >= Upper.");
     this->freq_range_l = lo;
     this->freq_range_u = hi;
 }
 
-bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::MatrixXcd &response,
+bool beamedge::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::MatrixXcd &response,
                                                                   double fs)
 {
     PARAM_CHECK(this->config_done, "bf", " Config not complete.");
@@ -115,29 +115,29 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 Eigen::VectorXcd h(N, 1);
                 std::vector<double> h_real_vec;
                 /* add filter */
-                vuprs::ApplyBandpassWindow(&Hd,
+                beamedge::ApplyBandpassWindow(&Hd,
                                            this->freq_range_l,
                                            this->freq_range_u,
                                            fs,
                                            N,
                                            bandpass_transition);
                 /* N/2+1 to N */
-                vuprs::CompleteConjugateSymmetric(&Hd);
+                beamedge::CompleteConjugateSymmetric(&Hd);
                 /* IFFT */
                 this->fft_managers[i].DoDFT(Hd.data(), h.data());
                 h /= (double)N;
                 /* Get Real */
                 Eigen::VectorXd h_real = h.real();
                 /* IFFT shift */
-                vuprs::ifftshift(&h_real);
+                beamedge::ifftshift(&h_real);
                 /* resize to L */
                 Eigen::Index start = (N - this->fir_length) / 2;
                 Eigen::VectorXd h_cut = h_real.segment(start, this->fir_length);
                 /* Add window */
-                vuprs::AddWindow<double>(&h_cut, vuprs::WindowType::SIG_WINDOW__HANN);
+                beamedge::AddWindow<double>(&h_cut, beamedge::WindowType::SIG_WINDOW__HANN);
                 h_cut.array() -= h_cut.mean(); /* Delete DC gain */
                 /* convert to std::vector */
-                vuprs::eigenVector2stdVector<double>(h_cut, &h_real_vec);
+                beamedge::eigenVector2stdVector<double>(h_cut, &h_real_vec);
                 /* Note: FIR multiplies c[k] by x[n-k]; keep the natural (non-reversed) order. */
                 /* dump */
                 double channel_max = h_cut.array().abs().maxCoeff();
@@ -148,23 +148,23 @@ bool vuprs::FIRCalculator::SolveCoeffUseExpectedFrequencyResponse(const Eigen::M
                 }
             }));
     }
-    vuprs::WaitForAllFutures(futures);
+    beamedge::WaitForAllFutures(futures);
     return true;
 }
 
-void vuprs::FIRCalculator::GetZeroFIRBankCoefficient(std::vector<std::vector<double>> *dst, uint32_t channel_number) const
+void beamedge::FIRCalculator::GetZeroFIRBankCoefficient(std::vector<std::vector<double>> *dst, uint32_t channel_number) const
 {
     PARAM_CHECK(this->config_done, "bf", " Config not complete.");
     PARAM_CHECK(this->fir_length > 0, "bf", " FIR length = 0");
     dst->resize(channel_number, std::vector<double>(this->fir_length, 0.0));
 }
 
-void vuprs::FIRCalculator::GetFIRBankCoefficient(std::vector<std::vector<double>> *dst) const
+void beamedge::FIRCalculator::GetFIRBankCoefficient(std::vector<std::vector<double>> *dst) const
 {
     *dst = this->fir_coefficient;
 }
 
-double vuprs::FIRCalculator::MaxAbsoluteFIRCoefficient() const
+double beamedge::FIRCalculator::MaxAbsoluteFIRCoefficient() const
 {
     return this->max_abs_coefficient;
 }

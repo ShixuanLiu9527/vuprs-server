@@ -26,7 +26,7 @@ static int g_failures = 0;
 
 namespace
 {
-    std::array<asio::const_buffer, 3> Buffers(const vuprs::net::OutFrame &frame)
+    std::array<asio::const_buffer, 3> Buffers(const beamedge::net::OutFrame &frame)
     {
         std::array<asio::const_buffer, 3> buffers{
             asio::const_buffer(frame.header.data(), frame.header.size()),
@@ -49,7 +49,7 @@ namespace
         return buffers;
     }
 
-    bool SendFrame(asio::ip::tcp::socket &socket, const vuprs::net::OutFrame &frame, asio::error_code &ec)
+    bool SendFrame(asio::ip::tcp::socket &socket, const beamedge::net::OutFrame &frame, asio::error_code &ec)
     {
         auto buffers = Buffers(frame);
         asio::write(socket, buffers, ec);
@@ -57,16 +57,16 @@ namespace
     }
 
     bool ReadFrame(asio::ip::tcp::socket &socket,
-                   vuprs::net::FrameHeader *header,
+                   beamedge::net::FrameHeader *header,
                    std::vector<uint8_t> *payload,
                    asio::error_code &ec)
     {
-        std::array<uint8_t, vuprs::net::FRAME_HEADER_SIZE> header_bytes{};
+        std::array<uint8_t, beamedge::net::FRAME_HEADER_SIZE> header_bytes{};
         asio::read(socket, asio::buffer(header_bytes), ec);
         if (ec)
             return false;
         std::string error;
-        if (!vuprs::net::DecodeFrameHeader(header_bytes.data(), header_bytes.size(), header, &error))
+        if (!beamedge::net::DecodeFrameHeader(header_bytes.data(), header_bytes.size(), header, &error))
         {
             std::cerr << "decode header failed: " << error << std::endl;
             return false;
@@ -83,7 +83,7 @@ namespace
 
     void TestFrameCodec()
     {
-        using namespace vuprs::net;
+        using namespace beamedge::net;
         FrameHeader header;
         header.type = MessageType::BF_DATA;
         header.flags = 0xA5A5;
@@ -167,11 +167,11 @@ namespace
 
     void TestLoopback()
     {
-        auto service = std::make_shared<vuprs::mock::MockControlService>();
-        vuprs::net::AsioServerConfig config;
+        auto service = std::make_shared<beamedge::mock::MockControlService>();
+        beamedge::net::AsioServerConfig config;
         config.bind_address = "127.0.0.1";
         config.port = 0;
-        vuprs::net::AsioServer server(config, service);
+        beamedge::net::AsioServer server(config, service);
         std::string error;
         if (!server.Start(&error))
         {
@@ -200,19 +200,19 @@ namespace
 
         auto send_request = [&](uint32_t id, const std::string &json)
         {
-            auto frame = vuprs::net::MakeJsonFrame(vuprs::net::MessageType::CONTROL_REQUEST, id, json);
+            auto frame = beamedge::net::MakeJsonFrame(beamedge::net::MessageType::CONTROL_REQUEST, id, json);
             CHECK(SendFrame(client, frame, ec));
         };
-        auto read_one = [&](vuprs::net::FrameHeader *header, std::vector<uint8_t> *payload)
+        auto read_one = [&](beamedge::net::FrameHeader *header, std::vector<uint8_t> *payload)
         {
             return ReadFrame(client, header, payload, ec);
         };
 
         send_request(1, R"({"cmd":"ack","params":{}})");
-        vuprs::net::FrameHeader header;
+        beamedge::net::FrameHeader header;
         std::vector<uint8_t> payload;
         CHECK(read_one(&header, &payload));
-        CHECK(header.type == vuprs::net::MessageType::CONTROL_RESPONSE);
+        CHECK(header.type == beamedge::net::MessageType::CONTROL_RESPONSE);
         CHECK(header.request_id == 1);
         {
             auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
@@ -225,7 +225,7 @@ namespace
 
         send_request(99, R"({"cmd":"ping","params":{}})");
         CHECK(read_one(&header, &payload));
-        CHECK(header.type == vuprs::net::MessageType::CONTROL_RESPONSE);
+        CHECK(header.type == beamedge::net::MessageType::CONTROL_RESPONSE);
         CHECK(header.request_id == 99);
         {
             auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
@@ -264,7 +264,7 @@ namespace
         CHECK(header.request_id == 5);
         CHECK(nlohmann::json::parse(std::string(payload.begin(), payload.end()))["ok"].get<bool>());
 
-        vuprs::net::BfDataHeader bf;
+        beamedge::net::BfDataHeader bf;
         bf.sample_rate_millihz = 10000000;
         bf.sample_count = 4;
         auto samples = std::make_shared<std::vector<uint32_t>>(4);
@@ -272,18 +272,18 @@ namespace
         (*samples)[1] = 0xFFFFFFFFU;
         (*samples)[2] = 0x00000000U;
         (*samples)[3] = 0x00020000U;
-        server.Publisher()->Publish(vuprs::net::MakeBfFrame(bf, samples, 100, vuprs::net::NowNs()));
+        server.Publisher()->Publish(beamedge::net::MakeBfFrame(bf, samples, 100, beamedge::net::NowNs()));
 
         CHECK(read_one(&header, &payload));
-        CHECK(header.type == vuprs::net::MessageType::BF_DATA);
+        CHECK(header.type == beamedge::net::MessageType::BF_DATA);
         CHECK(header.sequence == 100);
-        CHECK(payload.size() == vuprs::net::DATA_HEADER_SIZE + 4 * sizeof(uint32_t));
-        vuprs::net::BfDataHeader bf_out;
+        CHECK(payload.size() == beamedge::net::DATA_HEADER_SIZE + 4 * sizeof(uint32_t));
+        beamedge::net::BfDataHeader bf_out;
         std::string decode_error;
-        CHECK(vuprs::net::DecodeBfDataHeader(payload.data(), payload.size(), &bf_out, &decode_error));
+        CHECK(beamedge::net::DecodeBfDataHeader(payload.data(), payload.size(), &bf_out, &decode_error));
         CHECK(bf_out.sample_count == 4);
 
-        vuprs::net::ScanDataHeader scan;
+        beamedge::net::ScanDataHeader scan;
         scan.points_half = 100;
         scan.data_points = 3;
         scan.sample_rate_millihz = 10000000;
@@ -294,18 +294,18 @@ namespace
         (*values)[0] = 0;
         (*values)[1] = 32768;
         (*values)[2] = 65535;
-        server.Publisher()->Publish(vuprs::net::MakeScanFrame(scan, values, 101, vuprs::net::NowNs()));
+        server.Publisher()->Publish(beamedge::net::MakeScanFrame(scan, values, 101, beamedge::net::NowNs()));
 
         CHECK(read_one(&header, &payload));
-        CHECK(header.type == vuprs::net::MessageType::SCAN_DATA);
+        CHECK(header.type == beamedge::net::MessageType::SCAN_DATA);
         CHECK(header.sequence == 101);
-        CHECK(payload.size() == vuprs::net::DATA_HEADER_SIZE + 3 * sizeof(uint16_t));
-        vuprs::net::ScanDataHeader scan_out;
-        CHECK(vuprs::net::DecodeScanDataHeader(payload.data(), payload.size(), &scan_out, &decode_error));
+        CHECK(payload.size() == beamedge::net::DATA_HEADER_SIZE + 3 * sizeof(uint16_t));
+        beamedge::net::ScanDataHeader scan_out;
+        CHECK(beamedge::net::DecodeScanDataHeader(payload.data(), payload.size(), &scan_out, &decode_error));
         CHECK(scan_out.points_half == 100);
         CHECK(scan_out.data_points == 3);
 
-        vuprs::net::InferenceDataHeader inference;
+        beamedge::net::InferenceDataHeader inference;
         inference.tensor_length = 5;
         auto tensor = std::make_shared<std::vector<uint32_t>>(5);
         (*tensor)[0] = 1;
@@ -313,14 +313,14 @@ namespace
         (*tensor)[2] = 3;
         (*tensor)[3] = 4;
         (*tensor)[4] = 5;
-        server.Publisher()->Publish(vuprs::net::MakeInferenceFrame(inference, tensor, 102, vuprs::net::NowNs()));
+        server.Publisher()->Publish(beamedge::net::MakeInferenceFrame(inference, tensor, 102, beamedge::net::NowNs()));
 
         CHECK(read_one(&header, &payload));
-        CHECK(header.type == vuprs::net::MessageType::INFERENCE_DATA);
+        CHECK(header.type == beamedge::net::MessageType::INFERENCE_DATA);
         CHECK(header.sequence == 102);
-        CHECK(payload.size() == vuprs::net::DATA_HEADER_SIZE + 5 * sizeof(uint32_t));
-        vuprs::net::InferenceDataHeader inference_out;
-        CHECK(vuprs::net::DecodeInferenceDataHeader(payload.data(), payload.size(), &inference_out, &decode_error));
+        CHECK(payload.size() == beamedge::net::DATA_HEADER_SIZE + 5 * sizeof(uint32_t));
+        beamedge::net::InferenceDataHeader inference_out;
+        CHECK(beamedge::net::DecodeInferenceDataHeader(payload.data(), payload.size(), &inference_out, &decode_error));
         CHECK(inference_out.tensor_length == 5);
 
         send_request(6, R"({"cmd":"stop","params":{}})");

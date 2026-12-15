@@ -5,19 +5,19 @@
 #include "misc/file_processing.h"
 #include "logger/check.h"
 
-vuprs::SignalData::SignalData()
+beamedge::SignalData::SignalData()
 {
-    this->_channel_name = vuprs::ADC_CHANNEL_ADDR_MAP;
+    this->_channel_name = beamedge::ADC_CHANNEL_ADDR_MAP;
 }
 
-void vuprs::SignalData::ToCSV(const std::string &output_file)
+void beamedge::SignalData::ToCSV(const std::string &output_file)
 {
     PARAM_CHECK(!(this->_channel_data.empty() || this->_channel_name.empty()), "fpga", " No channel data to export.");
     std::string dir;
-    vuprs::SplitFile(output_file, &dir, nullptr, nullptr);
-    if (!vuprs::PathExist(dir))
+    beamedge::SplitFile(output_file, &dir, nullptr, nullptr);
+    if (!beamedge::PathExist(dir))
     {
-        vuprs::MakeDir(dir);
+        beamedge::MakeDir(dir);
     }
     std::ofstream file(output_file);
     RUNTIME_CHECK(file.is_open(), "fpga", " Cannot open output file: " + output_file);
@@ -53,7 +53,7 @@ void vuprs::SignalData::ToCSV(const std::string &output_file)
     file.close();
 }
 
-bool vuprs::FPGACircularBuffer2Frames(vuprs::AlignedBufferDMA *buffer, vuprs::SignalData *adc_data, double fs, double v_scale, uint32_t point_pos_cbf)
+bool beamedge::FPGACircularBuffer2Frames(beamedge::AlignedBufferDMA *buffer, beamedge::SignalData *adc_data, double fs, double v_scale, uint32_t point_pos_cbf)
 {
     PARAM_CHECK(buffer->is_allocated(), "fpga", " Buffer is empty.");
     const uint16_t *raw_buffer_data = buffer->as<const uint16_t>();
@@ -76,7 +76,7 @@ bool vuprs::FPGACircularBuffer2Frames(vuprs::AlignedBufferDMA *buffer, vuprs::Si
             for (uint32_t ch = 0; ch < ADC_CHANNEL_NUMBER; ch++)
             {
                 adc_data->_channel_data[ch].emplace_back(std::complex<double>(
-                    vuprs::q15_adc_u16_to_real(raw_buffer_data[header_ptr + ch + 2], v_scale),
+                    beamedge::q15_adc_u16_to_real(raw_buffer_data[header_ptr + ch + 2], v_scale),
                     0.0));
             }
             frame_parsed_size++;
@@ -86,7 +86,7 @@ bool vuprs::FPGACircularBuffer2Frames(vuprs::AlignedBufferDMA *buffer, vuprs::Si
     }
     /* - Rotate - */
     for (uint32_t ch = 0; ch < ADC_CHANNEL_NUMBER; ch++)
-        vuprs::RotateCircularBuffer<std::complex<double>>(&adc_data->_channel_data[ch], point_pos_cbf);
+        beamedge::RotateCircularBuffer<std::complex<double>>(&adc_data->_channel_data[ch], point_pos_cbf);
     adc_data->fs = fs;
     adc_data->sampling_time = (1.0 / fs) * ((double)frame_parsed_size - 1.0);
     adc_data->signal_points = frame_parsed_size;

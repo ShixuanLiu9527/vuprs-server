@@ -13,7 +13,7 @@
 #define __LOGGER_FILE_MAX_SIZE__ 1024 * 1024 * 2 /* 2 MB */
 #define __LOGGER_FILE_MAX_FILES__ 10             /* 10 files */
 
-namespace vuprs
+namespace beamedge
 {
     class LogManager
     {
@@ -94,28 +94,28 @@ namespace vuprs
     };
 }
 
-#define V_FATAL vuprs::LogLevel::_V_FATAL /* Log level: fatal */
-#define V_ERROR vuprs::LogLevel::_V_ERROR /* Log level: error */
-#define V_WARN vuprs::LogLevel::_V_WARN   /* Log level: warn */
-#define V_INFO vuprs::LogLevel::_V_INFO   /* Log level: info */
-#define V_DEBUG vuprs::LogLevel::_V_DEBUG /* Log level: debug */
-#define V_TRACE vuprs::LogLevel::_V_TRACE /* Log level: trace */
-#if VUPRS_DEBUG
-#define _LOG(logger, level) vuprs::LogStream(logger, level)
-#define _LOG_BY_NAME(logger, level) vuprs::LogStream(vuprs::LogManager::getLogger(logger), level)
-#else /* VUPRS_DEBUG = false: compile out V_DEBUG / V_TRACE level logs entirely */
+#define V_FATAL beamedge::LogLevel::_V_FATAL /* Log level: fatal */
+#define V_ERROR beamedge::LogLevel::_V_ERROR /* Log level: error */
+#define V_WARN beamedge::LogLevel::_V_WARN   /* Log level: warn */
+#define V_INFO beamedge::LogLevel::_V_INFO   /* Log level: info */
+#define V_DEBUG beamedge::LogLevel::_V_DEBUG /* Log level: debug */
+#define V_TRACE beamedge::LogLevel::_V_TRACE /* Log level: trace */
+#if BEAMEDGE_DEBUG
+#define _LOG(logger, level) beamedge::LogStream(logger, level)
+#define _LOG_BY_NAME(logger, level) beamedge::LogStream(beamedge::LogManager::getLogger(logger), level)
+#else /* BEAMEDGE_DEBUG = false: compile out V_DEBUG / V_TRACE level logs entirely */
 #define _LOG(logger, level)                 \
-    if ((level) > vuprs::LogLevel::_V_INFO) \
+    if ((level) > beamedge::LogLevel::_V_INFO) \
     {                                       \
     }                                       \
     else                                    \
-        vuprs::LogStream(logger, level)
+        beamedge::LogStream(logger, level)
 #define _LOG_BY_NAME(logger, level)         \
-    if ((level) > vuprs::LogLevel::_V_INFO) \
+    if ((level) > beamedge::LogLevel::_V_INFO) \
     {                                       \
     }                                       \
     else                                    \
-        vuprs::LogStream(vuprs::LogManager::getLogger(logger), level)
+        beamedge::LogStream(beamedge::LogManager::getLogger(logger), level)
 #endif
 
 #endif

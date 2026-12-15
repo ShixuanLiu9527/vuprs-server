@@ -1,4 +1,4 @@
-# VUPRS 网络通信协议
+# BeamEdge 网络通信协议
 
 [← 返回项目主页](./README_cn.md)
 
@@ -25,7 +25,7 @@
 
 | 偏移 | 大小 | 字段 | 说明 |
 | ---: | ---: | :--- | :--- |
-| 0 | 4 | `magic` | 字节 `"VUPR"` |
+| 0 | 4 | `magic` | 字节 `"BEAM"` |
 | 4 | 2 | `version` | 协议版本, `1` |
 | 6 | 2 | `type` | 消息类型 (第 3 节) |
 | 8 | 4 | `flags` | 保留; 发送方填 `0` |
@@ -38,7 +38,7 @@
 解码规则:
 
 - 双方都先读取完整 40 字节帧头, 再精确读取 `payload_bytes` 字节 payload; 不搜索尾标记或分隔符.
-- `magic` 必须为 `"VUPR"`, `version` 必须为 `1`, 否则帧非法.
+- `magic` 必须为 `"BEAM"`, `version` 必须为 `1`, 否则帧非法.
 - `type` 必须是第 3 节列出的值; 未知类型非法.
 - 协议层最大 payload 为 8 MiB (`8388608` 字节). 控制端口还受 `configs/server_config.json` 中 `max-payload-bytes` 限制 (默认 `8388608`).
 - `CONTROL_RESPONSE` 的 `request_id` 与对应 `CONTROL_REQUEST` 一致. 服务端推送数据帧时 `request_id` 为 `0`.
@@ -468,7 +468,7 @@
 | `updated_at` | 最近状态变化的 UTC 时间 (`YYYY-MM-DDTHH:MM:SSZ`) |
 | `current_version` | 当前运行的服务器版本 |
 
-服务器升级进行中仍允许调用. 状态持久化在 `vuprs/update_state.json`. 错误: 正常情况下无.
+服务器升级进行中仍允许调用. 状态持久化在 `beamedge/update_state.json`. 错误: 正常情况下无.
 
 ##### `model_update_begin`
 
@@ -601,7 +601,7 @@ server/update/update_server.h/.cpp # 升级上传协议服务 (端口 8081)
 server/update/update_manager.h/.cpp # 升级状态, staging, 校验与 apply 启动
 server/update/sha256.h/.cpp        # 模型与升级校验 SHA-256
 tools/update-tool/main.cpp         # C++ 升级辅助工具 (JSON/SHA-256/配置校验与状态写入)
-scripts/runtime/update/apply_update.sh # 独立升级编排脚本, 调用 vuprs-update-tool
+scripts/runtime/update/apply_update.sh # 独立升级编排脚本, 调用 beamedge-update-tool
 server/test/mock_control_service.h  # mock 控制服务
 server/test/mock_server.cpp         # 无板卡 mock server
 server/test/net_tests.cpp           # 帧编解码 + loopback 控制/数据测试
@@ -613,9 +613,9 @@ Asio: `3rdparty/asio`, Standalone Asio 1.30.2, Boost Software License.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target vuprs_mock_server vuprs_net_tests
-ctest --test-dir build -R vuprs_net_tests --output-on-failure
-./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
+cmake --build build --target beamedge_mock_server beamedge_net_tests
+ctest --test-dir build -R beamedge_net_tests --output-on-failure
+./build/beamedge_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
 mock server 支持核心控制命令和合成 BF/扫描数据, 不依赖 FPGA/RKNN, 可在 Windows/Linux 主机运行, 便于客户端联调.
@@ -669,9 +669,9 @@ mock server 支持核心控制命令和合成 BF/扫描数据, 不依赖 FPGA/RK
 
 板端暂存文件:
 
-- `vuprs/.update/package.tar.gz`: 接收到的升级包.
-- `vuprs/.update/package.meta`: 暂存的 `sha256 size`.
-- `vuprs/update_state.json`: 持久化升级状态.
+- `beamedge/.update/package.tar.gz`: 接收到的升级包.
+- `beamedge/.update/package.meta`: 暂存的 `sha256 size`.
+- `beamedge/update_state.json`: 持久化升级状态.
 
 ### 11.4 校验与安装
 
@@ -685,18 +685,18 @@ bash ./scripts/update/apply_update.sh --verify \
 校验内容:
 
 - 已接收 tar 包的 SHA-256 与 `UPDATE_HELLO` 中的 `sha256` 一致.
-- 压缩包所有条目都在 `vuprs/` 下, 不含 `..` 路径逃逸, 且包含 `vuprs/server` 和 `vuprs/version.json`.
-- `vuprs/version.json` 是合法 JSON, 包含可解析的 `version`, `arch` 为 `aarch64`, 以及 `kernel_vermagic`.
+- 压缩包所有条目都在 `beamedge/` 下, 不含 `..` 路径逃逸, 且包含 `beamedge/server` 和 `beamedge/version.json`.
+- `beamedge/version.json` 是合法 JSON, 包含可解析的 `version`, `arch` 为 `aarch64`, 以及 `kernel_vermagic`.
 - 已安装版本信息存在时, `kernel_vermagic` 与已安装值一致 (优先取已安装 `version.json`, 缺失时从已安装 `xdma.ko` 提取).
 - 只比较 `configs/hardware/fpga_config.json`: 板端文件和包内文件都按 JSON 解析后比较键值语义, 忽略空白, 换行, 缩进格式和对象 key 顺序. 这是唯一与硬件绑定的配置; 其他配置文件不校验, 也不会被替换. `fpga_config.json` 缺失, 非法或不一致会同时拒绝升级和降级.
 
-校验通过后服务端后台启动独立升级脚本 (`vuprs/scripts/update/apply_update.sh --apply`), 返回 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, 并关闭升级连接. 服务器由 systemd 管理时, 升级脚本作为独立临时 systemd 单元启动, 避免停止 `vuprs-server.service` 时被一起终止; 手动启动时使用 `setsid` 或 `nohup`. 升级脚本:
+校验通过后服务端后台启动独立升级脚本 (`beamedge/scripts/update/apply_update.sh --apply`), 返回 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, 并关闭升级连接. 服务器由 systemd 管理时, 升级脚本作为独立临时 systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止; 手动启动时使用 `setsid` 或 `nohup`. 升级脚本:
 
 - 再次校验升级包并持有 `.update/lock`.
-- 如果 `vuprs-server.service` 处于活动状态则使用 systemd 模式; 否则使用手动模式, 通过 `/run/vuprs.pid` 或匹配的 `server --server-config` 进程启停, 并通过 `scripts/runtime/run_server.sh` 重启.
-- 备份当前 `vuprs/server` 和 `vuprs/version.json`, 停止服务器, 原子替换这两个文件, 启动服务器并最多等待 20 秒进行健康检查 (服务/PID 存活且控制端口可建立 TCP 连接).
+- 如果 `beamedge-server.service` 处于活动状态则使用 systemd 模式; 否则使用手动模式, 通过 `/run/beamedge.pid` 或匹配的 `server --server-config` 进程启停, 并通过 `scripts/runtime/run_server.sh` 重启.
+- 备份当前 `beamedge/server` 和 `beamedge/version.json`, 停止服务器, 原子替换这两个文件, 启动服务器并最多等待 20 秒进行健康检查 (服务/PID 存活且控制端口可建立 TCP 连接).
 - 替换或健康检查失败时恢复备份文件并重启旧版本.
-- 将最终状态写入 `vuprs/update_state.json`.
+- 将最终状态写入 `beamedge/update_state.json`.
 
 完整升级/降级流程与回滚细节见 [更新流程](update_flow_cn.md).
 
@@ -717,11 +717,11 @@ bash ./scripts/update/apply_update.sh --verify \
 
 状态文件记录 `state`, `from_version`, `to_version`, `message` 和 `updated_at`, 并跨服务器重启保留.
 
-### 11.6 `vuprs/version.json`
+### 11.6 `beamedge/version.json`
 
 ```json
 {
-    "name": "vuprs-server",
+    "name": "beamedge-server",
     "version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
@@ -731,7 +731,7 @@ bash ./scripts/update/apply_update.sh --verify \
 
 | 字段 | 说明 |
 | :--- | :--- |
-| `name` | 包名, `vuprs-server` |
+| `name` | 包名, `beamedge-server` |
 | `version` | `ack` 和 `get_status` 返回的发布版本 |
 | `arch` | 目标架构, 必须为 `aarch64` |
 | `protocol_version` | 网络协议版本, `1` |
@@ -741,7 +741,7 @@ bash ./scripts/update/apply_update.sh --verify \
 
 ### 11.7 认证与完整性
 
-- 认证使用 `configs/server_config.json` 中的静态 token `update-token`. 发布包默认 token 为 `vuprs-update`, 部署前请在板端和客户端修改.
+- 认证使用 `configs/server_config.json` 中的静态 token `update-token`. 发布包默认 token 为 `beamedge-update`, 部署前请在板端和客户端修改.
 - token 为空时禁用升级监听端口和升级命令.
 - 完整性只使用 SHA-256, 不加密也不使用包签名; 客户端传入来自发布包 `SHA256SUMS.txt` 的期望 SHA-256.
 - 升级包大小上限 64 MiB; 建议上传分块大小 1 MiB.

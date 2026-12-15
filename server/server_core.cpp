@@ -105,7 +105,7 @@ namespace
     }
 
     bool ParseAlgorithmParams(const nlohmann::json &params,
-                              vuprs::HybridBeamformerConfig *config,
+                              beamedge::HybridBeamformerConfig *config,
                               std::string *error)
     {
         if (!params.is_object())
@@ -151,25 +151,25 @@ namespace
         return true;
     }
 
-    vuprs::net::ControlResult Error(vuprs::net::ControlError code, const std::string &info)
+    beamedge::net::ControlResult Error(beamedge::net::ControlError code, const std::string &info)
     {
-        vuprs::net::ControlResult result;
+        beamedge::net::ControlResult result;
         result.ok = false;
         result.error = static_cast<int>(code);
         result.info = info;
         return result;
     }
 
-    vuprs::net::ControlResult Ok()
+    beamedge::net::ControlResult Ok()
     {
-        vuprs::net::ControlResult result;
+        beamedge::net::ControlResult result;
         result.ok = true;
-        result.error = static_cast<int>(vuprs::net::ControlError::OK);
+        result.error = static_cast<int>(beamedge::net::ControlError::OK);
         return result;
     }
 }
 
-bool vuprs::SystemLoggerConfig::InitFromJson(const std::string &filename)
+bool beamedge::SystemLoggerConfig::InitFromJson(const std::string &filename)
 {
     std::ifstream f;
     f.open(filename);
@@ -192,15 +192,15 @@ bool vuprs::SystemLoggerConfig::InitFromJson(const std::string &filename)
     return true;
 }
 
-vuprs::ServerCore::ServerCore() = default;
+beamedge::ServerCore::ServerCore() = default;
 
-vuprs::ServerCore::~ServerCore()
+beamedge::ServerCore::~ServerCore()
 {
     this->Stop();
     this->CloseModelUpload(true);
 }
 
-bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
+bool beamedge::ServerCore::LoadServerConfigFromJson(const std::string &filename)
 {
     std::ifstream f;
     f.open(filename);
@@ -216,9 +216,9 @@ bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
     }
     uint16_t port = 8080;
     if (json_data.contains("port"))
-        vuprs::__JsonStringParseINT<uint16_t>(&port, json_data, "port", true);
+        beamedge::__JsonStringParseINT<uint16_t>(&port, json_data, "port", true);
     else if (json_data.contains("initialize-port"))
-        vuprs::__JsonStringParseINT<uint16_t>(&port, json_data, "initialize-port", true);
+        beamedge::__JsonStringParseINT<uint16_t>(&port, json_data, "initialize-port", true);
     RUNTIME_CHECK(port > 0, "server", " invalid port.");
     this->server_config_.port = port;
 
@@ -226,11 +226,11 @@ bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
     uint32_t data_queue = static_cast<uint32_t>(this->server_config_.data_queue_frames);
     uint32_t control_queue = static_cast<uint32_t>(this->server_config_.control_queue_frames);
     if (json_data.contains("max-payload-bytes"))
-        vuprs::__JsonStringParseINT<uint32_t>(&max_payload, json_data, "max-payload-bytes", true);
+        beamedge::__JsonStringParseINT<uint32_t>(&max_payload, json_data, "max-payload-bytes", true);
     if (json_data.contains("data-queue-frames"))
-        vuprs::__JsonStringParseINT<uint32_t>(&data_queue, json_data, "data-queue-frames", true);
+        beamedge::__JsonStringParseINT<uint32_t>(&data_queue, json_data, "data-queue-frames", true);
     if (json_data.contains("control-queue-frames"))
-        vuprs::__JsonStringParseINT<uint32_t>(&control_queue, json_data, "control-queue-frames", true);
+        beamedge::__JsonStringParseINT<uint32_t>(&control_queue, json_data, "control-queue-frames", true);
     RUNTIME_CHECK(max_payload > 0 && data_queue > 0 && control_queue > 0,
                   "server", " invalid queue/payload limits.");
     this->server_config_.max_payload_bytes = max_payload;
@@ -239,7 +239,7 @@ bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
 
     uint16_t update_port = this->server_config_.update_port;
     if (json_data.contains("update-port"))
-        vuprs::__JsonStringParseINT<uint16_t>(&update_port, json_data, "update-port", true);
+        beamedge::__JsonStringParseINT<uint16_t>(&update_port, json_data, "update-port", true);
     RUNTIME_CHECK(update_port > 0, "server", " invalid update-port.");
     this->server_config_.update_port = update_port;
     if (json_data.contains("update-token") && json_data["update-token"].is_string())
@@ -247,7 +247,7 @@ bool vuprs::ServerCore::LoadServerConfigFromJson(const std::string &filename)
     return true;
 }
 
-bool vuprs::ServerCore::LoadServerVersion()
+bool beamedge::ServerCore::LoadServerVersion()
 {
     this->server_version_ = "unknown";
     std::ifstream file("./version.json");
@@ -267,7 +267,7 @@ bool vuprs::ServerCore::LoadServerVersion()
     return this->server_version_ != "unknown";
 }
 
-bool vuprs::ServerCore::LoadModelPath()
+bool beamedge::ServerCore::LoadModelPath()
 {
     this->model_path_.clear();
     if (this->inference_config_path_.empty())
@@ -290,7 +290,7 @@ bool vuprs::ServerCore::LoadModelPath()
     return !this->model_path_.empty();
 }
 
-bool vuprs::ServerCore::CheckUpdateToken(const nlohmann::json &params)
+bool beamedge::ServerCore::CheckUpdateToken(const nlohmann::json &params)
 {
     if (!params.contains("token") || !params["token"].is_string())
         return false;
@@ -299,7 +299,7 @@ bool vuprs::ServerCore::CheckUpdateToken(const nlohmann::json &params)
     return !this->server_config_.update_token.empty() && token == this->server_config_.update_token;
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::GetArrayConfig()
+beamedge::net::ControlResult beamedge::ServerCore::GetArrayConfig()
 {
     if (this->array_config_path_.empty())
         return Error(net::ControlError::NOT_READY, "array config path missing");
@@ -320,7 +320,7 @@ vuprs::net::ControlResult vuprs::ServerCore::GetArrayConfig()
     return result;
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::SetArrayConfig(const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::SetArrayConfig(const nlohmann::json &params)
 {
     if (this->array_config_path_.empty())
         return Error(net::ControlError::NOT_READY, "array config path missing");
@@ -342,7 +342,7 @@ vuprs::net::ControlResult vuprs::ServerCore::SetArrayConfig(const nlohmann::json
     }
     try
     {
-        vuprs::BeamFormingArray validator;
+        beamedge::BeamFormingArray validator;
         if (!validator.LoadArrayFromJson(temp_path))
         {
             std::remove(temp_path.c_str());
@@ -364,7 +364,7 @@ vuprs::net::ControlResult vuprs::ServerCore::SetArrayConfig(const nlohmann::json
     return result;
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::SetFirConfig(const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::SetFirConfig(const nlohmann::json &params)
 {
     if (this->fir_config_path_.empty())
         return Error(net::ControlError::NOT_READY, "fir config path missing");
@@ -404,7 +404,7 @@ vuprs::net::ControlResult vuprs::ServerCore::SetFirConfig(const nlohmann::json &
         minimum_length = this->beamformer_.FIRMinimumLength();
         maximum_length = this->beamformer_.FIRMaximumLength();
     }
-    if (!vuprs::FIRCalculator::IsValidLength(static_cast<uint32_t>(length),
+    if (!beamedge::FIRCalculator::IsValidLength(static_cast<uint32_t>(length),
                                              minimum_length,
                                              maximum_length))
         return Error(net::ControlError::INVALID_PARAMS,
@@ -436,7 +436,7 @@ vuprs::net::ControlResult vuprs::ServerCore::SetFirConfig(const nlohmann::json &
     return result;
 }
 
-void vuprs::ServerCore::CloseModelUpload(bool remove_temp)
+void beamedge::ServerCore::CloseModelUpload(bool remove_temp)
 {
     if (this->model_upload_file_ != nullptr)
     {
@@ -452,7 +452,7 @@ void vuprs::ServerCore::CloseModelUpload(bool remove_temp)
     this->model_upload_temp_path_.clear();
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateBegin(const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::ModelUpdateBegin(const nlohmann::json &params)
 {
     if (!this->CheckUpdateToken(params))
         return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
@@ -491,7 +491,7 @@ vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateBegin(const nlohmann::js
     return result;
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateEnd(const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::ModelUpdateEnd(const nlohmann::json &params)
 {
     if (!this->CheckUpdateToken(params))
         return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
@@ -529,7 +529,7 @@ vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateEnd(const nlohmann::json
     return result;
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateAbort(const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::ModelUpdateAbort(const nlohmann::json &params)
 {
     if (!this->CheckUpdateToken(params))
         return Error(net::ControlError::UNAUTHORIZED, "invalid update token");
@@ -538,7 +538,7 @@ vuprs::net::ControlResult vuprs::ServerCore::ModelUpdateAbort(const nlohmann::js
     return Ok();
 }
 
-bool vuprs::ServerCore::HandleBinaryData(uint16_t type,
+bool beamedge::ServerCore::HandleBinaryData(uint16_t type,
                                           const uint8_t *data,
                                           size_t length,
                                           std::string *error)
@@ -574,12 +574,12 @@ bool vuprs::ServerCore::HandleBinaryData(uint16_t type,
     return true;
 }
 
-void vuprs::ServerCore::InitSystemConfigFiles(const vuprs::SystemConfigFiles &config)
+void beamedge::ServerCore::InitSystemConfigFiles(const beamedge::SystemConfigFiles &config)
 {
     bool config_result = true;
     try
     {
-        this->server_logger_ = vuprs::LogManager::getLogger("server", "log.txt", config.logger_configs.server_logger_dir);
+        this->server_logger_ = beamedge::LogManager::getLogger("server", "log.txt", config.logger_configs.server_logger_dir);
         config_result &= this->LoadServerConfigFromJson(config.server_config_json);
         this->array_config_path_ = config.bf_array_config_json;
         this->fir_config_path_ = config.fir_config_json;
@@ -629,7 +629,7 @@ void vuprs::ServerCore::InitSystemConfigFiles(const vuprs::SystemConfigFiles &co
     }
 }
 
-bool vuprs::ServerCore::Run()
+bool beamedge::ServerCore::Run()
 {
     if (!this->config_done_)
         return false;
@@ -650,7 +650,7 @@ bool vuprs::ServerCore::Run()
     }
 }
 
-void vuprs::ServerCore::Stop()
+void beamedge::ServerCore::Stop()
 {
     try
     {
@@ -663,18 +663,18 @@ void vuprs::ServerCore::Stop()
     }
 }
 
-void vuprs::ServerCore::SetPublisher(const std::shared_ptr<net::FramePublisher> &publisher)
+void beamedge::ServerCore::SetPublisher(const std::shared_ptr<net::FramePublisher> &publisher)
 {
     this->publisher_ = publisher;
 }
 
-void vuprs::ServerCore::UpdateBeamformerName(const std::string &name)
+void beamedge::ServerCore::UpdateBeamformerName(const std::string &name)
 {
     std::lock_guard<std::mutex> lock(this->mut_status_);
     this->beamformer_name_ = name;
 }
 
-void vuprs::ServerCore::OnBfResult(BeamformerResultMeta &&meta)
+void beamedge::ServerCore::OnBfResult(BeamformerResultMeta &&meta)
 {
     if (!this->publisher_ || !this->publisher_->HasSession())
         return;
@@ -686,7 +686,7 @@ void vuprs::ServerCore::OnBfResult(BeamformerResultMeta &&meta)
     this->publisher_->Publish(net::MakeBfFrame(header, std::move(samples), ++this->bf_sequence_, net::NowNs()));
 }
 
-void vuprs::ServerCore::OnScanResult(ScanResult &&result)
+void beamedge::ServerCore::OnScanResult(ScanResult &&result)
 {
     if (!this->publisher_ || !this->publisher_->HasSession())
         return;
@@ -702,7 +702,7 @@ void vuprs::ServerCore::OnScanResult(ScanResult &&result)
     this->publisher_->Publish(net::MakeScanFrame(header, std::move(values), ++this->scan_sequence_, net::NowNs()));
 }
 
-void vuprs::ServerCore::OnInferenceResult(InferenceResultMeta &&meta)
+void beamedge::ServerCore::OnInferenceResult(InferenceResultMeta &&meta)
 {
     if (!this->publisher_ || !this->publisher_->HasSession())
         return;
@@ -713,9 +713,9 @@ void vuprs::ServerCore::OnInferenceResult(InferenceResultMeta &&meta)
     this->publisher_->Publish(net::MakeInferenceFrame(header, std::move(tensor), ++this->inference_sequence_, net::NowNs()));
 }
 
-vuprs::net::ControlResult vuprs::ServerCore::Execute(const std::string &cmd, const nlohmann::json &params)
+beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cmd, const nlohmann::json &params)
 {
-    using vuprs::net::ControlError;
+    using beamedge::net::ControlError;
 
     const bool update_active = this->update_manager_ && this->update_manager_->IsActive();
     if (update_active)

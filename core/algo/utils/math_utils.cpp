@@ -8,20 +8,20 @@ namespace
     constexpr double PI = 3.14159265358979323846;
 }
 
-double vuprs::rad2deg(double rad) { return rad / PI * 180.0; }
-double vuprs::deg2rad(double deg) { return deg / 180.0 * PI; }
+double beamedge::rad2deg(double rad) { return rad / PI * 180.0; }
+double beamedge::deg2rad(double deg) { return deg / 180.0 * PI; }
 
-Eigen::Vector3d vuprs::AltAz2PointingVector(double alt,
+Eigen::Vector3d beamedge::AltAz2PointingVector(double alt,
                                             double az)
 {
     Eigen::Vector3d vec;
-    double c_alt = cos(vuprs::deg2rad(alt)), c_az = cos(vuprs::deg2rad(az)),
-           s_alt = sin(vuprs::deg2rad(alt)), s_az = sin(vuprs::deg2rad(az));
+    double c_alt = cos(beamedge::deg2rad(alt)), c_az = cos(beamedge::deg2rad(az)),
+           s_alt = sin(beamedge::deg2rad(alt)), s_az = sin(beamedge::deg2rad(az));
     vec << c_alt * s_az, c_alt * c_az, s_alt;
     return vec.normalized();
 }
 
-void vuprs::PointingVector2AltAz(const Eigen::Vector3d &vec,
+void beamedge::PointingVector2AltAz(const Eigen::Vector3d &vec,
                                  double *alt,
                                  double *az)
 {
@@ -30,11 +30,11 @@ void vuprs::PointingVector2AltAz(const Eigen::Vector3d &vec,
         z = 1.0;
     else if (z < -1.0)
         z = -1.0;
-    *alt = vuprs::rad2deg(asin(z));
-    *az = vuprs::rad2deg(atan2(x, y));
+    *alt = beamedge::rad2deg(asin(z));
+    *az = beamedge::rad2deg(atan2(x, y));
 }
 
-bool vuprs::SecantIteration1D(const vuprs::IterationConfig &config, double *result)
+bool beamedge::SecantIteration1D(const beamedge::IterationConfig &config, double *result)
 {
     RUNTIME_CHECK(config.func != nullptr, "math", "Original function = NULL");
     RUNTIME_CHECK(result != nullptr, "math", "Original result = NULL");
@@ -95,12 +95,12 @@ bool vuprs::SecantIteration1D(const vuprs::IterationConfig &config, double *resu
     return false;
 }
 
-bool vuprs::NewtonIteration1D(const vuprs::IterationConfig &config, double *result)
+bool beamedge::NewtonIteration1D(const beamedge::IterationConfig &config, double *result)
 {
     RUNTIME_CHECK(config.func != nullptr, "math", "Original function = NULL");
     if (config.func != nullptr && config.diff == nullptr)
     {
-        return vuprs::BisectionIteration1D(config, result);
+        return beamedge::BisectionIteration1D(config, result);
     }
     RUNTIME_CHECK(result != nullptr, "math", "result = NULL");
     RUNTIME_CHECK(config.func(config.region_lo) * config.func(config.region_hi) <= 0.0,
@@ -117,7 +117,7 @@ bool vuprs::NewtonIteration1D(const vuprs::IterationConfig &config, double *resu
         diff_x = config.diff(x);
         if (std::abs(diff_x) < config.jumpout)
         {
-            return vuprs::BisectionIteration1D(config, result); /* Try bisection */
+            return beamedge::BisectionIteration1D(config, result); /* Try bisection */
         }
         xp1 = x - fx / diff_x;
         fxp1 = config.func(xp1);
@@ -135,17 +135,17 @@ bool vuprs::NewtonIteration1D(const vuprs::IterationConfig &config, double *resu
     *result = xp1;
     if (!threshold_jump)
     {
-        return vuprs::RobustNewtonIteration1D(config, result); /* Try robust algorithm */
+        return beamedge::RobustNewtonIteration1D(config, result); /* Try robust algorithm */
     }
     return true;
 }
 
-bool vuprs::RobustNewtonIteration1D(const vuprs::IterationConfig &config, double *result)
+bool beamedge::RobustNewtonIteration1D(const beamedge::IterationConfig &config, double *result)
 {
     RUNTIME_CHECK(config.func != nullptr, "math", "Original function = NULL");
     if (config.func != nullptr && config.diff == nullptr)
     {
-        return vuprs::BisectionIteration1D(config, result);
+        return beamedge::BisectionIteration1D(config, result);
     }
     RUNTIME_CHECK(result != nullptr, "math", "result = NULL");
     RUNTIME_CHECK(config.func(config.region_lo) * config.func(config.region_hi) <= 0.0,
@@ -164,7 +164,7 @@ bool vuprs::RobustNewtonIteration1D(const vuprs::IterationConfig &config, double
         diff_x = config.diff(x);
         if (std::abs(diff_x) < config.jumpout)
         {
-            return vuprs::BisectionIteration1D(config, result); /* Try bisection */
+            return beamedge::BisectionIteration1D(config, result); /* Try bisection */
         }
         increase = fx / diff_x;
         lambda = 1.0;
@@ -190,12 +190,12 @@ bool vuprs::RobustNewtonIteration1D(const vuprs::IterationConfig &config, double
     *result = xp1;
     if (!threshold_jump)
     {
-        return vuprs::BisectionIteration1D(config, result); /* Try bisection */
+        return beamedge::BisectionIteration1D(config, result); /* Try bisection */
     }
     return true;
 }
 
-bool vuprs::BisectionIteration1D(const vuprs::IterationConfig &config, double *result)
+bool beamedge::BisectionIteration1D(const beamedge::IterationConfig &config, double *result)
 {
     RUNTIME_CHECK(config.func != nullptr, "math", "Original function = NULL");
     RUNTIME_CHECK(result != nullptr, "math", "result = NULL");
@@ -266,7 +266,7 @@ bool vuprs::BisectionIteration1D(const vuprs::IterationConfig &config, double *r
     return false;
 }
 
-void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
+void beamedge::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
                                     Eigen::VectorXd *eigenvalues,
                                     Eigen::MatrixXcd *eigenvectors)
 {
@@ -280,7 +280,7 @@ void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
     *eigenvectors = solver.eigenvectors();
 }
 
-void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
+void beamedge::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
                                     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXcd> &solver,
                                     Eigen::VectorXd *eigenvalues,
                                     Eigen::MatrixXcd *eigenvectors)
@@ -294,18 +294,18 @@ void vuprs::EigenvalueDecomposition(const Eigen::MatrixXcd &cov_matrix,
     *eigenvectors = solver.eigenvectors();
 }
 
-void vuprs::CholeskyDecomposition(const Eigen::MatrixXcd &cov_matrix,
+void beamedge::CholeskyDecomposition(const Eigen::MatrixXcd &cov_matrix,
                                   Eigen::MatrixXcd *G)
 {
     RUNTIME_CHECK(cov_matrix.rows() == cov_matrix.cols(), "math", "Covariance matrix must be square");
     RUNTIME_CHECK(G, "math", "Output pointer cannot be null");
     Eigen::VectorXd gamma;
     Eigen::MatrixXcd U; /* R = U * gamma * U.H */
-    vuprs::EigenvalueDecomposition(cov_matrix, &gamma, &U);
+    beamedge::EigenvalueDecomposition(cov_matrix, &gamma, &U);
     *G = U * gamma.cwiseSqrt().asDiagonal(); /* R = U * gamma * U.H = B * B.H */
 }
 
-void vuprs::Get_FIR_EXPMatrix(int L_fir, int N_points, Eigen::MatrixXcd *exp_matrix, bool use_positive_freq)
+void beamedge::Get_FIR_EXPMatrix(int L_fir, int N_points, Eigen::MatrixXcd *exp_matrix, bool use_positive_freq)
 {
     int output_size;
     if (use_positive_freq)
@@ -321,7 +321,7 @@ void vuprs::Get_FIR_EXPMatrix(int L_fir, int N_points, Eigen::MatrixXcd *exp_mat
     *exp_matrix = exp_matrix->array().exp().matrix();                           /* E(k,l) = exp(-j * 2 * pi * k * l / N) */
 }
 
-void vuprs::FibonacciGrid(int n_in_half,
+void beamedge::FibonacciGrid(int n_in_half,
                           double alt_min,
                           std::vector<double> *alt,
                           std::vector<double> *az)
@@ -344,7 +344,7 @@ void vuprs::FibonacciGrid(int n_in_half,
         xn = std::sqrt(1.0 - zn * zn) * std::cos(2.0 * PI * (double)n * phi);
         yn = std::sqrt(1.0 - zn * zn) * std::sin(2.0 * PI * (double)n * phi);
         vec << xn, yn, zn;
-        vuprs::PointingVector2AltAz(vec, &_alt, &_az);
+        beamedge::PointingVector2AltAz(vec, &_alt, &_az);
         if (_alt < alt_min)
             continue;
         alt->push_back(_alt);
@@ -352,7 +352,7 @@ void vuprs::FibonacciGrid(int n_in_half,
     }
 }
 
-double vuprs::ConditionNumber(const Eigen::MatrixXcd &R)
+double beamedge::ConditionNumber(const Eigen::MatrixXcd &R)
 {
     Eigen::JacobiSVD<Eigen::MatrixXcd> svd(R);
     return svd.singularValues()(0) / svd.singularValues()(svd.singularValues().size() - 1);

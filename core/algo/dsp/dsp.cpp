@@ -3,9 +3,9 @@
 #include "algo/dsp/dsp.h"
 #include "logger/check.h"
 
-std::mutex vuprs::FFTWManagerComplex::fftw_mtx;
+std::mutex beamedge::FFTWManagerComplex::fftw_mtx;
 
-vuprs::FFTWManagerComplex::FFTWManagerComplex()
+beamedge::FFTWManagerComplex::FFTWManagerComplex()
 {
     this->fft_points = 0;
     this->fft_forward = true; /* true: DFT backward, false: DFT forward */
@@ -14,7 +14,7 @@ vuprs::FFTWManagerComplex::FFTWManagerComplex()
     this->fft_plan = nullptr;   /* FFT plan */
 }
 
-vuprs::FFTWManagerComplex::~FFTWManagerComplex()
+beamedge::FFTWManagerComplex::~FFTWManagerComplex()
 {
     std::unique_lock<std::mutex> lock(this->fftw_mtx); /* LOCK */
     if (this->fft_plan != nullptr)
@@ -34,7 +34,7 @@ vuprs::FFTWManagerComplex::~FFTWManagerComplex()
     }
 }
 
-vuprs::FFTWManagerComplex::FFTWManagerComplex(vuprs::FFTWManagerComplex &&other) noexcept
+beamedge::FFTWManagerComplex::FFTWManagerComplex(beamedge::FFTWManagerComplex &&other) noexcept
 {
     this->fft_points = other.fft_points.load();
     this->fft_forward = other.fft_forward.load();
@@ -48,7 +48,7 @@ vuprs::FFTWManagerComplex::FFTWManagerComplex(vuprs::FFTWManagerComplex &&other)
     other.fft_plan = nullptr;
 }
 
-vuprs::FFTWManagerComplex &vuprs::FFTWManagerComplex::operator=(vuprs::FFTWManagerComplex &&other) noexcept
+beamedge::FFTWManagerComplex &beamedge::FFTWManagerComplex::operator=(beamedge::FFTWManagerComplex &&other) noexcept
 {
     if (this != &other)
     {
@@ -82,7 +82,7 @@ vuprs::FFTWManagerComplex &vuprs::FFTWManagerComplex::operator=(vuprs::FFTWManag
     return *this;
 }
 
-void vuprs::FFTWManagerComplex::SetDFTDirection(bool forward)
+void beamedge::FFTWManagerComplex::SetDFTDirection(bool forward)
 {
     if (this->fft_forward != forward)
     {
@@ -105,7 +105,7 @@ void vuprs::FFTWManagerComplex::SetDFTDirection(bool forward)
     }
 }
 
-void vuprs::FFTWManagerComplex::SetDFTPoints(uint64_t N)
+void beamedge::FFTWManagerComplex::SetDFTPoints(uint64_t N)
 {
     if (this->fft_points != N && N > 0)
     {
@@ -143,13 +143,13 @@ void vuprs::FFTWManagerComplex::SetDFTPoints(uint64_t N)
     }
 }
 
-void vuprs::FFTWManagerComplex::SetParameters(uint64_t points, bool forward)
+void beamedge::FFTWManagerComplex::SetParameters(uint64_t points, bool forward)
 {
     this->SetDFTPoints(points);
     this->SetDFTDirection(forward);
 }
 
-void vuprs::FFTWManagerComplex::DoDFT(const void *input, void *output)
+void beamedge::FFTWManagerComplex::DoDFT(const void *input, void *output)
 {
     PARAM_CHECK(this->fft_plan != nullptr && this->fft_input != nullptr && this->fft_output != nullptr, "dsp", " fft_plan or fft_input or fft_output is NULL.");
     std::memcpy(this->fft_input,
@@ -161,7 +161,7 @@ void vuprs::FFTWManagerComplex::DoDFT(const void *input, void *output)
                 this->fft_points * sizeof(std::complex<double>));
 }
 
-void vuprs::FFT(const Eigen::VectorXcd &input_data,
+void beamedge::FFT(const Eigen::VectorXcd &input_data,
                 Eigen::VectorXcd *output_data,
                 bool inverse)
 {
@@ -222,7 +222,7 @@ void vuprs::FFT(const Eigen::VectorXcd &input_data,
     fftw_free(output);
 }
 
-void vuprs::FFT(const std::vector<std::complex<double>> &input_data,
+void beamedge::FFT(const std::vector<std::complex<double>> &input_data,
                 std::vector<std::complex<double>> *output_data,
                 bool inverse)
 {
@@ -284,13 +284,13 @@ void vuprs::FFT(const std::vector<std::complex<double>> &input_data,
     fftw_free(output);
 }
 
-void vuprs::CutTheFirstHalf(std::vector<std::complex<double>> *input_data)
+void beamedge::CutTheFirstHalf(std::vector<std::complex<double>> *input_data)
 {
     int size = input_data->size();
     input_data->resize(size / 2 + 1);
 }
 
-void vuprs::CutTheFirstHalf(Eigen::VectorXcd *input_data)
+void beamedge::CutTheFirstHalf(Eigen::VectorXcd *input_data)
 {
     PARAM_CHECK(input_data != nullptr, "dsp", " Input data is null.");
     int size = input_data->rows();
@@ -299,7 +299,7 @@ void vuprs::CutTheFirstHalf(Eigen::VectorXcd *input_data)
     input_data->conservativeResize(size / 2 + 1);
 }
 
-void vuprs::CompleteConjugateSymmetric(std::vector<std::complex<double>> *input_data)
+void beamedge::CompleteConjugateSymmetric(std::vector<std::complex<double>> *input_data)
 {
     uint64_t originSize = input_data->size();
     if (originSize <= 2)
@@ -327,7 +327,7 @@ void vuprs::CompleteConjugateSymmetric(std::vector<std::complex<double>> *input_
     (*input_data)[0].imag(0.0);
 }
 
-void vuprs::CompleteConjugateSymmetric(Eigen::VectorXcd *input_data)
+void beamedge::CompleteConjugateSymmetric(Eigen::VectorXcd *input_data)
 {
     int halfSize = input_data->rows(); /* N / 2 + 1 */
     if (halfSize <= 2)
@@ -342,7 +342,7 @@ void vuprs::CompleteConjugateSymmetric(Eigen::VectorXcd *input_data)
     (*input_data)(0).imag(0.0);            /* x(0).imag = 0 */
 }
 
-void vuprs::CompleteSymmetric(Eigen::VectorXd *input_data)
+void beamedge::CompleteSymmetric(Eigen::VectorXd *input_data)
 {
     int halfSize = input_data->rows(); /* N / 2 + 1 */
     if (halfSize <= 2)
@@ -356,7 +356,7 @@ void vuprs::CompleteSymmetric(Eigen::VectorXd *input_data)
     }
 }
 
-Eigen::VectorXcd vuprs::GenerateComplexFrequencyList(int data_number, double fs)
+Eigen::VectorXcd beamedge::GenerateComplexFrequencyList(int data_number, double fs)
 {
     Eigen::VectorXcd retVector;
     int frequencyNumber = data_number / 2 + 1;
@@ -370,7 +370,7 @@ Eigen::VectorXcd vuprs::GenerateComplexFrequencyList(int data_number, double fs)
     return retVector;
 }
 
-Eigen::VectorXd vuprs::GenerateRealFrequencyList(int data_number, double fs)
+Eigen::VectorXd beamedge::GenerateRealFrequencyList(int data_number, double fs)
 {
     Eigen::VectorXd retVector;
     int frequencyNumber = data_number / 2 + 1;
@@ -384,7 +384,7 @@ Eigen::VectorXd vuprs::GenerateRealFrequencyList(int data_number, double fs)
     return retVector;
 }
 
-Eigen::VectorXd vuprs::GetWindow(vuprs::WindowType type, int signal_length)
+Eigen::VectorXd beamedge::GetWindow(beamedge::WindowType type, int signal_length)
 {
     Eigen::VectorXd w(signal_length);
 
@@ -427,7 +427,7 @@ Eigen::VectorXd vuprs::GetWindow(vuprs::WindowType type, int signal_length)
     return w;
 }
 
-void vuprs::ApplyBandpassWindow(Eigen::VectorXcd *Hd,
+void beamedge::ApplyBandpassWindow(Eigen::VectorXcd *Hd,
                                 double f_low,
                                 double f_high,
                                 double fs,

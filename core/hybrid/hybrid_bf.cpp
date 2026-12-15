@@ -13,38 +13,38 @@
 #include "misc/mt.h"
 #include "misc/rate_limiter.h"
 
-struct vuprs::HybridBeamformer::FpgaState
+struct beamedge::HybridBeamformer::FpgaState
 {
-    std::vector<vuprs::ScatterGatherDescriptor> dma_descriptors; /* SG descriptors for AXI DMA */
-    vuprs::SGDescriptorConfig sg_descriptor_config;              /* SG descriptor config */
+    std::vector<beamedge::ScatterGatherDescriptor> dma_descriptors; /* SG descriptors for AXI DMA */
+    beamedge::SGDescriptorConfig sg_descriptor_config;              /* SG descriptor config */
 };
 
 #define HYBRID_LOG(level) _LOG(this->hybrid_logger ? this->hybrid_logger : spdlog::default_logger(), level)
 
-vuprs::HybridBeamformer::HybridBeamformer()
+beamedge::HybridBeamformer::HybridBeamformer()
 {
     this->config_done = false;
     this->system_run.store(false);
     this->hw_fs.store(0.0);
     this->fpga_state_ = std::make_unique<FpgaState>();
-    this->controller = std::make_unique<vuprs::FPGAController>();
-    this->fault_detector = std::make_unique<vuprs::FaultDetector>();
+    this->controller = std::make_unique<beamedge::FPGAController>();
+    this->fault_detector = std::make_unique<beamedge::FaultDetector>();
     {
         std::lock_guard<std::mutex> lock(this->mut_scan_opt); /* LOCK */
         this->scan_points_in_hemisphere = DEFAULT_SCANNING_POINTS_IN_HALF;
         this->scan_alt_min = DEFAULT_SCANNING_ALTITUDE_MIN;
         this->scan_wave_velocity = DEFAULT_WAVE_VELOCITY;
         this->scan_use_mvdr_dl = true;
-        vuprs::FibonacciGrid(this->scan_points_in_hemisphere,
+        beamedge::FibonacciGrid(this->scan_points_in_hemisphere,
                              this->scan_alt_min,
                              &this->scan_alt,
                              &this->scan_az);
     }
     this->scan_options_initialized.store(false);
-    this->BindBeamformer(std::make_unique<vuprs::BF_DCRCB>()); /* default: DCRCB */
+    this->BindBeamformer(std::make_unique<beamedge::BF_DCRCB>()); /* default: DCRCB */
 }
 
-vuprs::HybridBeamformer::~HybridBeamformer()
+beamedge::HybridBeamformer::~HybridBeamformer()
 {
     try
     {
@@ -55,101 +55,101 @@ vuprs::HybridBeamformer::~HybridBeamformer()
     }
 }
 
-bool vuprs::HybridBeamformer::BindBeamformer(std::unique_ptr<vuprs::BeamFormingAlgo> strategy)
+bool beamedge::HybridBeamformer::BindBeamformer(std::unique_ptr<beamedge::BeamFormingAlgo> strategy)
 {
     if (strategy == nullptr)
         return false;
     RUNTIME_CHECK(!this->system_run.load(), "hybrid_bf", " Cannot bind beamformer while running.");
     std::lock_guard<std::mutex> lock(this->mut_alg); /* LOCK */
     if (!this->bf)
-        this->bf = std::make_unique<vuprs::BeamFormingEngine>();
+        this->bf = std::make_unique<beamedge::BeamFormingEngine>();
     /* Only the algorithm is swapped; array/signal/covariance stay in the persistent engine. */
     this->bf->SetStrategy(std::move(strategy));
     return true;
 }
 
-bool vuprs::HybridBeamformer::ConfigDone() const
+bool beamedge::HybridBeamformer::ConfigDone() const
 {
     return this->config_done;
 }
 
-void vuprs::HybridBeamformer::SetResultCallback(std::function<void(BeamformerResultMeta &&)> callback)
+void beamedge::HybridBeamformer::SetResultCallback(std::function<void(BeamformerResultMeta &&)> callback)
 {
     this->result_callback_ = std::move(callback);
 }
 
-void vuprs::HybridBeamformer::SetScanCallback(std::function<void(ScanResult &&)> callback)
+void beamedge::HybridBeamformer::SetScanCallback(std::function<void(ScanResult &&)> callback)
 {
     this->scan_callback_ = std::move(callback);
 }
 
-void vuprs::HybridBeamformer::SetInferenceCallback(std::function<void(InferenceResultMeta &&)> callback)
+void beamedge::HybridBeamformer::SetInferenceCallback(std::function<void(InferenceResultMeta &&)> callback)
 {
     this->inference_callback_ = std::move(callback);
 }
 
-void vuprs::HybridBeamformer::SetConsumerGate(std::function<bool()> gate)
+void beamedge::HybridBeamformer::SetConsumerGate(std::function<bool()> gate)
 {
     this->consumer_gate_ = std::move(gate);
 }
 
-double vuprs::HybridBeamformer::HardwareSamplingFrequency()
+double beamedge::HybridBeamformer::HardwareSamplingFrequency()
 {
     return this->hw_fs.load();
 }
 
-double vuprs::HybridBeamformer::MaxSamplingFrequency() const
+double beamedge::HybridBeamformer::MaxSamplingFrequency() const
 {
     return this->controller->dev__adc_controller.MaxSamplingFrequency();
 }
 
-uint32_t vuprs::HybridBeamformer::SignalPoints() const
+uint32_t beamedge::HybridBeamformer::SignalPoints() const
 {
     return this->controller->dev__circular_buffer.SignalPoints();
 }
 
-uint32_t vuprs::HybridBeamformer::FIRLength() const
+uint32_t beamedge::HybridBeamformer::FIRLength() const
 {
     return this->bf->FIRLength();
 }
 
-uint32_t vuprs::HybridBeamformer::FIRMinimumLength() const
+uint32_t beamedge::HybridBeamformer::FIRMinimumLength() const
 {
     return this->bf->FIRMinimumLength();
 }
 
-uint32_t vuprs::HybridBeamformer::FIRMaximumLength() const
+uint32_t beamedge::HybridBeamformer::FIRMaximumLength() const
 {
     return this->bf->FIRMaximumLength();
 }
 
-double vuprs::HybridBeamformer::InferenceFrameTimeMs() const
+double beamedge::HybridBeamformer::InferenceFrameTimeMs() const
 {
     return this->fault_detector->FrameTimeMs();
 }
 
-uint32_t vuprs::HybridBeamformer::InferenceFrameSamples(double fs) const
+uint32_t beamedge::HybridBeamformer::InferenceFrameSamples(double fs) const
 {
     return this->fault_detector->FrameLengthSamples(fs);
 }
 
-uint32_t vuprs::HybridBeamformer::InferenceTensorLength() const
+uint32_t beamedge::HybridBeamformer::InferenceTensorLength() const
 {
     return this->inference_ready.load() ? this->fault_detector->OutputTensorLength() : 0;
 }
 
-void vuprs::HybridBeamformer::ScanSwitch(bool enable)
+void beamedge::HybridBeamformer::ScanSwitch(bool enable)
 {
     this->scan_enable.store(enable);
     this->scan_cv.notify_all();
 }
 
-bool vuprs::HybridBeamformer::ScanSwitch() const
+bool beamedge::HybridBeamformer::ScanSwitch() const
 {
     return this->scan_enable.load();
 }
 
-bool vuprs::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_config_json,
+bool beamedge::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_config_json,
                                                    const std::string &bf_array_config_json,
                                                    const std::string &fir_config_json,
                                                    const std::string &log_dir)
@@ -162,7 +162,7 @@ bool vuprs::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_confi
         if (operate_status)
         {
             uint32_t fir_max_length = 0;
-            operate_status &= this->controller->dev__fir_filter_bank.ReadSingleRegister(vuprs::FIR_Filter_Bank__Registers::FIR_MAX_LEN, &fir_max_length);
+            operate_status &= this->controller->dev__fir_filter_bank.ReadSingleRegister(beamedge::FIR_Filter_Bank__Registers::FIR_MAX_LEN, &fir_max_length);
             if (operate_status)
                 operate_status &= this->bf->ConfigFIRFromJson(fir_config_json, fir_max_length);
         }
@@ -173,19 +173,19 @@ bool vuprs::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_confi
     {
         RUNTIME_CHECK(false, "hybrid_bf", " Error occurred in initialization.");
     }
-    this->hybrid_logger = vuprs::LogManager::getLogger("hybrid",
+    this->hybrid_logger = beamedge::LogManager::getLogger("hybrid",
                                                        "log.txt",
                                                        log_dir);
     HYBRID_LOG(V_DEBUG) << "Successfully init logger: hybrid";
     /* Share one thread pool across beam forming (covariance/DCRCB), scan power, array FFT and
      * FIR IFFT.  The pool is intentionally oversubscribed to 2 x core count. */
-    this->shared_thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
+    this->shared_thread_pool = std::make_shared<beamedge::ThreadPool>(beamedge::DefaultThreadPoolSize());
     this->bf->SetThreadPool(this->shared_thread_pool);
     this->config_done = operate_status;
     return operate_status;
 }
 
-bool vuprs::HybridBeamformer::InitInference(const std::string &model_config_json,
+bool beamedge::HybridBeamformer::InitInference(const std::string &model_config_json,
                                             const std::string &inference_log_dir)
 {
 #if ENABLE_INFERENCE
@@ -205,7 +205,7 @@ bool vuprs::HybridBeamformer::InitInference(const std::string &model_config_json
 #endif
 }
 
-bool vuprs::HybridBeamformer::ScanOptions(const ScanningConfig &config, double wave_velocity)
+bool beamedge::HybridBeamformer::ScanOptions(const ScanningConfig &config, double wave_velocity)
 {
     PARAM_CHECK(this->CheckScanningConfigValid(config, nullptr), "hybrid", "Invalid scan options.");
     PARAM_CHECK(std::isfinite(wave_velocity) && wave_velocity > 0.0, "hybrid", "Invalid wave velocity.");
@@ -220,7 +220,7 @@ bool vuprs::HybridBeamformer::ScanOptions(const ScanningConfig &config, double w
             this->scan_points_in_hemisphere = config.points_in_hemisphere;
             this->scan_alt_min = config.alt_min;
             this->scan_use_mvdr_dl = config.use_mvdr_dl;
-            vuprs::FibonacciGrid(this->scan_points_in_hemisphere,
+            beamedge::FibonacciGrid(this->scan_points_in_hemisphere,
                                  this->scan_alt_min,
                                  &this->scan_alt,
                                  &this->scan_az);
@@ -248,7 +248,7 @@ bool vuprs::HybridBeamformer::ScanOptions(const ScanningConfig &config, double w
         }                                 \
     } while (0)
 
-bool vuprs::HybridBeamformer::CheckScanningConfigValid(const ScanningConfig &config, std::string *info) const
+bool beamedge::HybridBeamformer::CheckScanningConfigValid(const ScanningConfig &config, std::string *info) const
 {
     bool retval = true;
     retval &= config.points_in_hemisphere > 0 && config.points_in_hemisphere <= MAX_SCANNING_POINTS_IN_HALF;
@@ -259,7 +259,7 @@ bool vuprs::HybridBeamformer::CheckScanningConfigValid(const ScanningConfig &con
     return retval;
 }
 
-bool vuprs::HybridBeamformer::CheckConfigValid(const vuprs::HybridBeamformerConfig &config, std::string *info) const
+bool beamedge::HybridBeamformer::CheckConfigValid(const beamedge::HybridBeamformerConfig &config, std::string *info) const
 {
     bool retval = true;
     /* FPGA hardware must be initialized first */
@@ -302,27 +302,27 @@ bool vuprs::HybridBeamformer::CheckConfigValid(const vuprs::HybridBeamformerConf
 
 #undef CHECK_AND_RETURN
 
-bool vuprs::HybridBeamformer::ResetHardwareBeamformer()
+bool beamedge::HybridBeamformer::ResetHardwareBeamformer()
 {
     bool retval = true;
     /* FPGA reset */
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [start].";
-    retval &= vuprs::FPGA_API__ADC__ResetADC(this->controller.get());             /* Reset ADC controller */
-    retval &= vuprs::FPGA_API__CBUF__ResetCircularBuffer(this->controller.get()); /* Reset Circular Buffer */
-    retval &= vuprs::FPGA_API__PDLY__ResetPredelay(this->controller.get());       /* Reset PreDelay unit */
-    retval &= vuprs::FPGA_API__FIR__ResetFIR(this->controller.get());             /* Reset FIR Filter Bank */
-    retval &= vuprs::FPGA_API__DMA__ResetDMA(this->controller.get());             /* Reset AXI DMA */
+    retval &= beamedge::FPGA_API__ADC__ResetADC(this->controller.get());             /* Reset ADC controller */
+    retval &= beamedge::FPGA_API__CBUF__ResetCircularBuffer(this->controller.get()); /* Reset Circular Buffer */
+    retval &= beamedge::FPGA_API__PDLY__ResetPredelay(this->controller.get());       /* Reset PreDelay unit */
+    retval &= beamedge::FPGA_API__FIR__ResetFIR(this->controller.get());             /* Reset FIR Filter Bank */
+    retval &= beamedge::FPGA_API__DMA__ResetDMA(this->controller.get());             /* Reset AXI DMA */
     HYBRID_LOG(V_DEBUG) << "Reset hardware beamformer [done].";
     this->system_run.store(false);
     return retval;
 }
 
-bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::HybridBeamformerConfig &config)
+bool beamedge::HybridBeamformer::StartBeamformerWithConfiguration(const beamedge::HybridBeamformerConfig &config)
 {
     PARAM_CHECK(this->ConfigDone() && this->bf != nullptr && this->bf->ConfigDone(),
                 "hybrid_bf", " Config not complete.");
     std::vector<std::vector<double>> fir_coefficients;            /* Coefficient of FIR filter bank */
-    std::vector<vuprs::ScatterGatherDescriptor> _dma_descriptors; /* SG descriptors for AXI DMA */
+    std::vector<beamedge::ScatterGatherDescriptor> _dma_descriptors; /* SG descriptors for AXI DMA */
     std::vector<int> predelay_count;
     int desc_cycle_us;
     uint32_t fir_len;
@@ -351,7 +351,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
         this->fpga_state_->sg_descriptor_config.ddr_fpga_base_addr = this->controller->mem__ddr.FPGAAddress();
         this->fpga_state_->sg_descriptor_config.sg_bram_fpga_base_addr = this->controller->mem__sg_bram.FPGAAddress();
         this->fpga_state_->sg_descriptor_config.is_cyclic_dma_mode = true;
-        vuprs::CreateDMAScatterGatherDescriptorChain(&this->fpga_state_->dma_descriptors, this->fpga_state_->sg_descriptor_config);
+        beamedge::CreateDMAScatterGatherDescriptorChain(&this->fpga_state_->dma_descriptors, this->fpga_state_->sg_descriptor_config);
         _dma_descriptors = this->fpga_state_->dma_descriptors;
         desc_cycle_us = static_cast<int>(1000000 * static_cast<double>(config.dma__buffer_points) / config.fs);
     }
@@ -360,7 +360,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     this->cbuf_cycle_us.store(std::max(1000, desc_cycle_us / 20));
     HYBRID_LOG(V_DEBUG) << "DMA interrupt cycle time = " + std::to_string(this->bf_cycle_us.load()) + " us";
     HYBRID_LOG(V_DEBUG) << "Circular buffer interrupt cycle time = " + std::to_string(this->cbuf_cycle_us.load()) + " us";
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
     printf("DMA descriptor update cycle: %d us\n", desc_cycle_us);
     printf("DMA interrupt wait time: %d us\n", this->bf_cycle_us.load());
     printf("Circular buffer interrupt wait time: %d us\n", this->cbuf_cycle_us.load());
@@ -372,7 +372,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
         HYBRID_LOG(V_WARN) << "Invalid sampling frequency: " + std::to_string(config.fs);
         return false;
     }
-    HYBRID_LOG(V_DEBUG) << "Register [SCI] of [adc controller] has value: " + vuprs::Number2HexString(SCI);
+    HYBRID_LOG(V_DEBUG) << "Register [SCI] of [adc controller] has value: " + beamedge::Number2HexString(SCI);
     /* Step 4: Reset and initialize algorithm obj */
     {
         std::lock_guard<std::mutex> lock(this->mut_alg); /* LOCK */
@@ -424,21 +424,21 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     retval &= this->ResetHardwareBeamformer();
     /* Step 6: Config FPGA */
     /* - FPGA config step 1 - Config DMA */
-    retval &= vuprs::FPGA_API__DMA__StartScatterGatherDMA_S2MM(this->controller.get(),
+    retval &= beamedge::FPGA_API__DMA__StartScatterGatherDMA_S2MM(this->controller.get(),
                                                                _dma_descriptors,
                                                                true,
                                                                false); /* IOC interrupt is not used; completion is polled. */
     /* - FPGA config step 2 - Config Pre-delay Unit */
-    retval &= vuprs::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
+    retval &= beamedge::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
     /* - FPGA config step 3 - Enable FIR */
-    retval &= vuprs::FPGA_API__FIR__RunningControl(this->controller.get(), true);
+    retval &= beamedge::FPGA_API__FIR__RunningControl(this->controller.get(), true);
     /* - FPGA config step 4 - Load pass-through or zero FIR coefficients */
-    retval &= vuprs::FPGA_API__FIR__SetLengthAndCoefficients(this->controller.get(),
+    retval &= beamedge::FPGA_API__FIR__SetLengthAndCoefficients(this->controller.get(),
                                                              &fir_coefficients,
                                                              fir_initial_scale,
                                                              fir_len);
     /* - FPGA config step 5 - Start ADC */
-    retval &= vuprs::FPGA_API__ADC__StartADC(this->controller.get(), config.fs);
+    retval &= beamedge::FPGA_API__ADC__StartADC(this->controller.get(), config.fs);
     RUNTIME_CHECK(retval, "hybrid_bf", " Cannot start beam former with config");
     /* Save target only after a successful start for ReDirect() rollback. */
     {
@@ -451,7 +451,7 @@ bool vuprs::HybridBeamformer::StartBeamformerWithConfiguration(const vuprs::Hybr
     return retval;
 }
 
-bool vuprs::HybridBeamformer::ReDirect(double alt, double az, double wave_velocity)
+bool beamedge::HybridBeamformer::ReDirect(double alt, double az, double wave_velocity)
 {
     std::vector<int> predelay_count, old_predelay_count;
     std::lock_guard<std::mutex> lock(this->mut_alg); /* LOCK */
@@ -468,7 +468,7 @@ bool vuprs::HybridBeamformer::ReDirect(double alt, double az, double wave_veloci
                                               true,
                                               &predelay_count,
                                               nullptr);
-        redirected = vuprs::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
+        redirected = beamedge::FPGA_API__PDLY__SetPredelay(this->controller.get(), predelay_count);
     }
     catch (const std::exception &e)
     {
@@ -493,7 +493,7 @@ bool vuprs::HybridBeamformer::ReDirect(double alt, double az, double wave_veloci
                                                   true,
                                                   &old_predelay_count,
                                                   nullptr);
-            if (!vuprs::FPGA_API__PDLY__SetPredelay(this->controller.get(), old_predelay_count))
+            if (!beamedge::FPGA_API__PDLY__SetPredelay(this->controller.get(), old_predelay_count))
             {
                 HYBRID_LOG(V_ERROR) << "Error in [HybridBeamformer::ReDirect] rollback PDLY write failed.";
             }
@@ -506,12 +506,12 @@ bool vuprs::HybridBeamformer::ReDirect(double alt, double az, double wave_veloci
     return false;
 }
 
-bool vuprs::HybridBeamformer::isRun() const
+bool beamedge::HybridBeamformer::isRun() const
 {
     return this->system_run.load();
 }
 
-bool vuprs::HybridBeamformer::run(const vuprs::HybridBeamformerConfig &config)
+bool beamedge::HybridBeamformer::run(const beamedge::HybridBeamformerConfig &config)
 {
     this->stop();
     if (!this->StartBeamformerWithConfiguration(config))
@@ -533,7 +533,7 @@ bool vuprs::HybridBeamformer::run(const vuprs::HybridBeamformerConfig &config)
     return true;
 }
 
-bool vuprs::HybridBeamformer::stop()
+bool beamedge::HybridBeamformer::stop()
 {
     this->system_run.store(false);
     /* Lock each wait mutex once to close the predicate/sleep race before notify. */
@@ -591,10 +591,10 @@ bool vuprs::HybridBeamformer::stop()
 
 /* ------------------------------------------ Thread Control ----------------------------------------- */
 
-void vuprs::HybridBeamformer::thread_scan()
+void beamedge::HybridBeamformer::thread_scan()
 {
-    vuprs::ScanResult scan_result;
-    std::shared_ptr<const vuprs::ScanCovarianceSnapshot> cov_snapshot;
+    beamedge::ScanResult scan_result;
+    std::shared_ptr<const beamedge::ScanCovarianceSnapshot> cov_snapshot;
     std::vector<double> alt, az, _scan_result;
     double wave_velocity = 0.0, power_range = 0.0, alt_min = 0.0;
     bool use_mvdr_dl = true;
@@ -706,7 +706,7 @@ void vuprs::HybridBeamformer::thread_scan()
     }
 }
 
-void vuprs::HybridBeamformer::thread_inference()
+void beamedge::HybridBeamformer::thread_inference()
 {
     Eigen::VectorXd inference_res;
     while (this->system_run.load())
@@ -730,8 +730,8 @@ void vuprs::HybridBeamformer::thread_inference()
             }
             if (inference_res.size() <= 0)
                 continue;
-            vuprs::InferenceResultMeta res_meta;
-            vuprs::q31_real_to_u32(inference_res,
+            beamedge::InferenceResultMeta res_meta;
+            beamedge::q31_real_to_u32(inference_res,
                                    &res_meta.tensor,
                                    inference_res.array().abs().maxCoeff());
             if (this->inference_callback_)
@@ -744,7 +744,7 @@ void vuprs::HybridBeamformer::thread_inference()
     }
 }
 
-void vuprs::HybridBeamformer::thread_listen_bf()
+void beamedge::HybridBeamformer::thread_listen_bf()
 {
     uint32_t r_val;
     bool is_first_change = true;
@@ -755,13 +755,13 @@ void vuprs::HybridBeamformer::thread_listen_bf()
             break;
         try
         {
-            vuprs::FPGA_API__DMA__ReadCurrentDescriptor(this->controller.get(), &r_val);
+            beamedge::FPGA_API__DMA__ReadCurrentDescriptor(this->controller.get(), &r_val);
             if (r_val != this->dma_current_desc.load())
             {
                 this->dma_current_desc.store(r_val);
                 if (!is_first_change)
                 {
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
                     printf("[debug] DMA interrupt detected, current desc = 0x%X\n", r_val);
 #endif
                     this->bf_irq.store(true);
@@ -780,24 +780,24 @@ void vuprs::HybridBeamformer::thread_listen_bf()
     }
 }
 
-void vuprs::HybridBeamformer::thread_read_bf()
+void beamedge::HybridBeamformer::thread_read_bf()
 {
-    std::vector<vuprs::ScatterGatherDescriptor> ref_descs;
+    std::vector<beamedge::ScatterGatherDescriptor> ref_descs;
     {
         std::lock_guard<std::mutex> lock(this->mut); /* LOCK */
         ref_descs = this->fpga_state_->dma_descriptors;
     }
 #if ENABLE_INFERENCE
-    vuprs::RateLimiter inference_limiter(std::chrono::microseconds(1000000 / INFERENCE_MAX_RATE_HZ));
+    beamedge::RateLimiter inference_limiter(std::chrono::microseconds(1000000 / INFERENCE_MAX_RATE_HZ));
 #endif
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
     int debug_file_group = 0;
 #endif
-    vuprs::AlignedBufferDMA buffer;
+    beamedge::AlignedBufferDMA buffer;
     std::vector<double> res_d;
     int last_read_idx = -1;
     double _hw_fs = this->hw_fs.load();
-    auto process_desc = [&](const vuprs::ScatterGatherDescriptor &desc)
+    auto process_desc = [&](const beamedge::ScatterGatherDescriptor &desc)
     {
         /* - Skip the whole frame when no consumer is attached. - */
         if (this->consumer_gate_ && !this->consumer_gate_())
@@ -805,19 +805,19 @@ void vuprs::HybridBeamformer::thread_read_bf()
         try
         {
             /* - Read completed buffer from DDR - */
-            if (!vuprs::FPGA_API__DDR__ReadDDR(this->controller.get(),
+            if (!beamedge::FPGA_API__DDR__ReadDDR(this->controller.get(),
                                                &buffer,
                                                desc.BUFFER_ADDRESS,
                                                desc.ALIGNMENT_2_BUFFER_SIZE))
                 return;
             HYBRID_LOG(V_DEBUG) << "Read bf result from buffer, with FPGA address ["
-                                << vuprs::Number2HexString(desc.BUFFER_ADDRESS) << "], size ["
+                                << beamedge::Number2HexString(desc.BUFFER_ADDRESS) << "], size ["
                                 << desc.ALIGNMENT_2_BUFFER_SIZE << "]";
-            vuprs::BeamformerResultMeta res_meta;
+            beamedge::BeamformerResultMeta res_meta;
             /* - Convert buffer to vector - */
             res_meta.signal = buffer.to_vector<uint32_t>();
             /* - Convert to double - */
-            vuprs::q16_u32_to_real(res_meta.signal, &res_d);
+            beamedge::q16_u32_to_real(res_meta.signal, &res_d);
 #if ENABLE_INFERENCE
             /* - Feed BF data; wake inference when ready and rate-limited. - */
             if (this->inference_ready.load())
@@ -851,11 +851,11 @@ void vuprs::HybridBeamformer::thread_read_bf()
                 }
             }
 #endif
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
             buffer.to_file(std::string(DEBUG_FILES_ROOT_DIR) + "/" +
                            std::string(DEBUG_FILES_DIR) + "-" + std::to_string(debug_file_group) + "/" +
                            std::string(FIR_RESULT_BIN_DEBUG_FILENAME));
-            vuprs::SaveToCSV(res_d, std::string(DEBUG_FILES_ROOT_DIR) + "/" +
+            beamedge::SaveToCSV(res_d, std::string(DEBUG_FILES_ROOT_DIR) + "/" +
                                         std::string(DEBUG_FILES_DIR) + "-" + std::to_string(debug_file_group) + "/" +
                                         std::string(FIR_RESULT_DEBUG_FILENAME));
             debug_file_group++;
@@ -916,7 +916,7 @@ void vuprs::HybridBeamformer::thread_read_bf()
     }
 }
 
-void vuprs::HybridBeamformer::thread_listen_and_read_cbuf()
+void beamedge::HybridBeamformer::thread_listen_and_read_cbuf()
 {
     uint32_t r_val = 0;
     while (this->system_run.load())
@@ -928,8 +928,8 @@ void vuprs::HybridBeamformer::thread_listen_and_read_cbuf()
         r_val = 0;
         try
         {
-            this->controller->dev__circular_buffer.ReadSingleRegisterBIT(vuprs::Circular_Buffer__Registers::CBUF_RS, 1, &r_val);
-#if VUPRS_DEBUG
+            this->controller->dev__circular_buffer.ReadSingleRegisterBIT(beamedge::Circular_Buffer__Registers::CBUF_RS, 1, &r_val);
+#if BEAMEDGE_DEBUG
             printf("[debug] circular buffer CBUF_RS[1] = %d\n", r_val);
 #endif
         }
@@ -942,8 +942,8 @@ void vuprs::HybridBeamformer::thread_listen_and_read_cbuf()
         /* - Read circular buffer - */
         try
         {
-            vuprs::SignalData multi_channel_signal; /* signal data (from circular buffer) */
-            if (vuprs::FPGA_API__CBUF__ReadCircularBuffer(this->controller.get(), &multi_channel_signal))
+            beamedge::SignalData multi_channel_signal; /* signal data (from circular buffer) */
+            if (beamedge::FPGA_API__CBUF__ReadCircularBuffer(this->controller.get(), &multi_channel_signal))
             {
                 {
                     std::lock_guard<std::mutex> lock(this->mut_queue); /* LOCK */
@@ -967,14 +967,14 @@ void vuprs::HybridBeamformer::thread_listen_and_read_cbuf()
     }
 }
 
-void vuprs::HybridBeamformer::thread_algorithm()
+void beamedge::HybridBeamformer::thread_algorithm()
 {
-    vuprs::SignalData signal;
+    beamedge::SignalData signal;
     std::vector<std::vector<double>> fir_coefficients; /* Coefficient of FIR filter bank, [channel][point] */
     const bool bypass_beamforming = this->bf != nullptr && this->bf->BypassBeamforming();
     /* Scan snapshot throttle: first capture happens immediately. */
-    vuprs::RateLimiter scan_snapshot_limiter(std::chrono::microseconds(1000000 / SCAN_MAX_RATE_HZ));
-#if VUPRS_DEBUG
+    beamedge::RateLimiter scan_snapshot_limiter(std::chrono::microseconds(1000000 / SCAN_MAX_RATE_HZ));
+#if BEAMEDGE_DEBUG
     int debug_file_group = 0;
 #endif
     while (this->system_run.load())
@@ -1001,7 +1001,7 @@ void vuprs::HybridBeamformer::thread_algorithm()
                 signal = std::move(this->array_signals.front());
                 this->array_signals.pop_front();
             }
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
             signal.ToCSV(std::string(DEBUG_FILES_ROOT_DIR) + "/" +
                          std::string(DEBUG_FILES_DIR) + "-" + std::to_string(debug_file_group) + "/" +
                          std::string(CIRCULAR_BUFFER_DEBUG_FILENAME));
@@ -1017,7 +1017,7 @@ void vuprs::HybridBeamformer::thread_algorithm()
                 /* - Publish a covariance snapshot [SCAN_MAX_RATE_HZ] times per sec - */
                 if (scan_snapshot_limiter.Allow())
                 {
-                    auto snapshot = std::make_shared<vuprs::ScanCovarianceSnapshot>();
+                    auto snapshot = std::make_shared<beamedge::ScanCovarianceSnapshot>();
                     std::lock_guard<std::mutex> snapshot_lock(this->mut_scan_snapshot); /* LOCK */
                     if (this->bf->SnapshotScanCovariance(snapshot.get(), this->bf_freq__lo, this->bf_freq__hi))
                     {
@@ -1052,7 +1052,7 @@ void vuprs::HybridBeamformer::thread_algorithm()
         }
         if (!bypass_beamforming)
         {
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
             printf("[debug] max FIR coefficient = %.8f\n", this->bf->MaxAbsoluteFIRCoefficient());
             debug_file_group++;
             if (debug_file_group >= DEBUG_DATA_GROUP_COUNT)
@@ -1061,7 +1061,7 @@ void vuprs::HybridBeamformer::thread_algorithm()
             /* Issue coefficients to FIR */
             try
             {
-                auto status = vuprs::FPGA_API__FIR__SetCoefficients(this->controller.get(),
+                auto status = beamedge::FPGA_API__FIR__SetCoefficients(this->controller.get(),
                                                                     &fir_coefficients,
                                                                     this->bf->MaxAbsoluteFIRCoefficient());
                 RUNTIME_CHECK(status, "hybrid_bf", "FPGA operation failed.");

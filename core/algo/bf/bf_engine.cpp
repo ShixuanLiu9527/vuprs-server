@@ -9,21 +9,21 @@
 namespace
 {
     /** @brief Worker chunks actually used by the shared engine pool. */
-    int EffectiveWorkerCount(const std::shared_ptr<vuprs::ThreadPool> &pool)
+    int EffectiveWorkerCount(const std::shared_ptr<beamedge::ThreadPool> &pool)
     {
         const int requested = static_cast<int>(pool->Size());
-        const int max_workers = static_cast<int>(vuprs::DefaultThreadPoolSize());
+        const int max_workers = static_cast<int>(beamedge::DefaultThreadPoolSize());
         return std::max(1, std::min(requested, max_workers));
     }
 }
 
-vuprs::BeamFormingEngine::BeamFormingEngine()
+beamedge::BeamFormingEngine::BeamFormingEngine()
 {
-    this->thread_pool = std::make_shared<vuprs::ThreadPool>(vuprs::DefaultThreadPoolSize());
+    this->thread_pool = std::make_shared<beamedge::ThreadPool>(beamedge::DefaultThreadPoolSize());
     this->ResetAll();
 }
 
-void vuprs::BeamFormingEngine::SetThreadPool(std::shared_ptr<ThreadPool> pool)
+void beamedge::BeamFormingEngine::SetThreadPool(std::shared_ptr<ThreadPool> pool)
 {
     RUNTIME_CHECK(pool != nullptr, "bf", "Thread pool cannot be NULL");
     this->thread_pool = std::move(pool);
@@ -31,37 +31,37 @@ void vuprs::BeamFormingEngine::SetThreadPool(std::shared_ptr<ThreadPool> pool)
     this->fir_.SetThreadPool(this->thread_pool);
 }
 
-bool vuprs::BeamFormingEngine::ConfigFIRFromJson(const std::string &fir_config_json, uint32_t maximum_length)
+bool beamedge::BeamFormingEngine::ConfigFIRFromJson(const std::string &fir_config_json, uint32_t maximum_length)
 {
     return this->fir_.ConfigFIRFromJsonFile(fir_config_json, maximum_length);
 }
 
-uint32_t vuprs::BeamFormingEngine::FIRLength() const
+uint32_t beamedge::BeamFormingEngine::FIRLength() const
 {
     return this->fir_.FIRLength();
 }
 
-uint32_t vuprs::BeamFormingEngine::FIRMinimumLength() const
+uint32_t beamedge::BeamFormingEngine::FIRMinimumLength() const
 {
     return this->fir_.FIRMinimumLength();
 }
 
-uint32_t vuprs::BeamFormingEngine::FIRMaximumLength() const
+uint32_t beamedge::BeamFormingEngine::FIRMaximumLength() const
 {
     return this->fir_.FIRMaximumLength();
 }
 
-void vuprs::BeamFormingEngine::SetFIRFrequencyRange(double lo, double hi)
+void beamedge::BeamFormingEngine::SetFIRFrequencyRange(double lo, double hi)
 {
     this->fir_.SetFrequencyRange(lo, hi);
 }
 
-void vuprs::BeamFormingEngine::GetZeroFIRCoefficients(std::vector<std::vector<double>> *dst) const
+void beamedge::BeamFormingEngine::GetZeroFIRCoefficients(std::vector<std::vector<double>> *dst) const
 {
     this->fir_.GetZeroFIRBankCoefficient(dst, static_cast<uint32_t>(this->array.size()));
 }
 
-bool vuprs::BeamFormingEngine::SolveFIRCoefficients(double fs, std::vector<std::vector<double>> *coefficients)
+bool beamedge::BeamFormingEngine::SolveFIRCoefficients(double fs, std::vector<std::vector<double>> *coefficients)
 {
     RUNTIME_CHECK(coefficients != nullptr, "bf", "Coefficient output cannot be NULL");
     Eigen::MatrixXcd response;
@@ -72,19 +72,19 @@ bool vuprs::BeamFormingEngine::SolveFIRCoefficients(double fs, std::vector<std::
     return true;
 }
 
-double vuprs::BeamFormingEngine::MaxAbsoluteFIRCoefficient() const
+double beamedge::BeamFormingEngine::MaxAbsoluteFIRCoefficient() const
 {
     return this->fir_.MaxAbsoluteFIRCoefficient();
 }
 
-vuprs::BeamFormingEngine::~BeamFormingEngine()
+beamedge::BeamFormingEngine::~BeamFormingEngine()
 {
-    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->mean_cov_matrix);
-    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->estimate_cov_matrix);
-    vuprs::aligned_vector<Eigen::MatrixXcd>().swap(this->scan_weight_cache);
+    beamedge::aligned_vector<Eigen::MatrixXcd>().swap(this->mean_cov_matrix);
+    beamedge::aligned_vector<Eigen::MatrixXcd>().swap(this->estimate_cov_matrix);
+    beamedge::aligned_vector<Eigen::MatrixXcd>().swap(this->scan_weight_cache);
 }
 
-void vuprs::BeamFormingEngine::SetStrategy(std::unique_ptr<BeamFormingAlgo> strategy)
+void beamedge::BeamFormingEngine::SetStrategy(std::unique_ptr<BeamFormingAlgo> strategy)
 {
     RUNTIME_CHECK(strategy != nullptr, "bf", "Beam forming strategy cannot be NULL");
     /* Drop the previous algorithm's output so it cannot be mistaken for the new one's. */
@@ -92,12 +92,12 @@ void vuprs::BeamFormingEngine::SetStrategy(std::unique_ptr<BeamFormingAlgo> stra
     this->strategy_ = std::move(strategy);
 }
 
-bool vuprs::BeamFormingEngine::BypassBeamforming() const
+bool beamedge::BeamFormingEngine::BypassBeamforming() const
 {
     return this->strategy_ != nullptr && this->strategy_->BypassBeamforming();
 }
 
-void vuprs::BeamFormingEngine::ResetAll()
+void beamedge::BeamFormingEngine::ResetAll()
 {
     this->fs = 0.0;
     this->signal_points = 0;
@@ -117,7 +117,7 @@ void vuprs::BeamFormingEngine::ResetAll()
     this->UpdateParameters();
 }
 
-bool vuprs::BeamFormingEngine::ConfigArrayFromJson(const std::string &array_config_json_filename)
+bool beamedge::BeamFormingEngine::ConfigArrayFromJson(const std::string &array_config_json_filename)
 {
     if (this->array.LoadArrayFromJson(array_config_json_filename))
     {
@@ -132,23 +132,23 @@ bool vuprs::BeamFormingEngine::ConfigArrayFromJson(const std::string &array_conf
     return false;
 }
 
-bool vuprs::BeamFormingEngine::ConfigDone() const
+bool beamedge::BeamFormingEngine::ConfigDone() const
 {
     return this->is_array_config_done;
 }
 
-bool vuprs::BeamFormingEngine::CalculateEnable() const
+bool beamedge::BeamFormingEngine::CalculateEnable() const
 {
     return this->ConfigDone() && !this->is_signal_empty && !this->is_cov_matrix_empty;
 }
 
-int vuprs::BeamFormingEngine::ElementCount() const
+int beamedge::BeamFormingEngine::ElementCount() const
 {
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
     return this->array.size();
 }
 
-void vuprs::BeamFormingEngine::InputSignal(vuprs::SignalData &&signal)
+void beamedge::BeamFormingEngine::InputSignal(beamedge::SignalData &&signal)
 {
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
     const double signal_fs = signal.fs;
@@ -162,15 +162,15 @@ void vuprs::BeamFormingEngine::InputSignal(vuprs::SignalData &&signal)
         this->is_signal_empty = false;
         this->fs = signal_fs;
         this->signal_points = signal_points;
-        this->signal_frequency_list = vuprs::GenerateRealFrequencyList(this->signal_points, this->fs);
-        this->signal_frequency_list_complex = vuprs::GenerateComplexFrequencyList(this->signal_points, this->fs);
+        this->signal_frequency_list = beamedge::GenerateRealFrequencyList(this->signal_points, this->fs);
+        this->signal_frequency_list_complex = beamedge::GenerateComplexFrequencyList(this->signal_points, this->fs);
         this->UpdatePredelayExpMatrix();                              /* update matrix here */
         this->array.GetSteeringVectorMatrix(&this->steering_vectors); /* Get steering vectors */
         this->UpdateWorkBinRange();
     }
 }
 
-void vuprs::BeamFormingEngine::SetTargetDirection(double alt, double az, double wave_velocity)
+void beamedge::BeamFormingEngine::SetTargetDirection(double alt, double az, double wave_velocity)
 {
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
     this->array.UpdateTimeDelay(alt, az, wave_velocity); /* Update time delay */
@@ -178,7 +178,7 @@ void vuprs::BeamFormingEngine::SetTargetDirection(double alt, double az, double 
         this->array.GetSteeringVectorMatrix(&this->steering_vectors); /* Get steering vectors */
 }
 
-void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
+void beamedge::BeamFormingEngine::UpdateCovarianceMatrix()
 {
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
     RUNTIME_CHECK(!this->is_signal_empty, "bf", "Signal is empty.");
@@ -236,7 +236,7 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
                     }
                 }));
         }
-        vuprs::WaitForAllFutures(futures);
+        beamedge::WaitForAllFutures(futures);
     }
     /* - Phase 2: estimate_cov[i] = b * mean[i - 1] + a * mean[i] + b * mean[i + 1]. -*/
     /* - All mean matrices are ready after phase 1 (barrier), so the chunks are independent again. - */
@@ -267,7 +267,7 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
                     }
                 }));
         }
-        vuprs::WaitForAllFutures(futures);
+        beamedge::WaitForAllFutures(futures);
     }
     this->is_cov_matrix_empty = false;
     this->first_snapshot = false;
@@ -276,21 +276,21 @@ void vuprs::BeamFormingEngine::UpdateCovarianceMatrix()
         ++this->covariance_update_count;
 }
 
-void vuprs::BeamFormingEngine::SetCovarianceMatrixFittingParam(double snaps_window_size, double adjacent_freq_average_index)
+void beamedge::BeamFormingEngine::SetCovarianceMatrixFittingParam(double snaps_window_size, double adjacent_freq_average_index)
 {
     this->covariance_snap_window_size = snaps_window_size;
     this->adjacent_freq_average_index = adjacent_freq_average_index;
     this->UpdateParameters();
 }
 
-void vuprs::BeamFormingEngine::SetWorkFrequencyRange(double lo, double hi)
+void beamedge::BeamFormingEngine::SetWorkFrequencyRange(double lo, double hi)
 {
     this->work_freq_lo = lo;
     this->work_freq_hi = hi;
     this->UpdateWorkBinRange();
 }
 
-void vuprs::BeamFormingEngine::UpdateWorkBinRange()
+void beamedge::BeamFormingEngine::UpdateWorkBinRange()
 {
     int f_total = static_cast<int>(this->signal_frequency_list.rows());
     if (f_total <= 0 || this->fs <= 0.0 || this->signal_points <= 0)
@@ -325,14 +325,14 @@ void vuprs::BeamFormingEngine::UpdateWorkBinRange()
     this->work_bin_hi = hi;
 }
 
-void vuprs::BeamFormingEngine::UpdateParameters()
+void beamedge::BeamFormingEngine::UpdateParameters()
 {
     this->exp_weighed_moving_average_index = 2.0 / (this->covariance_snap_window_size + 1.0); /* N = 2/a - 1 */
     this->exp_weighed_moving_average_index_1 = 1.0 - this->exp_weighed_moving_average_index;  /* 1 - a */
     this->adjacent_freq_average_index_1 = 0.5 * (1.0 - this->adjacent_freq_average_index);
 }
 
-void vuprs::BeamFormingEngine::ResetCovarianceMatrices()
+void beamedge::BeamFormingEngine::ResetCovarianceMatrices()
 {
     this->first_snapshot = true;
     this->is_signal_empty = true;
@@ -344,12 +344,12 @@ void vuprs::BeamFormingEngine::ResetCovarianceMatrices()
     this->estimate_cov_matrix.shrink_to_fit();
 }
 
-void vuprs::BeamFormingEngine::GetWeightVectorValues(Eigen::MatrixXcd *dst) const
+void beamedge::BeamFormingEngine::GetWeightVectorValues(Eigen::MatrixXcd *dst) const
 {
     *dst = this->result_weight_vectors;
 }
 
-void vuprs::BeamFormingEngine::GetFIRExpectedFrequencyResponse(Eigen::MatrixXcd *dst, bool consider_predelay) const
+void beamedge::BeamFormingEngine::GetFIRExpectedFrequencyResponse(Eigen::MatrixXcd *dst, bool consider_predelay) const
 {
     RUNTIME_CHECK(dst, "bf", "Destination cannot be NULL");
     RUNTIME_CHECK(!this->is_signal_empty, "bf", "No signal input");
@@ -366,7 +366,7 @@ void vuprs::BeamFormingEngine::GetFIRExpectedFrequencyResponse(Eigen::MatrixXcd 
     dst->col(nyquist_idx).imag().setZero();
 }
 
-void vuprs::BeamFormingEngine::UpdatePredelayExpMatrix()
+void beamedge::BeamFormingEngine::UpdatePredelayExpMatrix()
 {
     uint64_t M = this->array.size();
     /* [T1, T2, ..., TM] */
@@ -375,7 +375,7 @@ void vuprs::BeamFormingEngine::UpdatePredelayExpMatrix()
     this->pre_delay_exp_arg = (Tm_vec * this->signal_frequency_list_complex.transpose() * 2.0 * PI).array().exp();
 }
 
-void vuprs::BeamFormingEngine::UpdateAndGetElementPredelay(double fs,
+void beamedge::BeamFormingEngine::UpdateAndGetElementPredelay(double fs,
                                                            bool include_fir_group_delay,
                                                            std::vector<int> *element_predelay_count,
                                                            std::vector<double> *element_predelay_time)
@@ -407,7 +407,7 @@ void vuprs::BeamFormingEngine::UpdateAndGetElementPredelay(double fs,
         this->UpdatePredelayExpMatrix();
 }
 
-bool vuprs::BeamFormingEngine::SnapshotScanCovariance(ScanCovarianceSnapshot *snapshot,
+bool beamedge::BeamFormingEngine::SnapshotScanCovariance(ScanCovarianceSnapshot *snapshot,
                                                       double freq_lo,
                                                       double freq_hi)
 {
@@ -455,7 +455,7 @@ bool vuprs::BeamFormingEngine::SnapshotScanCovariance(ScanCovarianceSnapshot *sn
     return true;
 }
 
-bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
+bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                                                     double *max_value,
                                                     double *min_value,
                                                     const std::vector<double> &alt,
@@ -607,7 +607,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                     }
                 }));
         }
-        vuprs::WaitForAllFutures(futures);
+        beamedge::WaitForAllFutures(futures);
         for (int c = 0; c < n_chunks; c++)
             total_power += this->scan_partial_power[c];
     }
@@ -623,7 +623,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
         max_power = total_power.maxCoeff();
         min_power = total_power.minCoeff();
     }
-    vuprs::eigenRow2stdVector(total_power, res);
+    beamedge::eigenRow2stdVector(total_power, res);
     if (max_value != nullptr)
         *max_value = max_power;
     if (min_value != nullptr)
@@ -631,7 +631,7 @@ bool vuprs::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
     return true;
 }
 
-void vuprs::BeamFormingEngine::CalculateBeamforming()
+void beamedge::BeamFormingEngine::CalculateBeamforming()
 {
     RUNTIME_CHECK(this->CalculateEnable(), "bf", "Cannot calculate beam forming at that time");
     RUNTIME_CHECK(this->strategy_ != nullptr, "bf", "Beam forming strategy not set");
@@ -709,7 +709,7 @@ void vuprs::BeamFormingEngine::CalculateBeamforming()
                 }
             }));
     }
-    vuprs::WaitForAllFutures(futures);
+    beamedge::WaitForAllFutures(futures);
     /* Smooth the complex weights over N/L DFT bins inside the work band. */
     const int fir_length = static_cast<int>(this->fir_.FIRLength());
     const int smooth_bins = fir_length > 0 ? std::max(1, static_cast<int>(std::lround(static_cast<double>(this->signal_points) /

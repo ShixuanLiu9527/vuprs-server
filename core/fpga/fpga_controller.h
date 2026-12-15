@@ -7,7 +7,7 @@
 
 #define FPGA_MODULE_COUNT 9U /* = 5 Devices + 4 Memories */
 
-namespace vuprs
+namespace beamedge
 {
     /**
      * @brief FPGA controller.

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Verify and apply a VUPRS server update package.
+# Verify and apply a BeamEdge server update package.
 #
-# The update only replaces vuprs/server and vuprs/version.json. Configs,
+# The update only replaces beamedge/server and beamedge/version.json. Configs,
 # model, xdma.ko and runtime libraries are not replaced.
 #
 # JSON parsing/writing, config comparison, version checks and SHA-256 are
-# implemented by the companion C++ helper vuprs-update-tool in this directory;
+# implemented by the companion C++ helper beamedge-update-tool in this directory;
 # this script only handles tar extraction and process/service orchestration.
 #
 # Usage:
@@ -15,14 +15,14 @@
 set -u -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-cd "${VUPRS_ROOT}" || exit 1
+BEAMEDGE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+cd "${BEAMEDGE_ROOT}" || exit 1
 
-HELPER="${SCRIPT_DIR}/vuprs-update-tool"
-STATE_FILE="${VUPRS_ROOT}/update_state.json"
-STAGING_ROOT="${VUPRS_ROOT}/.update"
-PID_FILE="/run/vuprs.pid"
-SERVICE_NAME="vuprs-server"
+HELPER="${SCRIPT_DIR}/beamedge-update-tool"
+STATE_FILE="${BEAMEDGE_ROOT}/update_state.json"
+STAGING_ROOT="${BEAMEDGE_ROOT}/.update"
+PID_FILE="/run/beamedge.pid"
+SERVICE_NAME="beamedge-server"
 
 ACTION=""
 PACKAGE=""
@@ -40,7 +40,7 @@ Usage: $0 --verify|--apply --package FILE --sha256 HASH
 Options:
   --verify          Validate the package against the installed server
   --apply           Validate, stop the server, replace server/version.json and restart
-  --package FILE    Release tarball (VUPRS-Server-<version>-aarch64.tar.gz)
+  --package FILE    Release tarball (BeamEdge-Server-<version>-aarch64.tar.gz)
   --sha256 HASH     Expected SHA-256 of the tarball
   -h, --help        Show this help
 EOF
@@ -77,7 +77,7 @@ write_state()
     local state="$1"
     local message="$2"
     local target_json="${3:-}"
-    local args=(--file "${STATE_FILE}" --state "${state}" --root "${VUPRS_ROOT}" --message "${message}")
+    local args=(--file "${STATE_FILE}" --state "${state}" --root "${BEAMEDGE_ROOT}" --message "${message}")
     if [ -n "${FROM_VERSION}" ]; then
         args+=(--from-version "${FROM_VERSION}")
     fi
@@ -102,26 +102,26 @@ verify_package()
     local list_file="${STAGING_ROOT}/tar-list.txt"
     mkdir -p "${STAGING_ROOT}" || die "cannot create ${STAGING_ROOT}"
     tar -tzf "${package}" > "${list_file}" 2>/dev/null || { rm -f "${list_file}"; die "invalid tar.gz package"; }
-    if grep -Ev '^vuprs(/|$)' "${list_file}" | grep -q .; then
+    if grep -Ev '^beamedge(/|$)' "${list_file}" | grep -q .; then
         rm -f "${list_file}"
-        die "package contains paths outside vuprs/"
+        die "package contains paths outside beamedge/"
     fi
     if grep -Eq '(^|/)\.\.(/|$)' "${list_file}"; then
         rm -f "${list_file}"
         die "package contains unsafe path"
     fi
-    grep -qx 'vuprs/server' "${list_file}" || { rm -f "${list_file}"; die "package missing vuprs/server"; }
-    grep -qx 'vuprs/version.json' "${list_file}" || { rm -f "${list_file}"; die "package missing vuprs/version.json"; }
+    grep -qx 'beamedge/server' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/server"; }
+    grep -qx 'beamedge/version.json' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/version.json"; }
     rm -f "${list_file}"
 
     local tmp_dir
     tmp_dir="$(mktemp -d "${STAGING_ROOT}/verify.XXXXXX")" || die "cannot create temporary directory"
-    if ! tar -xzf "${package}" -C "${tmp_dir}" --no-same-owner vuprs/version.json vuprs/configs 2>/dev/null; then
+    if ! tar -xzf "${package}" -C "${tmp_dir}" --no-same-owner beamedge/version.json beamedge/configs 2>/dev/null; then
         rm -rf "${tmp_dir}"
         die "cannot extract version.json/configs from package"
     fi
 
-    if ! "${HELPER}" verify-package --root "${VUPRS_ROOT}" --extracted "${tmp_dir}"; then
+    if ! "${HELPER}" verify-package --root "${BEAMEDGE_ROOT}" --extracted "${tmp_dir}"; then
         rm -rf "${tmp_dir}"
         return 1
     fi
@@ -186,10 +186,10 @@ start_server()
     fi
     mkdir -p "${STAGING_ROOT}" 2>/dev/null || true
     if command -v setsid >/dev/null 2>&1; then
-        ( cd "${VUPRS_ROOT}" && setsid bash "${VUPRS_ROOT}/scripts/runtime/run_server.sh" \
+        ( cd "${BEAMEDGE_ROOT}" && setsid bash "${BEAMEDGE_ROOT}/scripts/runtime/run_server.sh" \
             >"${STAGING_ROOT}/server.log" 2>&1 < /dev/null & )
     else
-        ( cd "${VUPRS_ROOT}" && nohup bash "${VUPRS_ROOT}/scripts/runtime/run_server.sh" \
+        ( cd "${BEAMEDGE_ROOT}" && nohup bash "${BEAMEDGE_ROOT}/scripts/runtime/run_server.sh" \
             >"${STAGING_ROOT}/server.log" 2>&1 < /dev/null & )
     fi
     return 0
@@ -199,7 +199,7 @@ server_healthy()
 {
     local mode="$1"
     local port
-    port="$("${HELPER}" get-port --root "${VUPRS_ROOT}" 2>/dev/null || echo 8080)"
+    port="$("${HELPER}" get-port --root "${BEAMEDGE_ROOT}" 2>/dev/null || echo 8080)"
     if [ "${mode}" = "systemd" ]; then
         systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null || return 1
     else
@@ -234,12 +234,12 @@ rollback_server()
     local backup_dir="$2"
     local had_version_json="$3"
     stop_server "${mode}" || true
-    cp -p "${backup_dir}/server" "${VUPRS_ROOT}/server" 2>/dev/null || true
-    chmod 0755 "${VUPRS_ROOT}/server" 2>/dev/null || true
+    cp -p "${backup_dir}/server" "${BEAMEDGE_ROOT}/server" 2>/dev/null || true
+    chmod 0755 "${BEAMEDGE_ROOT}/server" 2>/dev/null || true
     if [ "${had_version_json}" -eq 1 ]; then
-        cp -p "${backup_dir}/version.json" "${VUPRS_ROOT}/version.json" 2>/dev/null || true
+        cp -p "${backup_dir}/version.json" "${BEAMEDGE_ROOT}/version.json" 2>/dev/null || true
     else
-        rm -f "${VUPRS_ROOT}/version.json"
+        rm -f "${BEAMEDGE_ROOT}/version.json"
     fi
     start_server "${mode}" || true
 }
@@ -262,7 +262,7 @@ apply_update()
 
     verify_package "${package}" "${expected_sha}" || return 1
 
-    FROM_VERSION="$("${HELPER}" get-version --root "${VUPRS_ROOT}" 2>/dev/null || true)"
+    FROM_VERSION="$("${HELPER}" get-version --root "${BEAMEDGE_ROOT}" 2>/dev/null || true)"
     if [ -z "${FROM_VERSION}" ]; then
         FROM_VERSION="unknown"
     fi
@@ -284,23 +284,23 @@ apply_update()
 
     local work_dir
     work_dir="$(mktemp -d "${STAGING_ROOT}/apply.XXXXXX")" || die "cannot create temporary directory"
-    if ! tar -xzf "${package}" -C "${work_dir}" --no-same-owner vuprs/server vuprs/version.json 2>/dev/null; then
+    if ! tar -xzf "${package}" -C "${work_dir}" --no-same-owner beamedge/server beamedge/version.json 2>/dev/null; then
         rm -rf "${work_dir}"
         die "cannot extract server/version.json from package"
     fi
-    [ -f "${work_dir}/vuprs/server" ] || { rm -rf "${work_dir}"; die "package missing server"; }
-    [ -f "${work_dir}/vuprs/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
-    chmod 0755 "${work_dir}/vuprs/server"
-    local target_json="${work_dir}/vuprs/version.json"
+    [ -f "${work_dir}/beamedge/server" ] || { rm -rf "${work_dir}"; die "package missing server"; }
+    [ -f "${work_dir}/beamedge/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
+    chmod 0755 "${work_dir}/beamedge/server"
+    local target_json="${work_dir}/beamedge/version.json"
     TARGET_JSON="${target_json}"
 
     local backup_dir="${STAGING_ROOT}/backup"
     rm -rf "${backup_dir}"
     mkdir -p "${backup_dir}" || die "cannot create backup directory"
-    cp -p "${VUPRS_ROOT}/server" "${backup_dir}/server" || { rm -rf "${work_dir}"; die "cannot back up server"; }
+    cp -p "${BEAMEDGE_ROOT}/server" "${backup_dir}/server" || { rm -rf "${work_dir}"; die "cannot back up server"; }
     local had_version_json=0
-    if [ -f "${VUPRS_ROOT}/version.json" ]; then
-        cp -p "${VUPRS_ROOT}/version.json" "${backup_dir}/version.json" || { rm -rf "${work_dir}"; die "cannot back up version.json"; }
+    if [ -f "${BEAMEDGE_ROOT}/version.json" ]; then
+        cp -p "${BEAMEDGE_ROOT}/version.json" "${backup_dir}/version.json" || { rm -rf "${work_dir}"; die "cannot back up version.json"; }
         had_version_json=1
     fi
 
@@ -318,24 +318,24 @@ apply_update()
     fi
 
     log "replacing server and version.json"
-    if ! cp -f "${work_dir}/vuprs/server" "${STAGING_ROOT}/server.new" || \
-       ! mv -f "${STAGING_ROOT}/server.new" "${VUPRS_ROOT}/server"; then
+    if ! cp -f "${work_dir}/beamedge/server" "${STAGING_ROOT}/server.new" || \
+       ! mv -f "${STAGING_ROOT}/server.new" "${BEAMEDGE_ROOT}/server"; then
         start_server "${mode}" || true
         APPLY_FINALIZED=1
         write_state "failed" "failed to replace server" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace server"
     fi
-    chmod 0755 "${VUPRS_ROOT}/server"
-    if ! cp -f "${work_dir}/vuprs/version.json" "${STAGING_ROOT}/version.json.new" || \
-       ! mv -f "${STAGING_ROOT}/version.json.new" "${VUPRS_ROOT}/version.json"; then
+    chmod 0755 "${BEAMEDGE_ROOT}/server"
+    if ! cp -f "${work_dir}/beamedge/version.json" "${STAGING_ROOT}/version.json.new" || \
+       ! mv -f "${STAGING_ROOT}/version.json.new" "${BEAMEDGE_ROOT}/version.json"; then
         rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
         APPLY_FINALIZED=1
         write_state "rolled_back" "failed to replace version.json" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace version.json"
     fi
-    chmod 0644 "${VUPRS_ROOT}/version.json"
+    chmod 0644 "${BEAMEDGE_ROOT}/version.json"
 
     log "starting server"
     if ! start_server "${mode}"; then

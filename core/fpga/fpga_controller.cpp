@@ -2,18 +2,18 @@
 #include "fpga/fpga_controller.h"
 #include "logger/check.h"
 
-vuprs::FPGAController::FPGAController()
+beamedge::FPGAController::FPGAController()
 {
     this->ResetController();
 }
 
-vuprs::FPGAController::FPGAController(const std::string &json_filename)
+beamedge::FPGAController::FPGAController(const std::string &json_filename)
 {
     this->ResetController();
     this->ConfigFPGAFromJson(json_filename);
 }
 
-void vuprs::FPGAController::ResetController()
+void beamedge::FPGAController::ResetController()
 {
     std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
     this->io_manager_list_dev.clear();
@@ -26,7 +26,7 @@ void vuprs::FPGAController::ResetController()
     this->config_done = false;
 }
 
-vuprs::FPGAController::~FPGAController()
+beamedge::FPGAController::~FPGAController()
 {
     std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
     this->io_manager_list_dev.clear();
@@ -34,7 +34,7 @@ vuprs::FPGAController::~FPGAController()
     this->io_manager_list_irq.clear();
 }
 
-bool vuprs::FPGAController::ConfigFPGAFromJson(const std::string &json_filename)
+bool beamedge::FPGAController::ConfigFPGAFromJson(const std::string &json_filename)
 {
     std::ifstream f;
     /* open config json file */
@@ -78,7 +78,7 @@ bool vuprs::FPGAController::ConfigFPGAFromJson(const std::string &json_filename)
     return true;
 }
 
-void vuprs::FPGAController::GetOrCreateInterruptIOManagerIndex(const std::string &device_file, int *index)
+void beamedge::FPGAController::GetOrCreateInterruptIOManagerIndex(const std::string &device_file, int *index)
 {
     PARAM_CHECK(index != nullptr, "fpga", " Index is NULL.");
     int len;
@@ -97,12 +97,12 @@ void vuprs::FPGAController::GetOrCreateInterruptIOManagerIndex(const std::string
                 return;
             }
         }
-        this->io_manager_list_irq.emplace_back(std::make_shared<vuprs::FPGA_IOManagerForInterrput>(device_file));
+        this->io_manager_list_irq.emplace_back(std::make_shared<beamedge::FPGA_IOManagerForInterrput>(device_file));
         *index = this->io_manager_list_irq.size() - 1;
     }
 }
 
-void vuprs::FPGAController::GetOrCreateNormalIOManagerIndex(const std::string &device_file, int *index, bool is_device)
+void beamedge::FPGAController::GetOrCreateNormalIOManagerIndex(const std::string &device_file, int *index, bool is_device)
 {
     PARAM_CHECK(index != nullptr, "fpga", " Index is NULL.");
     int len;
@@ -142,18 +142,18 @@ void vuprs::FPGAController::GetOrCreateNormalIOManagerIndex(const std::string &d
         }
         if (is_device)
         {
-            this->io_manager_list_dev.emplace_back(std::make_shared<vuprs::FPGA_IOManagerForDevice>(device_file));
+            this->io_manager_list_dev.emplace_back(std::make_shared<beamedge::FPGA_IOManagerForDevice>(device_file));
             *index = this->io_manager_list_dev.size() - 1;
         }
         else
         {
-            this->io_manager_list_mem.emplace_back(std::make_shared<vuprs::FPGA_IOManagerForMemory>(device_file));
+            this->io_manager_list_mem.emplace_back(std::make_shared<beamedge::FPGA_IOManagerForMemory>(device_file));
             *index = this->io_manager_list_mem.size() - 1;
         }
     }
 }
 
-bool vuprs::FPGAController::BindIOManager()
+bool beamedge::FPGAController::BindIOManager()
 {
     int i_axi_dma, i_adc_controller, i_circular_buffer, i_fir_filter_bank, i_predelay_unit;
     int i_h2c_ddr, i_c2h_ddr;
@@ -197,7 +197,7 @@ bool vuprs::FPGAController::BindIOManager()
     return bind_status;
 }
 
-bool vuprs::FPGAController::ConfigDone() const
+bool beamedge::FPGAController::ConfigDone() const
 {
     return this->config_done;
 }

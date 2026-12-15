@@ -1,6 +1,6 @@
-# bf-sim - VUPRS beamforming simulation
+# bf-sim - BeamEdge beamforming simulation
 
-Python simulation of the VUPRS broadband beamforming chain: a virtual 3-D
+Python simulation of the BeamEdge broadband beamforming chain: a virtual 3-D
 scene, the server-side covariance/weight stage, the FPGA pre-delay and causal
 FIR filter bank, and the spatial scan.
 

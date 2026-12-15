@@ -1,17 +1,17 @@
 #include <exception>
 #include "server/net/control_worker.h"
 
-vuprs::net::ControlWorker::ControlWorker(std::shared_ptr<IControlService> service, size_t max_queue)
+beamedge::net::ControlWorker::ControlWorker(std::shared_ptr<IControlService> service, size_t max_queue)
     : service_(std::move(service)), max_queue_(max_queue == 0 ? 1 : max_queue)
 {
 }
 
-vuprs::net::ControlWorker::~ControlWorker()
+beamedge::net::ControlWorker::~ControlWorker()
 {
     this->Stop();
 }
 
-void vuprs::net::ControlWorker::Start()
+void beamedge::net::ControlWorker::Start()
 {
     if (this->running_.exchange(true))
         return;
@@ -19,7 +19,7 @@ void vuprs::net::ControlWorker::Start()
                                 { this->Loop(); });
 }
 
-void vuprs::net::ControlWorker::Stop()
+void beamedge::net::ControlWorker::Stop()
 {
     if (!this->running_.exchange(false))
         return;
@@ -32,7 +32,7 @@ void vuprs::net::ControlWorker::Stop()
     }
 }
 
-bool vuprs::net::ControlWorker::Submit(uint32_t request_id, std::string cmd, nlohmann::json params, Completion completion)
+bool beamedge::net::ControlWorker::Submit(uint32_t request_id, std::string cmd, nlohmann::json params, Completion completion)
 {
     {
         std::lock_guard<std::mutex> lock(this->mut_);
@@ -49,7 +49,7 @@ bool vuprs::net::ControlWorker::Submit(uint32_t request_id, std::string cmd, nlo
     return true;
 }
 
-void vuprs::net::ControlWorker::Loop()
+void beamedge::net::ControlWorker::Loop()
 {
     while (true)
     {

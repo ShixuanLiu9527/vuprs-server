@@ -1,11 +1,11 @@
-#ifndef VUPRS_NET_FRAME_PUBLISHER_H
-#define VUPRS_NET_FRAME_PUBLISHER_H
+#ifndef BEAMEDGE_NET_FRAME_PUBLISHER_H
+#define BEAMEDGE_NET_FRAME_PUBLISHER_H
 
 #include <memory>
 #include <mutex>
 #include "server/net/frame.h"
 
-namespace vuprs
+namespace beamedge
 {
     namespace net
     {

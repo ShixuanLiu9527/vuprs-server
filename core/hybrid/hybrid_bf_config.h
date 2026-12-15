@@ -6,7 +6,7 @@
 #include <vector>
 #include "config.h"
 
-namespace vuprs
+namespace beamedge
 {
     /**
      * @brief Collaboration config mask.

@@ -1,5 +1,5 @@
-#ifndef VUPRS_DSP_H
-#define VUPRS_DSP_H
+#ifndef BEAMEDGE_DSP_H
+#define BEAMEDGE_DSP_H
 
 #include <algorithm>
 #include <vector>
@@ -13,7 +13,7 @@
 
 #define PI 3.14159265358979323846
 
-namespace vuprs
+namespace beamedge
 {
     class FFTWManagerComplex
     {
@@ -211,7 +211,7 @@ namespace vuprs
         SIG_WINDOW__BLACKMAN
     };
 
-    Eigen::VectorXd GetWindow(vuprs::WindowType type, int signal_length);
+    Eigen::VectorXd GetWindow(beamedge::WindowType type, int signal_length);
 
     /**
      * @brief Add window for signal.
@@ -219,13 +219,13 @@ namespace vuprs
      * @param signal the given signal.
      */
     template <typename T>
-    void AddWindow(Eigen::Matrix<T, -1, 1> *signal, vuprs::WindowType type = vuprs::WindowType::SIG_WINDOW__HAMMING)
+    void AddWindow(Eigen::Matrix<T, -1, 1> *signal, beamedge::WindowType type = beamedge::WindowType::SIG_WINDOW__HAMMING)
     {
         if (signal == nullptr || signal->size() == 0)
         {
             return;
         }
-        *signal = signal->cwiseProduct(vuprs::GetWindow(type, signal->rows()));
+        *signal = signal->cwiseProduct(beamedge::GetWindow(type, signal->rows()));
     }
 
     /**
@@ -236,10 +236,10 @@ namespace vuprs
      * @param signal the given signal.
      */
     template <typename T>
-    Eigen::Matrix<T, -1, 1> AddWindow(const Eigen::Matrix<T, -1, 1> &signal, vuprs::WindowType type = vuprs::WindowType::SIG_WINDOW__HAMMING)
+    Eigen::Matrix<T, -1, 1> AddWindow(const Eigen::Matrix<T, -1, 1> &signal, beamedge::WindowType type = beamedge::WindowType::SIG_WINDOW__HAMMING)
     {
         PARAM_CHECK(signal.size() > 0, "dsp", " Empty signal for window.");
-        return signal.cwiseProduct(vuprs::GetWindow(type, signal.rows()));
+        return signal.cwiseProduct(beamedge::GetWindow(type, signal.rows()));
     }
 
     template <typename T>

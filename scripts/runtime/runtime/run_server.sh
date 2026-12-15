@@ -1,7 +1,7 @@
 #!/bin/bash
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VUPRS_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-cd "${VUPRS_ROOT}" || exit 1
+BEAMEDGE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+cd "${BEAMEDGE_ROOT}" || exit 1
 # ------------------------------------ Config files -------------------------
 FPGA_CONFIG="./configs/hardware/fpga_config.json"
 SERVER_CONFIG="./configs/server_config.json"
@@ -24,7 +24,7 @@ if [[ $EUID -ne 0 ]]; then
     echo -e "${RED}This script must be run as root.${NC}"
     exit 1
 fi
-# Check if ./xdma.ko, ./vuprs_server and ./fftw3 exist.
+# Check if ./xdma.ko, ./beamedge_server and ./fftw3 exist.
 if [ ! -f "${XDMA_DRIVER_NAME}" ]; then
     echo -e "${RED}xdma driver: ${XDMA_DRIVER_NAME} not found.${NC}"
     exit 1
@@ -90,7 +90,7 @@ echo -e "  Beam Forming array: ${BLUE}${ARRAY_CONFIG}${NC}"
 echo -e "  FIR Filter Bank: ${BLUE}${FIR_CONFIG}${NC}"
 echo -e ""
 sleep 1
-PID_FILE="/run/vuprs.pid"
+PID_FILE="/run/beamedge.pid"
 if [ -d /run ] && [ -w /run ]; then
     echo $$ > "${PID_FILE}"
 fi

@@ -8,7 +8,7 @@
 #include "3rdparty/nlohmann/json.hpp"
 #include "logger/check.h"
 
-namespace vuprs
+namespace beamedge
 {
     uint64_t ParseHexFromString(const std::string &data_string, bool *status);
     int ParseIntegerFromString(const std::string &data_string, bool *status);

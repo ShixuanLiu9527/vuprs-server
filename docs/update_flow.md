@@ -1,6 +1,6 @@
 # Server Update Flow
 
-This document describes the end-to-end runtime update flows of VUPRS server:
+This document describes the end-to-end runtime update flows of BeamEdge server:
 server upgrade/downgrade, RKNN model upload and array/FIR configuration update.
 Exact frame layouts and command schemas are defined in
 [Network Protocol](protocol_cmd.md).
@@ -15,7 +15,7 @@ Exact frame layouts and command schemas are defined in
 
 The server upgrade/downgrade flow never replaces configs, the model,
 `xdma.ko`, `fftw3` or `rknpu2`. The release tarball is still the complete
-`vuprs/` runtime tree, so the same archive can also be used for a fresh
+`beamedge/` runtime tree, so the same archive can also be used for a fresh
 installation.
 
 Components involved:
@@ -23,10 +23,10 @@ Components involved:
 - `server` starts the update listener only when `update-port > 0` and
   `update-token` is non-empty in `configs/server_config.json`.
 - `server/update/update_manager.*` receives the package into
-  `vuprs/.update/package.tar.gz` and tracks `vuprs/update_state.json`.
-- `vuprs/scripts/update/apply_update.sh` verifies, installs, restarts and
+  `beamedge/.update/package.tar.gz` and tracks `beamedge/update_state.json`.
+- `beamedge/scripts/update/apply_update.sh` verifies, installs, restarts and
   rolls back.
-- `vuprs/scripts/update/vuprs-update-tool` is the C++ helper used by the
+- `beamedge/scripts/update/beamedge-update-tool` is the C++ helper used by the
   script for SHA-256, JSON parsing/writing, version/config checks and port
   lookup.
 
@@ -34,7 +34,7 @@ Components involved:
 
 ### 2.1 Prepare on port 8080
 
-1. The client obtains `VUPRS-Server-<version>-aarch64.tar.gz` and the matching
+1. The client obtains `BeamEdge-Server-<version>-aarch64.tar.gz` and the matching
    SHA-256 from `SHA256SUMS.txt`.
 2. The client sends `update_prepare` on port `8080` (default) with
    `{"token":"<update-token>"}`.
@@ -80,9 +80,9 @@ The helper and script verify all of the following:
 
 1. **SHA-256** of the received tarball matches the value announced in
    `UPDATE_HELLO`.
-2. **Archive safety**: every entry is under `vuprs/`, no entry escapes with
-   `..`, and `vuprs/server` and `vuprs/version.json` exist.
-3. **Version metadata**: `vuprs/version.json` is valid JSON with parseable
+2. **Archive safety**: every entry is under `beamedge/`, no entry escapes with
+   `..`, and `beamedge/server` and `beamedge/version.json` exist.
+3. **Version metadata**: `beamedge/version.json` is valid JSON with parseable
    `version`, `arch == "aarch64"`, and `kernel_vermagic`.
 4. **Platform compatibility**: `arch` matches the installed version, and
    `kernel_vermagic` matches the installed value (from `version.json`, or
@@ -106,22 +106,22 @@ If verification passes, the server sets `state: "applying"`, returns
 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, and starts
 `apply_update.sh --apply` detached. When the server runs under systemd the
 updater is launched as a separate transient unit so stopping
-`vuprs-server.service` does not kill it; manual starts use `setsid`/`nohup`.
+`beamedge-server.service` does not kill it; manual starts use `setsid`/`nohup`.
 The old server then exits as the updater stops it. The updater:
 
 1. Re-verifies the package and takes an exclusive lock
    (`.update/lock`) so concurrent updates cannot run.
 2. Detects the restart mode:
-   - **systemd mode**: `vuprs-server.service` is active; uses
+   - **systemd mode**: `beamedge-server.service` is active; uses
      `systemctl stop/start` and `systemctl is-active`.
-   - **manual mode**: starts/stops via `/run/vuprs.pid` or a matching
+   - **manual mode**: starts/stops via `/run/beamedge.pid` or a matching
      `server --server-config` process, and restarts with
      `scripts/runtime/run_server.sh` (setsid/nohup), logging to
      `.update/server.log`.
-3. Extracts only `vuprs/server` and `vuprs/version.json` from the package and
+3. Extracts only `beamedge/server` and `beamedge/version.json` from the package and
    backs up the current files into `.update/backup/`.
 4. Stops the running server.
-5. Atomically replaces `vuprs/server` and `vuprs/version.json` (temporary file
+5. Atomically replaces `beamedge/server` and `beamedge/version.json` (temporary file
    in `.update/` + `mv`); no other file is touched.
 6. Starts the server and waits up to 20 seconds for health: the service/PID
    must be alive and the control port from `configs/server_config.json` must
@@ -158,13 +158,13 @@ The response fields are `state`, `from_version`, `to_version`,
 from the newly started server. The state file records `state`,
 `from_version`, `to_version`, `message` and `updated_at`.
 
-## 3. `vuprs/version.json`
+## 3. `beamedge/version.json`
 
-The release package contains `version.json` at the `vuprs/` root:
+The release package contains `version.json` at the `beamedge/` root:
 
 ```json
 {
-    "name": "vuprs-server",
+    "name": "beamedge-server",
     "version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
@@ -237,7 +237,7 @@ range (`fir_length`, `fir_min_length`, `fir_max_length`).
 - Authentication is a static token from `configs/server_config.json`
   (`update-token`), shared by server updates, model updates and
   `update_prepare` / `update_cancel`. The default in the shipped config is
-  `vuprs-update`; change it on the board and in the client before deployment.
+  `beamedge-update`; change it on the board and in the client before deployment.
   An empty token disables update commands and the update listener.
 - Integrity is SHA-256 only. The package is not encrypted or signed; the
   client supplies the expected checksum from `SHA256SUMS.txt` inside
@@ -260,6 +260,6 @@ range (`fir_length`, `fir_min_length`, `fir_max_length`).
 | `server/server_core.cpp` | Control commands and signal stop on prepare |
 | `scripts/runtime/update/apply_update.sh` | Verification and apply/rollback orchestration |
 | `tools/update-tool/main.cpp` | C++ helper (`verify-sha256`, `verify-package`, `write-state`, `get-version`, `get-port`) |
-| `vuprs/version.json` | Release metadata in the package |
-| `vuprs/update_state.json` | Persistent update state on the board |
+| `beamedge/version.json` | Release metadata in the package |
+| `beamedge/update_state.json` | Persistent update state on the board |
 | `docs/protocol_cmd.md` | Wire protocol and command reference |

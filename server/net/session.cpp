@@ -2,7 +2,7 @@
 #include "logger/log_manager.h"
 #include "server/net/session.h"
 
-vuprs::net::Session::Session(asio::io_context &io,
+beamedge::net::Session::Session(asio::io_context &io,
                              asio::ip::tcp::socket socket,
                              std::shared_ptr<ControlWorker> worker,
                              SessionOptions options,
@@ -22,21 +22,21 @@ vuprs::net::Session::Session(asio::io_context &io,
     this->remote_ = ec ? "unknown" : (endpoint.address().to_string() + ":" + std::to_string(endpoint.port()));
 }
 
-vuprs::net::Session::~Session()
+beamedge::net::Session::~Session()
 {
     this->closed_ = true;
     asio::error_code ec;
     this->socket_.close(ec);
 }
 
-void vuprs::net::Session::Start()
+void beamedge::net::Session::Start()
 {
     auto self = this->shared_from_this();
     asio::post(this->strand_, [self]()
                { self->DoReadHeader(); });
 }
 
-void vuprs::net::Session::Close()
+void beamedge::net::Session::Close()
 {
     if (this->closed_.load())
         return;
@@ -45,7 +45,7 @@ void vuprs::net::Session::Close()
     this->CloseOnStrand();
 }
 
-void vuprs::net::Session::DoReadHeader()
+void beamedge::net::Session::DoReadHeader()
 {
     if (this->closed_.load())
         return;
@@ -55,7 +55,7 @@ void vuprs::net::Session::DoReadHeader()
                                          { self->OnHeader(ec, bytes); }));
 }
 
-void vuprs::net::Session::OnHeader(const asio::error_code &ec, size_t bytes)
+void beamedge::net::Session::OnHeader(const asio::error_code &ec, size_t bytes)
 {
     if (this->closed_.load())
         return;
@@ -93,7 +93,7 @@ void vuprs::net::Session::OnHeader(const asio::error_code &ec, size_t bytes)
     this->DoReadPayload();
 }
 
-void vuprs::net::Session::DoReadPayload()
+void beamedge::net::Session::DoReadPayload()
 {
     if (this->closed_.load())
         return;
@@ -108,7 +108,7 @@ void vuprs::net::Session::DoReadPayload()
                                          { self->OnPayload(ec, bytes); }));
 }
 
-void vuprs::net::Session::OnPayload(const asio::error_code &ec, size_t bytes)
+void beamedge::net::Session::OnPayload(const asio::error_code &ec, size_t bytes)
 {
     if (this->closed_.load())
         return;
@@ -149,7 +149,7 @@ void vuprs::net::Session::OnPayload(const asio::error_code &ec, size_t bytes)
     this->DoReadHeader();
 }
 
-void vuprs::net::Session::HandleControlRequest()
+void beamedge::net::Session::HandleControlRequest()
 {
     const uint32_t request_id = this->current_header_.request_id;
     nlohmann::json request;
@@ -235,7 +235,7 @@ void vuprs::net::Session::HandleControlRequest()
     }
 }
 
-void vuprs::net::Session::EnqueueControlResponse(uint32_t request_id, const std::string &cmd, ControlResult result)
+void beamedge::net::Session::EnqueueControlResponse(uint32_t request_id, const std::string &cmd, ControlResult result)
 {
     if (this->closed_.load())
         return;
@@ -249,7 +249,7 @@ void vuprs::net::Session::EnqueueControlResponse(uint32_t request_id, const std:
     this->EnqueueControlFrame(std::move(frame));
 }
 
-void vuprs::net::Session::EnqueueControlFrame(OutFrame frame)
+void beamedge::net::Session::EnqueueControlFrame(OutFrame frame)
 {
     if (this->closed_.load())
         return;
@@ -262,7 +262,7 @@ void vuprs::net::Session::EnqueueControlFrame(OutFrame frame)
     this->WriteNext();
 }
 
-void vuprs::net::Session::EnqueueData(OutFrame frame)
+void beamedge::net::Session::EnqueueData(OutFrame frame)
 {
     if (this->closed_.load())
         return;
@@ -271,7 +271,7 @@ void vuprs::net::Session::EnqueueData(OutFrame frame)
                { self->EnqueueDataOnStrand(std::move(frame)); });
 }
 
-void vuprs::net::Session::EnqueueDataOnStrand(OutFrame frame)
+void beamedge::net::Session::EnqueueDataOnStrand(OutFrame frame)
 {
     if (this->closed_.load())
         return;
@@ -284,7 +284,7 @@ void vuprs::net::Session::EnqueueDataOnStrand(OutFrame frame)
     this->WriteNext();
 }
 
-void vuprs::net::Session::WriteNext()
+void beamedge::net::Session::WriteNext()
 {
     if (this->closed_.load() || this->writing_)
         return;
@@ -310,7 +310,7 @@ void vuprs::net::Session::WriteNext()
                                           { self->OnWrite(ec, bytes); }));
 }
 
-std::array<asio::const_buffer, 3> vuprs::net::Session::BuildBuffers() const
+std::array<asio::const_buffer, 3> beamedge::net::Session::BuildBuffers() const
 {
     std::array<asio::const_buffer, 3> buffers{
         asio::const_buffer(this->current_.header.data(), this->current_.header.size()),
@@ -336,7 +336,7 @@ std::array<asio::const_buffer, 3> vuprs::net::Session::BuildBuffers() const
     return buffers;
 }
 
-void vuprs::net::Session::OnWrite(const asio::error_code &ec, size_t bytes)
+void beamedge::net::Session::OnWrite(const asio::error_code &ec, size_t bytes)
 {
     (void)bytes;
     if (this->closed_.load())
@@ -353,7 +353,7 @@ void vuprs::net::Session::OnWrite(const asio::error_code &ec, size_t bytes)
     this->WriteNext();
 }
 
-void vuprs::net::Session::Fail(const asio::error_code &ec, const std::string &where)
+void beamedge::net::Session::Fail(const asio::error_code &ec, const std::string &where)
 {
     if (this->closed_.load())
         return;
@@ -364,7 +364,7 @@ void vuprs::net::Session::Fail(const asio::error_code &ec, const std::string &wh
     this->CloseOnStrand();
 }
 
-void vuprs::net::Session::CloseOnStrand()
+void beamedge::net::Session::CloseOnStrand()
 {
     if (this->closed_.exchange(true))
         return;

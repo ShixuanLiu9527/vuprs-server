@@ -4,5 +4,5 @@
     "data-queue-frames": "64",
     "control-queue-frames": "16",
     "update-port": "8081",
-    "update-token": "vuprs-update"
+    "update-token": "beamedge-update"
 }

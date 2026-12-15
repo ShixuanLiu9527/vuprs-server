@@ -2,7 +2,7 @@
 # Copy the board-side runtime scripts tree into an output directory.
 #
 # Used by the root build.sh to populate build/scripts/ and by
-# create_run_dir.sh to populate vuprs/scripts/, so the board script layout is
+# create_run_dir.sh to populate beamedge/scripts/, so the board script layout is
 # defined in one place.
 #
 # Usage:

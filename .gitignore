@@ -1,6 +1,6 @@
 .vscode/
 .venv/
-vuprs/
+beamedge/
 dist/
 /build*/
 /net_config.sh

@@ -7,7 +7,7 @@
 #   build/build_server.sh         server + FPGA tool (also used by the release
 #                                 flow)
 #   prepare/copy_board_scripts.sh board scripts copied to build/scripts/
-#   prepare/create_run_dir.sh     vuprs/ runtime directory
+#   prepare/create_run_dir.sh     beamedge/ runtime directory
 #
 # The GitHub release workflow reuses build_server.sh and create_run_dir.sh
 # through scripts/package_release.sh and never compiles the kernel module.
@@ -71,7 +71,7 @@ deploy_run_dir()
     if [ -f "${BUILD_OUTPUT}/xdma/xdma.ko" ] && [ -f "${BUILD_OUTPUT}/server" ] && [ -f "${BUILD_OUTPUT}/tools/fpga-cli/fpga_tool" ]; then
         bash "${RUN_DIR_SCRIPT}" || exit 1
     else
-        echo -e "${BLUE}Note: skip generating vuprs, missing build outputs (build/xdma/xdma.ko, build/server or build/tools/fpga-cli/fpga_tool).${NC}"
+        echo -e "${BLUE}Note: skip generating beamedge, missing build outputs (build/xdma/xdma.ko, build/server or build/tools/fpga-cli/fpga_tool).${NC}"
     fi
 }
 

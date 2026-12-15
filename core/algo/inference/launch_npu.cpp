@@ -3,12 +3,12 @@
 #include "misc/file_processing.h"
 #include "algo/inference/launch_npu.h"
 
-vuprs::RknnModel::RknnModel(const std::string &model_path) : ctx_(0), io_num_{0, 0}
+beamedge::RknnModel::RknnModel(const std::string &model_path) : ctx_(0), io_num_{0, 0}
 {
     this->InitModel(model_path);
 }
 
-vuprs::RknnModel::~RknnModel()
+beamedge::RknnModel::~RknnModel()
 {
     if (this->ctx_ != 0)
     {
@@ -17,7 +17,7 @@ vuprs::RknnModel::~RknnModel()
     }
 }
 
-vuprs::RknnModel::RknnModel(RknnModel &&other) noexcept
+beamedge::RknnModel::RknnModel(RknnModel &&other) noexcept
     : ctx_(other.ctx_),
       io_num_(other.io_num_),
       input_attrs_(std::move(other.input_attrs_)),
@@ -26,7 +26,7 @@ vuprs::RknnModel::RknnModel(RknnModel &&other) noexcept
     other.ctx_ = 0;
 }
 
-vuprs::RknnModel &vuprs::RknnModel::operator=(RknnModel &&other) noexcept
+beamedge::RknnModel &beamedge::RknnModel::operator=(RknnModel &&other) noexcept
 {
     if (this != &other)
     {
@@ -41,7 +41,7 @@ vuprs::RknnModel &vuprs::RknnModel::operator=(RknnModel &&other) noexcept
     return *this;
 }
 
-void vuprs::RknnModel::InitModel(const std::string &model_path)
+void beamedge::RknnModel::InitModel(const std::string &model_path)
 {
     std::ifstream file(model_path, std::ios::binary | std::ios::ate);
     /* Check model file opened */
@@ -63,7 +63,7 @@ void vuprs::RknnModel::InitModel(const std::string &model_path)
     this->InitTensorAttrs();
 }
 
-void vuprs::RknnModel::QueryIOInfo()
+void beamedge::RknnModel::QueryIOInfo()
 {
     int ret = rknn_query(this->ctx_,
                          RKNN_QUERY_IN_OUT_NUM,
@@ -72,7 +72,7 @@ void vuprs::RknnModel::QueryIOInfo()
     RUNTIME_CHECK(ret == RKNN_SUCC, "inference", "rknn_query (IO_NUM) failed");
 }
 
-void vuprs::RknnModel::InitTensorAttrs()
+void beamedge::RknnModel::InitTensorAttrs()
 {
     this->input_attrs_.resize(this->io_num_.n_input);
     for (uint32_t i = 0; i < this->io_num_.n_input; i++)
@@ -100,7 +100,7 @@ void vuprs::RknnModel::InitTensorAttrs()
     }
 }
 
-int64_t vuprs::RknnModel::GetInferenceRuntime() const
+int64_t beamedge::RknnModel::GetInferenceRuntime() const
 {
     rknn_perf_run info;
     int ret = rknn_query(this->ctx_, RKNN_QUERY_PERF_RUN, &info, sizeof(rknn_perf_run));
@@ -110,7 +110,7 @@ int64_t vuprs::RknnModel::GetInferenceRuntime() const
     return info.run_duration;
 }
 
-void vuprs::RknnModel::SetInput(uint32_t index,
+void beamedge::RknnModel::SetInput(uint32_t index,
                                 void *buffer,
                                 uint32_t size,
                                 rknn_tensor_type type,
@@ -129,13 +129,13 @@ void vuprs::RknnModel::SetInput(uint32_t index,
     RUNTIME_CHECK(ret == RKNN_SUCC, "inference", "rknn_inputs_set failed");
 }
 
-void vuprs::RknnModel::run()
+void beamedge::RknnModel::run()
 {
     int ret = rknn_run(this->ctx_, nullptr);
     RUNTIME_CHECK(ret == RKNN_SUCC, "inference", "rknn_run failed");
 }
 
-void vuprs::RknnModel::GetOutput(uint32_t index, void *buffer, uint32_t size)
+void beamedge::RknnModel::GetOutput(uint32_t index, void *buffer, uint32_t size)
 {
     RUNTIME_CHECK(index < this->io_num_.n_output, "inference", "Invalid output index.");
     rknn_output output;

@@ -3,7 +3,7 @@
 # One-key board provisioning:
 #   1. set the board Ethernet IP
 #   2. install/start the dnsmasq DHCP service
-#   3. install/start the VUPRS server service
+#   3. install/start the BeamEdge server service
 #
 # Usage:
 #   sudo bash scripts/setup/setup_all.sh [options]
@@ -16,8 +16,8 @@
 #   --no-start           Enable services at boot but do not start now
 #   -h, --help           Show help
 #
-# Environment overrides: VUPRS_IFACE, VUPRS_IP, VUPRS_POOL_START,
-#                        VUPRS_POOL_END, VUPRS_DIR
+# Environment overrides: BEAMEDGE_IFACE, BEAMEDGE_IP, BEAMEDGE_POOL_START,
+#                        BEAMEDGE_POOL_END, BEAMEDGE_DIR
 
 if [ -z "${BASH_VERSION:-}" ]; then
     exec /bin/bash "$0" "$@"
@@ -32,12 +32,12 @@ BLUE='\033[1;34m'
 NC='\033[0m'  # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-IFACE="${VUPRS_IFACE:-eth0}"
-BOARD_IP="${VUPRS_IP:-192.168.50.10}"
+IFACE="${BEAMEDGE_IFACE:-eth0}"
+BOARD_IP="${BEAMEDGE_IP:-192.168.50.10}"
 NETMASK="255.255.255.0"
 DO_START=1
-POOL_START="${VUPRS_POOL_START:-}"
-POOL_END="${VUPRS_POOL_END:-}"
+POOL_START="${BEAMEDGE_POOL_START:-}"
+POOL_END="${BEAMEDGE_POOL_END:-}"
 
 usage()
 {
@@ -109,30 +109,30 @@ if [ "${BOARD_LAST}" -ge "${POOL_START_LAST}" ] && [ "${BOARD_LAST}" -le "${POOL
     exit 1
 fi
 
-if [ -z "${VUPRS_DIR:-}" ]; then
+if [ -z "${BEAMEDGE_DIR:-}" ]; then
     if [ -f "${SCRIPT_DIR}/../../server" ] && [ -f "${SCRIPT_DIR}/../../xdma.ko" ]; then
-        VUPRS_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+        BEAMEDGE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
     elif [ -f "$(pwd)/server" ] && [ -f "$(pwd)/xdma.ko" ]; then
-        VUPRS_DIR="$(pwd)"
-    elif [ -f "$(pwd)/vuprs/server" ] && [ -f "$(pwd)/vuprs/xdma.ko" ]; then
-        VUPRS_DIR="$(pwd)/vuprs"
+        BEAMEDGE_DIR="$(pwd)"
+    elif [ -f "$(pwd)/beamedge/server" ] && [ -f "$(pwd)/beamedge/xdma.ko" ]; then
+        BEAMEDGE_DIR="$(pwd)/beamedge"
     else
-        echo -e "${RED}Cannot find the vuprs runtime directory.${NC}"
-        echo -e "${YELLOW}Run this script from inside vuprs/, or set VUPRS_DIR=/path/to/vuprs.${NC}"
+        echo -e "${RED}Cannot find the beamedge runtime directory.${NC}"
+        echo -e "${YELLOW}Run this script from inside beamedge/, or set BEAMEDGE_DIR=/path/to/beamedge.${NC}"
         exit 1
     fi
 fi
-VUPRS_DIR="$(cd "${VUPRS_DIR}" && pwd)"
+BEAMEDGE_DIR="$(cd "${BEAMEDGE_DIR}" && pwd)"
 
 for file in server xdma.ko scripts/runtime/run_server.sh; do
-    if [ ! -f "${VUPRS_DIR}/${file}" ]; then
-        echo -e "${RED}Missing ${VUPRS_DIR}/${file}${NC}"
+    if [ ! -f "${BEAMEDGE_DIR}/${file}" ]; then
+        echo -e "${RED}Missing ${BEAMEDGE_DIR}/${file}${NC}"
         exit 1
     fi
 done
 for dir in configs fftw3 rknpu2; do
-    if [ ! -d "${VUPRS_DIR}/${dir}" ]; then
-        echo -e "${RED}Missing ${VUPRS_DIR}/${dir}${NC}"
+    if [ ! -d "${BEAMEDGE_DIR}/${dir}" ]; then
+        echo -e "${RED}Missing ${BEAMEDGE_DIR}/${dir}${NC}"
         exit 1
     fi
 done
@@ -169,16 +169,16 @@ ensure_dnsmasq()
 ensure_dnsmasq || exit 1
 
 SERVER_PORT=8080
-if [ -f "${VUPRS_DIR}/configs/server_config.json" ]; then
+if [ -f "${BEAMEDGE_DIR}/configs/server_config.json" ]; then
     PARSED_PORT=$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*"\([0-9][0-9]*\)".*/\1/p' \
-        "${VUPRS_DIR}/configs/server_config.json" | head -n 1)
+        "${BEAMEDGE_DIR}/configs/server_config.json" | head -n 1)
     [ -n "${PARSED_PORT}" ] && SERVER_PORT="${PARSED_PORT}"
 fi
 
 echo -e "${BLUE}============================================================${NC}"
-echo -e "${BLUE} VUPRS one-key setup${NC}"
+echo -e "${BLUE} BeamEdge one-key setup${NC}"
 echo -e "${BLUE}============================================================${NC}"
-echo -e "  Runtime dir : ${GREEN}${VUPRS_DIR}${NC}"
+echo -e "  Runtime dir : ${GREEN}${BEAMEDGE_DIR}${NC}"
 echo -e "  Interface   : ${GREEN}${IFACE}${NC}"
 echo -e "  Board IP    : ${GREEN}${BOARD_IP}/24${NC}"
 echo -e "  DHCP pool   : ${GREEN}${POOL_START} - ${POOL_END}${NC}"
@@ -191,7 +191,7 @@ if [ -n "${SSH_CONNECTION:-}" ]; then
 fi
 
 # Stop the old server service so the port and the driver can be reconfigured.
-systemctl stop vuprs-server.service 2>/dev/null || true
+systemctl stop beamedge-server.service 2>/dev/null || true
 
 if command -v ss >/dev/null 2>&1 &&
    ss -ltn 2>/dev/null | awk 'NR > 1 {print $4}' | grep -qE "[:.]${SERVER_PORT}$"; then
@@ -247,7 +247,7 @@ if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManage
         CONN=$(find_ethernet_connection "${IFACE}" || true)
     fi
     if [ -z "${CONN}" ]; then
-        CONN="vuprs-${IFACE}"
+        CONN="beamedge-${IFACE}"
         echo -e "${BLUE}Creating NetworkManager connection ${CONN}...${NC}"
         nmcli connection add type ethernet ifname "${IFACE}" con-name "${CONN}" \
             ipv4.method manual ipv4.addresses "${BOARD_IP}/24" >/dev/null || exit 1
@@ -296,36 +296,36 @@ DHCP_LEASE="12h" \
     bash "${SCRIPT_DIR}/setup_dhcp.sh" || exit 1
 
 # 3. Install and start the server service.
-echo -e "${BLUE}Installing VUPRS server service...${NC}"
+echo -e "${BLUE}Installing BeamEdge server service...${NC}"
 if [ "${DO_START}" -eq 1 ]; then
-    bash "${SCRIPT_DIR}/install_server_service.sh" "${VUPRS_DIR}" --start || exit 1
+    bash "${SCRIPT_DIR}/install_server_service.sh" "${BEAMEDGE_DIR}" --start || exit 1
 else
-    bash "${SCRIPT_DIR}/install_server_service.sh" "${VUPRS_DIR}" || exit 1
+    bash "${SCRIPT_DIR}/install_server_service.sh" "${BEAMEDGE_DIR}" || exit 1
 fi
 
 # 4. Final verification.
 echo
 echo -e "${BLUE}Verification:${NC}"
 VERIFY_FAILED=0
-if systemctl is-active --quiet vuprs-dhcp.service; then
-    echo -e "  ${GREEN}OK${NC} vuprs-dhcp.service is running"
+if systemctl is-active --quiet beamedge-dhcp.service; then
+    echo -e "  ${GREEN}OK${NC} beamedge-dhcp.service is running"
 else
-    echo -e "  ${RED}FAIL${NC} vuprs-dhcp.service (journalctl -u vuprs-dhcp -n 50)"
+    echo -e "  ${RED}FAIL${NC} beamedge-dhcp.service (journalctl -u beamedge-dhcp -n 50)"
     VERIFY_FAILED=1
 fi
 if [ "${DO_START}" -eq 1 ]; then
     SERVER_ACTIVE=0
     for _ in {1..10}; do
-        if systemctl is-active --quiet vuprs-server.service; then
+        if systemctl is-active --quiet beamedge-server.service; then
             SERVER_ACTIVE=1
             break
         fi
         sleep 0.5
     done
     if [ "${SERVER_ACTIVE}" -eq 1 ]; then
-        echo -e "  ${GREEN}OK${NC} vuprs-server.service is running"
+        echo -e "  ${GREEN}OK${NC} beamedge-server.service is running"
     else
-        echo -e "  ${RED}FAIL${NC} vuprs-server.service (journalctl -u vuprs-server -n 50)"
+        echo -e "  ${RED}FAIL${NC} beamedge-server.service (journalctl -u beamedge-server -n 50)"
         VERIFY_FAILED=1
     fi
     if command -v ss >/dev/null 2>&1; then
@@ -345,7 +345,7 @@ if [ "${DO_START}" -eq 1 ]; then
         fi
     fi
 else
-    echo -e "  ${YELLOW}vuprs-server.service installed but not started (--no-start)${NC}"
+    echo -e "  ${YELLOW}beamedge-server.service installed but not started (--no-start)${NC}"
 fi
 if command -v ss >/dev/null 2>&1; then
     DHCP_OK=0
@@ -371,6 +371,6 @@ else
 fi
 echo -e "  Windows: keep the Ethernet adapter on automatic DHCP."
 echo -e "  Client target: ${BLUE}${BOARD_IP}:${SERVER_PORT}${NC}"
-echo -e "  Server service: ${BLUE}systemctl status vuprs-server${NC}"
-echo -e "  DHCP service  : ${BLUE}systemctl status vuprs-dhcp${NC}"
+echo -e "  Server service: ${BLUE}systemctl status beamedge-server${NC}"
+echo -e "  DHCP service  : ${BLUE}systemctl status beamedge-dhcp${NC}"
 exit "${VERIFY_FAILED}"

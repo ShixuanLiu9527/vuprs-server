@@ -6,7 +6,7 @@ import numpy as np
 
 
 def hamming(n: int) -> np.ndarray:
-    """Symmetric Hamming window exactly as vuprs::GetWindow(SIG_WINDOW__HAMMING)."""
+    """Symmetric Hamming window exactly as beamedge::GetWindow(SIG_WINDOW__HAMMING)."""
     i = np.arange(n, dtype=float)
     alpha0 = 25.0 / 46.0
     alpha1 = 1.0 - alpha0
@@ -14,7 +14,7 @@ def hamming(n: int) -> np.ndarray:
 
 
 def hann(n: int) -> np.ndarray:
-    """Symmetric Hann window exactly as vuprs::GetWindow(SIG_WINDOW__HANN)."""
+    """Symmetric Hann window exactly as beamedge::GetWindow(SIG_WINDOW__HANN)."""
     i = np.arange(n, dtype=float)
     return 0.5 * (1.0 - np.cos(2.0 * np.pi * i / (n - 1)))
 
@@ -32,7 +32,7 @@ def apply_bandpass_window(
     n_points: int,
     transition_width: float | None = None,
 ) -> None:
-    """In-place bandpass shaping, ported from vuprs::ApplyBandpassWindow().
+    """In-place bandpass shaping, ported from beamedge::ApplyBandpassWindow().
 
     ``spectrum`` is (M, N/2+1); bin 0 is left untouched, the Nyquist bin is
     forced real, and raised-cosine transitions of 10 DFT bins are used by default.

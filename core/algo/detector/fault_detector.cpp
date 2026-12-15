@@ -7,7 +7,7 @@
 #include "algo/inference/post_processing.h"
 #include "misc/string_parse.h"
 
-bool vuprs::FaultDetector::InitDetector(const std::string &model_config_json,
+bool beamedge::FaultDetector::InitDetector(const std::string &model_config_json,
                                         const std::string &logger_dir)
 {
     std::ifstream f;
@@ -34,9 +34,9 @@ bool vuprs::FaultDetector::InitDetector(const std::string &model_config_json,
     std::string s_f_h = json_data["frequency-range"]["to"];
     std::string s_frame_time_ms = json_data["frame-time-ms"]["time-ms"];
     std::string model_path = json_data["rknn-model"]["path"];
-    double f_l = vuprs::ParseDoubleFromString(s_f_l, nullptr);
-    double f_h = vuprs::ParseDoubleFromString(s_f_h, nullptr);
-    double frame_time_ms = vuprs::ParseDoubleFromString(s_frame_time_ms, nullptr);
+    double f_l = beamedge::ParseDoubleFromString(s_f_l, nullptr);
+    double f_h = beamedge::ParseDoubleFromString(s_f_h, nullptr);
+    double frame_time_ms = beamedge::ParseDoubleFromString(s_frame_time_ms, nullptr);
     /* Load RKNN model */
     this->model.InitModel(model_path);
     RUNTIME_CHECK(this->model.ModelReady(), "inference", "Model is empty.");
@@ -47,7 +47,7 @@ bool vuprs::FaultDetector::InitDetector(const std::string &model_config_json,
     RUNTIME_CHECK(inputs[0].n_dims == 4, "inference", "Not a 4D-input model.");
     RUNTIME_CHECK(inputs[0].dims[0] == 1, "inference", "Input batch must be 1.");
     RUNTIME_CHECK(inputs[0].dims[3] == 1, "inference", "Input channel must be 1.");
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
     printf("Input tensor layout: [%d, %d, %d, %d]\n", inputs[0].dims[0],
            inputs[0].dims[1],
            inputs[0].dims[2],
@@ -68,35 +68,35 @@ bool vuprs::FaultDetector::InitDetector(const std::string &model_config_json,
                                   frame_time_ms,
                                   f_l,
                                   f_h);
-    this->inference_logger = vuprs::LogManager::getLogger("inference",
+    this->inference_logger = beamedge::LogManager::getLogger("inference",
                                                           "log.txt",
                                                           logger_dir);
     return true;
 }
 
-void vuprs::FaultDetector::InputSignal(const std::vector<double> &signal, double fs)
+void beamedge::FaultDetector::InputSignal(const std::vector<double> &signal, double fs)
 {
     Eigen::VectorXd _signal;
-    vuprs::stdVector2eigenVector(signal, &_signal);
+    beamedge::stdVector2eigenVector(signal, &_signal);
     this->extractor.InputSignal(_signal, fs);
 }
 
-bool vuprs::FaultDetector::ValidateInputSignalLength(uint32_t samples, double fs) const
+bool beamedge::FaultDetector::ValidateInputSignalLength(uint32_t samples, double fs) const
 {
     return samples >= this->extractor.FrameLengthSamples(fs);
 }
 
-double vuprs::FaultDetector::FrameTimeMs() const
+double beamedge::FaultDetector::FrameTimeMs() const
 {
     return this->extractor.FrameTimeMs();
 }
 
-uint32_t vuprs::FaultDetector::FrameLengthSamples(double fs) const
+uint32_t beamedge::FaultDetector::FrameLengthSamples(double fs) const
 {
     return this->extractor.FrameLengthSamples(fs);
 }
 
-uint32_t vuprs::FaultDetector::OutputTensorLength() const
+uint32_t beamedge::FaultDetector::OutputTensorLength() const
 {
     const std::vector<rknn_tensor_attr> &outputs = this->model.GetOutputAttrs();
     if (outputs.empty() || outputs[0].n_dims == 0)
@@ -109,7 +109,7 @@ uint32_t vuprs::FaultDetector::OutputTensorLength() const
     return static_cast<uint32_t>(elements);
 }
 
-void vuprs::FaultDetector::RunInference()
+void beamedge::FaultDetector::RunInference()
 {
     RUNTIME_CHECK(this->CheckReady(), "default_detect", "Model not ready.");
     Eigen::Matrix<uint8_t, -1, -1> tensor;
@@ -123,7 +123,7 @@ void vuprs::FaultDetector::RunInference()
     this->model.run();
 }
 
-void vuprs::FaultDetector::GetResult(Eigen::VectorXd *res, int *identity, bool use_softmax)
+void beamedge::FaultDetector::GetResult(Eigen::VectorXd *res, int *identity, bool use_softmax)
 {
     uint32_t n_elements = this->OutputTensorLength();
     RUNTIME_CHECK(n_elements > 0, "default_detect", "Model has no valid output tensor.");
@@ -141,7 +141,7 @@ void vuprs::FaultDetector::GetResult(Eigen::VectorXd *res, int *identity, bool u
     }
     /* Apply softmax to obtain class probabilities */
     if (use_softmax)
-        *res = vuprs::softmax(logits);
+        *res = beamedge::softmax(logits);
     else
         *res = logits;
     /* Class identity (argmax is invariant under softmax) */
@@ -149,7 +149,7 @@ void vuprs::FaultDetector::GetResult(Eigen::VectorXd *res, int *identity, bool u
     {
         res->maxCoeff(identity);
     }
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
     std::cout << "NPU Inference time comsuming: " << this->model.GetInferenceRuntime() << " us" << std::endl;
 #endif
 }

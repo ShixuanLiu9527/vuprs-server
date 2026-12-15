@@ -1,4 +1,4 @@
-# VUPRS Network Communication Protocol
+# BeamEdge Network Communication Protocol
 
 [← Back to home](../README.md)
 
@@ -25,7 +25,7 @@ Every frame starts with this 40-byte header:
 
 | Offset | Size | Field | Description |
 | ---: | ---: | :--- | :--- |
-| 0 | 4 | `magic` | bytes `"VUPR"` |
+| 0 | 4 | `magic` | bytes `"BEAM"` |
 | 4 | 2 | `version` | protocol version, `1` |
 | 6 | 2 | `type` | message type (section 3) |
 | 8 | 4 | `flags` | reserved; senders set `0` |
@@ -38,7 +38,7 @@ Every frame starts with this 40-byte header:
 Decoding rules:
 
 - Both sides read the complete 40-byte header first, then read exactly `payload_bytes` bytes. There is no tail marker or delimiter.
-- `magic` must be `"VUPR"` and `version` must be `1`; otherwise the frame is invalid.
+- `magic` must be `"BEAM"` and `version` must be `1`; otherwise the frame is invalid.
 - `type` must be one of the values in section 3; unknown types are invalid.
 - The protocol-level maximum payload is 8 MiB (`8388608` bytes). The control port additionally enforces `max-payload-bytes` from `configs/server_config.json` (default `8388608`).
 - `request_id` in a `CONTROL_RESPONSE` equals the `request_id` of the corresponding `CONTROL_REQUEST`. Servers set `request_id` to `0` for pushed data frames.
@@ -468,7 +468,7 @@ Response `params`:
 | `updated_at` | UTC timestamp of the last state change (`YYYY-MM-DDTHH:MM:SSZ`) |
 | `current_version` | currently running server version |
 
-Allowed while a server update is active. State is persisted in `vuprs/update_state.json`. Errors: none normally.
+Allowed while a server update is active. State is persisted in `beamedge/update_state.json`. Errors: none normally.
 
 ##### `model_update_begin`
 
@@ -601,7 +601,7 @@ server/update/update_server.h/.cpp # update upload protocol server (port 8081)
 server/update/update_manager.h/.cpp # update state, staging, verification/apply launcher
 server/update/sha256.h/.cpp        # SHA-256 for model and update verification
 tools/update-tool/main.cpp         # C++ update helper (JSON/SHA-256/config checks, state writer)
-scripts/runtime/update/apply_update.sh # independent updater orchestration; calls vuprs-update-tool
+scripts/runtime/update/apply_update.sh # independent updater orchestration; calls beamedge-update-tool
 server/test/mock_control_service.h  # mock control service
 server/test/mock_server.cpp         # board-less mock server
 server/test/net_tests.cpp           # frame encode/decode + loopback control/data tests
@@ -613,9 +613,9 @@ Asio: `3rdparty/asio`, Standalone Asio 1.30.2, Boost Software License.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target vuprs_mock_server vuprs_net_tests
-ctest --test-dir build -R vuprs_net_tests --output-on-failure
-./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
+cmake --build build --target beamedge_mock_server beamedge_net_tests
+ctest --test-dir build -R beamedge_net_tests --output-on-failure
+./build/beamedge_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
 The mock server supports the core control commands and synthetic BF/scan data, does not depend on FPGA/RKNN, and can run on Windows/Linux hosts, which facilitates client integration testing.
@@ -669,9 +669,9 @@ Numeric fields inside update JSON messages are decimal strings. Unlike control r
 
 Staging files on the board:
 
-- `vuprs/.update/package.tar.gz`: received package.
-- `vuprs/.update/package.meta`: staged `sha256 size`.
-- `vuprs/update_state.json`: persistent update state.
+- `beamedge/.update/package.tar.gz`: received package.
+- `beamedge/.update/package.meta`: staged `sha256 size`.
+- `beamedge/update_state.json`: persistent update state.
 
 ### 11.4 Verification and Installation
 
@@ -685,18 +685,18 @@ bash ./scripts/update/apply_update.sh --verify \
 Verification checks:
 
 - SHA-256 of the received tarball matches the `sha256` from `UPDATE_HELLO`.
-- Every archive entry is under `vuprs/`, contains no `..` path escape, and includes `vuprs/server` and `vuprs/version.json`.
-- `vuprs/version.json` is valid JSON with a parseable `version`, `arch` equal to `aarch64`, and `kernel_vermagic`.
+- Every archive entry is under `beamedge/`, contains no `..` path escape, and includes `beamedge/server` and `beamedge/version.json`.
+- `beamedge/version.json` is valid JSON with a parseable `version`, `arch` equal to `aarch64`, and `kernel_vermagic`.
 - `kernel_vermagic` matches the installed value when known (installed `version.json`, or extracted from installed `xdma.ko`).
 - Only `configs/hardware/fpga_config.json` is compared with the installed file. Both files are parsed as JSON and compared by key/value semantics; whitespace, newlines, indentation, formatting and object key order are ignored. The file is the only hardware-linked config; all other config files are not checked and are not replaced. A missing, invalid or different `fpga_config.json` rejects both upgrades and downgrades.
 
-On success the server launches the independent updater (`vuprs/scripts/update/apply_update.sh --apply`) detached, returns `UPDATE_RESULT {"ok":true,"state":"applying",...}`, and closes the update connection. When the server runs under systemd, the updater is started as a separate transient systemd unit so it survives stopping `vuprs-server.service`; manual starts use `setsid` or `nohup`. The updater:
+On success the server launches the independent updater (`beamedge/scripts/update/apply_update.sh --apply`) detached, returns `UPDATE_RESULT {"ok":true,"state":"applying",...}`, and closes the update connection. When the server runs under systemd, the updater is started as a separate transient systemd unit so it survives stopping `beamedge-server.service`; manual starts use `setsid` or `nohup`. The updater:
 
 - Re-verifies the package and holds `.update/lock`.
-- Uses systemd mode when `vuprs-server.service` is active; otherwise uses manual mode with `/run/vuprs.pid` or a matching `server --server-config` process and restarts via `scripts/runtime/run_server.sh`.
-- Backs up the current `vuprs/server` and `vuprs/version.json`, stops the server, atomically replaces only those two files, starts the server and waits up to 20 seconds for a health check (service/PID alive and control port accepting TCP connections).
+- Uses systemd mode when `beamedge-server.service` is active; otherwise uses manual mode with `/run/beamedge.pid` or a matching `server --server-config` process and restarts via `scripts/runtime/run_server.sh`.
+- Backs up the current `beamedge/server` and `beamedge/version.json`, stops the server, atomically replaces only those two files, starts the server and waits up to 20 seconds for a health check (service/PID alive and control port accepting TCP connections).
 - Rolls back to the backed-up files and restarts the old version if replacement or health check fails.
-- Writes the final state to `vuprs/update_state.json`.
+- Writes the final state to `beamedge/update_state.json`.
 
 Full upgrade/downgrade flow and rollback details: [Update Flow](update_flow.md).
 
@@ -717,11 +717,11 @@ Full upgrade/downgrade flow and rollback details: [Update Flow](update_flow.md).
 
 The state file records `state`, `from_version`, `to_version`, `message` and `updated_at`; it persists across server restarts.
 
-### 11.6 `vuprs/version.json`
+### 11.6 `beamedge/version.json`
 
 ```json
 {
-    "name": "vuprs-server",
+    "name": "beamedge-server",
     "version": "1.0.0",
     "arch": "aarch64",
     "protocol_version": 1,
@@ -731,7 +731,7 @@ The state file records `state`, `from_version`, `to_version`, `message` and `upd
 
 | Field | Description |
 | :--- | :--- |
-| `name` | package name, `vuprs-server` |
+| `name` | package name, `beamedge-server` |
 | `version` | release version reported by `ack` and `get_status` |
 | `arch` | target architecture, must be `aarch64` |
 | `protocol_version` | network protocol version, `1` |
@@ -741,7 +741,7 @@ The state file records `state`, `from_version`, `to_version`, `message` and `upd
 
 ### 11.7 Authentication and Integrity
 
-- Authentication uses the static token `update-token` in `configs/server_config.json`. The shipped config uses `vuprs-update`; change it on the board and in the client before deployment.
+- Authentication uses the static token `update-token` in `configs/server_config.json`. The shipped config uses `beamedge-update`; change it on the board and in the client before deployment.
 - An empty token disables the update listener and update commands.
 - Integrity uses SHA-256 only. Packages are not encrypted or signed; the client supplies the expected SHA-256 from the release `SHA256SUMS.txt`.
 - Package size limit is 64 MiB; suggested upload chunk size is 1 MiB.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the VUPRS server and FPGA tool with the aarch64 cross toolchain.
+# Build the BeamEdge server and FPGA tool with the aarch64 cross toolchain.
 #
 # This is the shared build step used by the local root build.sh and by
 # scripts/package_release.sh (and therefore the GitHub release workflow), so
@@ -15,9 +15,9 @@
 #                           existing local outputs are unchanged.
 #   JOBS                    Parallel build jobs (default: nproc)
 #   CMAKE_TOOLCHAIN_FILE    Toolchain file (default: cmake/rk3568_toolchain.cmake)
-#   VUPRS_EXE_LINKER_FLAGS  Extra executable linker flags. The release build
+#   BEAMEDGE_EXE_LINKER_FLAGS  Extra executable linker flags. The release build
 #                           sets -static-libstdc++ -static-libgcc here.
-#   VUPRS_CXX_STANDARD_LIBRARIES
+#   BEAMEDGE_CXX_STANDARD_LIBRARIES
 #                           Extra C++ standard libraries appended to the link
 #                           line. The release workflow sets -lstdc++fs for the
 #                           GCC 8 toolchain (std::filesystem support).
@@ -81,26 +81,26 @@ CMAKE_ARGS=()
 if [[ -n "${BUILD_TYPE:-}" ]]; then
     CMAKE_ARGS+=("-DCMAKE_BUILD_TYPE=${BUILD_TYPE}")
 fi
-if [[ -n "${VUPRS_EXE_LINKER_FLAGS:-}" ]]; then
-    CMAKE_ARGS+=("-DCMAKE_EXE_LINKER_FLAGS=${VUPRS_EXE_LINKER_FLAGS}")
+if [[ -n "${BEAMEDGE_EXE_LINKER_FLAGS:-}" ]]; then
+    CMAKE_ARGS+=("-DCMAKE_EXE_LINKER_FLAGS=${BEAMEDGE_EXE_LINKER_FLAGS}")
 fi
-if [[ -n "${VUPRS_CXX_STANDARD_LIBRARIES:-}" ]]; then
-    CMAKE_ARGS+=("-DCMAKE_CXX_STANDARD_LIBRARIES=${VUPRS_CXX_STANDARD_LIBRARIES}")
+if [[ -n "${BEAMEDGE_CXX_STANDARD_LIBRARIES:-}" ]]; then
+    CMAKE_ARGS+=("-DCMAKE_CXX_STANDARD_LIBRARIES=${BEAMEDGE_CXX_STANDARD_LIBRARIES}")
 fi
 
 mkdir -p "${BUILD_DIR}"
 
-echo "Configuring VUPRS server and FPGA tool..."
+echo "Configuring BeamEdge server and FPGA tool..."
 echo "  build dir: ${BUILD_DIR}"
 echo "  toolchain: ${CMAKE_TOOLCHAIN_FILE}"
 cmake -S "${ROOT_DIR}" -B "${BUILD_DIR}" \
     -DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}" \
     ${CMAKE_ARGS[@]+"${CMAKE_ARGS[@]}"}
 
-echo "Building VUPRS server and FPGA tool (${JOBS} jobs)..."
+echo "Building BeamEdge server and FPGA tool (${JOBS} jobs)..."
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
 
-for artifact in "${BUILD_DIR}/server" "${BUILD_DIR}/tools/fpga-cli/fpga_tool" "${BUILD_DIR}/vuprs-update-tool"; do
+for artifact in "${BUILD_DIR}/server" "${BUILD_DIR}/tools/fpga-cli/fpga_tool" "${BUILD_DIR}/beamedge-update-tool"; do
     if [[ ! -f "${artifact}" ]]; then
         echo "ERROR: expected build artifact not found: ${artifact}" >&2
         exit 1

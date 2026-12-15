@@ -22,9 +22,9 @@ static void PrintUsage(const char *program)
               << "  --help\n";
 }
 
-static void ParseArgs(const std::vector<std::string> &args, vuprs::SystemConfigFiles *configs)
+static void ParseArgs(const std::vector<std::string> &args, beamedge::SystemConfigFiles *configs)
 {
-    PARAM_CHECK(args.size() == 15, "vuprs-server", " Invalid command with arg size = " + std::to_string(args.size()));
+    PARAM_CHECK(args.size() == 15, "beamedge-server", " Invalid command with arg size = " + std::to_string(args.size()));
     PARAM_CHECK(args[1] == "--server-config" &&
                     args[3] == "--fpga-config" &&
                     args[5] == "--array-config" &&
@@ -32,7 +32,7 @@ static void ParseArgs(const std::vector<std::string> &args, vuprs::SystemConfigF
                     args[9] == "--inference-config" &&
                     args[11] == "--hybrid-bf-default-config" &&
                     args[13] == "--logger-config",
-                "vuprs-server", " Invalid command.");
+                "beamedge-server", " Invalid command.");
     configs->server_config_json = args[2];
     configs->fpga_config_json = args[4];
     configs->bf_array_config_json = args[6];
@@ -61,44 +61,44 @@ int main(int argc, char *argv[])
         std::signal(SIGPIPE, SIG_IGN);
 #endif
 
-        vuprs::SystemConfigFiles configs;
+        beamedge::SystemConfigFiles configs;
         ParseArgs(args, &configs);
 
-        auto core = std::make_shared<vuprs::ServerCore>();
+        auto core = std::make_shared<beamedge::ServerCore>();
         core->InitSystemConfigFiles(configs);
-        RUNTIME_CHECK(core->ConfigDone(), "vuprs-server", "Error occurred in configuration, the server has been killed.");
+        RUNTIME_CHECK(core->ConfigDone(), "beamedge-server", "Error occurred in configuration, the server has been killed.");
 
-        vuprs::net::AsioServerConfig net_config;
+        beamedge::net::AsioServerConfig net_config;
         net_config.bind_address = "0.0.0.0";
         net_config.port = core->Port();
         net_config.max_payload_bytes = core->MaxPayloadBytes();
         net_config.data_queue_frames = core->DataQueueFrames();
         net_config.control_queue_frames = core->ControlQueueFrames();
         net_config.logger = core->Logger();
-        vuprs::net::AsioServer server(net_config, core);
+        beamedge::net::AsioServer server(net_config, core);
         core->SetPublisher(server.Publisher());
 
-        RUNTIME_CHECK(core->Run(), "vuprs-server", "Failed to start beamformer.");
+        RUNTIME_CHECK(core->Run(), "beamedge-server", "Failed to start beamformer.");
         std::string error;
         if (!server.Start(&error))
         {
             core->Stop();
-            RUNTIME_CHECK(false, "vuprs-server", " network start failed: " + error);
+            RUNTIME_CHECK(false, "beamedge-server", " network start failed: " + error);
         }
 
         asio::signal_set signals(server.Io(), SIGINT, SIGTERM);
         signals.async_wait([&server](const asio::error_code &, int)
                            { server.Stop(); });
 
-        std::shared_ptr<vuprs::update::UpdateServer> update_server;
+        std::shared_ptr<beamedge::update::UpdateServer> update_server;
         if (core->UpdatePort() > 0 && !core->UpdateToken().empty() && core->UpdateManagerPtr())
         {
-            update_server = std::make_shared<vuprs::update::UpdateServer>(
+            update_server = std::make_shared<beamedge::update::UpdateServer>(
                 core->UpdatePort(), core->UpdateManagerPtr(), core->Logger());
             std::string update_error;
             if (!update_server->Start(&update_error))
             {
-                std::cerr << "[vuprs-server] update server start failed: " << update_error << std::endl;
+                std::cerr << "[beamedge-server] update server start failed: " << update_error << std::endl;
                 update_server.reset();
             }
             else
@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
     }
     catch (const std::exception &e)
     {
-        std::cerr << "[vuprs-server] " << e.what() << std::endl;
+        std::cerr << "[beamedge-server] " << e.what() << std::endl;
         return 1;
     }
 }

@@ -27,7 +27,7 @@ def mvdr_weights(steering: np.ndarray, covariance: np.ndarray) -> np.ndarray:
     """w = (R + load I)^-1 ps / (ps^H (R + load I)^-1 ps).
 
     The diagonal loading caps cond(R) at 1e3, matching
-    vuprs::MVDRWithDiagonalLoading().
+    beamedge::MVDRWithDiagonalLoading().
     """
     covariance = 0.5 * (covariance + covariance.conj().T)
     eigenvalues, eigenvectors = np.linalg.eigh(covariance)
@@ -45,7 +45,7 @@ def mvdr_weights(steering: np.ndarray, covariance: np.ndarray) -> np.ndarray:
 
 
 def _bisection(func, region_lo: float, region_hi: float, tol: float = 1e-10, max_iter: int = 2000) -> float:
-    """Port of vuprs::BisectionIteration1D() with the DCRCB defaults."""
+    """Port of beamedge::BisectionIteration1D() with the DCRCB defaults."""
     left, right = float(region_lo), float(region_hi)
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         f_left, f_right = func(left), func(right)

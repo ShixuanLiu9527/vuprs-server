@@ -24,6 +24,6 @@ runs:
             -C "${TOOLCHAIN_ROOT}" --strip-components=1
           rm -f "${RUNNER_TEMP}/arm-gnu-toolchain.tar.xz"
         fi
-        echo "VUPRS_C_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-gcc" >> "${GITHUB_ENV}"
-        echo "VUPRS_CXX_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" >> "${GITHUB_ENV}"
+        echo "BEAMEDGE_C_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-gcc" >> "${GITHUB_ENV}"
+        echo "BEAMEDGE_CXX_COMPILER=${TOOLCHAIN_ROOT}/bin/aarch64-linux-gnu-g++" >> "${GITHUB_ENV}"
         echo "${TOOLCHAIN_ROOT}/bin" >> "${GITHUB_PATH}"

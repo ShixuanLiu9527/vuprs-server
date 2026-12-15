@@ -186,7 +186,7 @@ namespace
     {
         const std::string relative_path = "configs/hardware/fpga_config.json";
         const std::string installed_file = root + "/" + relative_path;
-        const std::string target_file = extracted + "/vuprs/" + relative_path;
+        const std::string target_file = extracted + "/beamedge/" + relative_path;
         if (!IsRegularFile(installed_file))
         {
             if (error)
@@ -196,7 +196,7 @@ namespace
         if (!IsRegularFile(target_file))
         {
             if (error)
-                *error = "package missing vuprs/" + relative_path;
+                *error = "package missing beamedge/" + relative_path;
             return false;
         }
 
@@ -228,11 +228,11 @@ namespace
     {
         VersionInfo target;
         std::string json_error;
-        const std::string target_version_path = extracted + "/vuprs/version.json";
+        const std::string target_version_path = extracted + "/beamedge/version.json";
         if (!IsRegularFile(target_version_path))
         {
             if (error)
-                *error = "package missing vuprs/version.json";
+                *error = "package missing beamedge/version.json";
             return false;
         }
         if (!LoadVersionInfo(target_version_path, &target, true, &json_error))
@@ -454,7 +454,7 @@ int main(int argc, char *argv[])
             return 1;
         }
         std::string actual;
-        if (!vuprs::update::Sha256::HashFile(file, &actual))
+        if (!beamedge::update::Sha256::HashFile(file, &actual))
         {
             std::cerr << "ERROR: cannot read file: " << file << "\n";
             return 1;

@@ -6,7 +6,7 @@
 #include <functional>
 #include <vector>
 
-namespace vuprs
+namespace beamedge
 {
     struct IterationConfig
     {

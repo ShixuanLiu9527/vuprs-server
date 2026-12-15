@@ -1,13 +1,13 @@
 #include "config.h"
 #include "logger/log_manager.h"
 #include "misc/file_processing.h"
-#if VUPRS_HAS_FILESYSTEM
+#if BEAMEDGE_HAS_FILESYSTEM
 #include <filesystem>
 #endif
 
-std::unordered_map<std::string, std::shared_ptr<spdlog::logger>> vuprs::LogManager::loggers_;
+std::unordered_map<std::string, std::shared_ptr<spdlog::logger>> beamedge::LogManager::loggers_;
 
-std::shared_ptr<spdlog::logger> vuprs::LogManager::getLogger(const std::string &name,
+std::shared_ptr<spdlog::logger> beamedge::LogManager::getLogger(const std::string &name,
                                                              const std::string &filename,
                                                              const std::string &dir_name)
 {
@@ -19,9 +19,9 @@ std::shared_ptr<spdlog::logger> vuprs::LogManager::getLogger(const std::string &
     }
     /* Create a new logger */
     std::string _dir = dir_name.empty() ? "./logs" : dir_name;
-    if (!vuprs::PathExist(_dir))
+    if (!beamedge::PathExist(_dir))
     {
-#if VUPRS_HAS_FILESYSTEM
+#if BEAMEDGE_HAS_FILESYSTEM
         std::filesystem::create_directories(_dir);
 #else
 #ifdef _WIN32
@@ -39,11 +39,11 @@ std::shared_ptr<spdlog::logger> vuprs::LogManager::getLogger(const std::string &
     else
     {
         logger = spdlog::rotating_logger_mt(name,
-                                            vuprs::FileAbsolutePath(_dir, filename),
+                                            beamedge::FileAbsolutePath(_dir, filename),
                                             __LOGGER_FILE_MAX_SIZE__,
                                             __LOGGER_FILE_MAX_FILES__);
     }
-#if VUPRS_DEBUG
+#if BEAMEDGE_DEBUG
     logger->set_level(spdlog::level::debug);
     logger->flush_on(spdlog::level::debug);
 #else

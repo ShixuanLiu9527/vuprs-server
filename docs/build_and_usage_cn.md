@@ -4,7 +4,7 @@
 
 <a href="./build_and_usage.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-本文描述 VUPRS Server 的编译, 部署和运行流程. 协议细节见 [`protocol_cmd_cn.md`](protocol_cmd_cn.md), FPGA 调试工具见 [`ug-fpga-tool_cn.md`](ug-fpga-tool_cn.md).
+本文描述 BeamEdge Server 的编译, 部署和运行流程. 协议细节见 [`protocol_cmd_cn.md`](protocol_cmd_cn.md), FPGA 调试工具见 [`ug-fpga-tool_cn.md`](ug-fpga-tool_cn.md).
 
 ## 1. 环境准备
 
@@ -71,10 +71,10 @@ build/
 sudo bash ./scripts/prepare/create_run_dir.sh
 ```
 
-该脚本会在仓库根目录(与 `build.sh` 同级)生成 `vuprs/` 目录, 包含:
+该脚本会在仓库根目录(与 `build.sh` 同级)生成 `beamedge/` 目录, 包含:
 
 ```text
-vuprs/
+beamedge/
 ├── server                    # 服务器
 ├── version.json              # 发布版本, 架构, 内核 vermagic
 ├── xdma.ko                   # XDMA 驱动
@@ -96,12 +96,12 @@ vuprs/
     │   └── mount_xdma.sh     # XDMA 驱动挂载(调试用)
     └── update/
         ├── apply_update.sh   # 独立服务器升级脚本
-        └── vuprs-update-tool # C++ 校验/状态辅助工具 (JSON/SHA-256)
+        └── beamedge-update-tool # C++ 校验/状态辅助工具 (JSON/SHA-256)
 ```
 
-将 RKNN 模型放到 `vuprs/model/model.rknn`(或修改 `configs/rknn_config.json` 中的 `rknn-model.path`).
+将 RKNN 模型放到 `beamedge/model/model.rknn`(或修改 `configs/rknn_config.json` 中的 `rknn-model.path`).
 
-如果开发机挂载了 VMware 共享目录 `/mnt/hgfs/share-win`, 脚本会额外把 `vuprs/` 和 `fpga_tool` 拷贝到该目录, 方便传输到板端.
+如果开发机挂载了 VMware 共享目录 `/mnt/hgfs/share-win`, 脚本会额外把 `beamedge/` 和 `fpga_tool` 拷贝到该目录, 方便传输到板端.
 
 ## 6. 配置板端网络(可选)
 
@@ -115,13 +115,13 @@ GATEWAY=""
 DNS=""
 ```
 
-在板端 `vuprs/` 目录执行:
+在板端 `beamedge/` 目录执行:
 
 ```bash
 sudo bash ./scripts/setup/net_config.sh
 ```
 
-脚本会把原配置备份为 `/etc/network/interfaces.bak_vuprs`. 直连时 `GATEWAY`/`DNS` 留空, 脚本不会写入对应行.
+脚本会把原配置备份为 `/etc/network/interfaces.bak_beamedge`. 直连时 `GATEWAY`/`DNS` 留空, 脚本不会写入对应行.
 
 ### 6.1 插线即用(dnsmasq DHCP)
 
@@ -131,13 +131,13 @@ sudo bash ./scripts/setup/net_config.sh
 - `eth0` 直连上位机, 不接入办公室局域网;
 - `dnsmasq` 已安装; 未安装时 `setup_all.sh` 会尝试用 apt/opkg/dnf/yum/apk 自动安装.
 
-**一键完成(推荐)**, 在 `vuprs/` 运行目录下执行:
+**一键完成(推荐)**, 在 `beamedge/` 运行目录下执行:
 
 ```bash
 sudo bash ./scripts/setup/setup_all.sh
 ```
 
-它会依次完成: 设置板子静态 IP(默认 `192.168.50.10/24`)→ 配置并启动 dnsmasq DHCP → 安装并启动 `vuprs-server.service`.
+它会依次完成: 设置板子静态 IP(默认 `192.168.50.10/24`)→ 配置并启动 dnsmasq DHCP → 安装并启动 `beamedge-server.service`.
 
 常用选项:
 
@@ -168,9 +168,9 @@ sudo bash ./scripts/setup/install_server_service.sh "$(pwd)" --start
 
 脚本会生成:
 
-- `/etc/vuprs-dhcp.conf`: DHCP 配置;
-- `/etc/systemd/system/vuprs-dhcp.service`: DHCP 开机服务;
-- `/etc/systemd/system/vuprs-server.service`: 服务器开机服务.
+- `/etc/beamedge-dhcp.conf`: DHCP 配置;
+- `/etc/systemd/system/beamedge-dhcp.service`: DHCP 开机服务;
+- `/etc/systemd/system/beamedge-server.service`: 服务器开机服务.
 
 DHCP 配置特点:
 
@@ -189,8 +189,8 @@ Windows 侧:
 
 ```bash
 ip -4 addr show eth0
-systemctl status vuprs-dhcp.service
-systemctl status vuprs-server.service
+systemctl status beamedge-dhcp.service
+systemctl status beamedge-server.service
 ss -lunp | grep ':67'
 ss -ltnp | grep ':8080'
 ```
@@ -204,17 +204,17 @@ Test-NetConnection 192.168.50.10 -Port 8080
 
 注意:
 
-- `scripts/runtime/run_server.sh` 和 `vuprs-server.service` 二选一, 不要同时启动, 否则 8080 端口冲突;
+- `scripts/runtime/run_server.sh` 和 `beamedge-server.service` 二选一, 不要同时启动, 否则 8080 端口冲突;
 - 如果板子实际使用 NetworkManager/networkd, `scripts/setup/net_config.sh` 可能不生效, 请改用对应网络配置(见 README 网络说明), DHCP 仍可用 `scripts/setup/setup_dhcp.sh` 的独立 dnsmasq 服务;
-- 如果启动失败, 查看 `journalctl -u vuprs-dhcp -n 50` 或 `journalctl -u vuprs-server -n 50`;
+- 如果启动失败, 查看 `journalctl -u beamedge-dhcp -n 50` 或 `journalctl -u beamedge-server -n 50`;
 - 若修改板子 IP 或地址池, 优先使用 `scripts/setup/setup_all.sh --ip/--pool-start/--pool-end`; 手动执行脚本时, 需同时修改 `scripts/setup/net_config.sh` 和 `scripts/setup/setup_dhcp.sh` 顶部的变量.
 
 ## 7. 启动服务器
 
-将 `vuprs/` 目录拷贝到板端任意位置, 进入目录后以 **root** 权限执行:
+将 `beamedge/` 目录拷贝到板端任意位置, 进入目录后以 **root** 权限执行:
 
 ```bash
-cd vuprs/
+cd beamedge/
 sudo bash ./scripts/runtime/run_server.sh
 ```
 
@@ -245,14 +245,14 @@ sudo bash ./scripts/runtime/run_server.sh
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target vuprs_mock_server vuprs_net_tests
-ctest --test-dir build -R vuprs_net_tests --output-on-failure
+cmake --build build --target beamedge_mock_server beamedge_net_tests
+ctest --test-dir build -R beamedge_net_tests --output-on-failure
 ```
 
 启动 mock server:
 
 ```bash
-./build/vuprs_mock_server --bind 127.0.0.1 --port 18080 --rate 2
+./build/beamedge_mock_server --bind 127.0.0.1 --port 18080 --rate 2
 ```
 
 ## 10. FPGA 调试工具
@@ -270,9 +270,9 @@ sudo bash ./scripts/debug/mount_xdma.sh
 
 - **`build.sh` 报内核路径错误**: 确认 `XDMA_KERNEL_DIR` 指向已配置, 已编译的目标内核源码树.
 - **驱动加载失败**: 确认以 root 执行, 且 PCIe 设备已被系统识别; 可先执行 `rmmod xdma` 再重试.
-- **启动时找不到动态库**: 确认 `vuprs/fftw3/` 与 `vuprs/rknpu2/` 存在; `scripts/runtime/run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
+- **启动时找不到动态库**: 确认 `beamedge/fftw3/` 与 `beamedge/rknpu2/` 存在; `scripts/runtime/run_server.sh` 会自动设置 `LD_LIBRARY_PATH`.
 - **推理始终未启动**: 检查 `configs/rknn_config.json` 中的模型路径, 以及 DMA buffer 长度是否足够容纳一帧推理数据.
-- **配置文件路径**: `scripts/runtime/run_server.sh` 会根据脚本位置定位 `vuprs/` 根目录并使用其中的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
+- **配置文件路径**: `scripts/runtime/run_server.sh` 会根据脚本位置定位 `beamedge/` 根目录并使用其中的 `./configs/`, 可通过修改脚本中的 7 个路径变量自定义.
 
 ## 12. GitHub 自动发布
 
@@ -296,7 +296,7 @@ on:
 发布前由 `scripts/verify_release.sh` 检查以下条件:
 
 - tag 必须为 `v<version>`, 并与 `CMakeLists.txt` 中的
-  `project(vuprs VERSION ...)` 一致.
+  `project(beamedge VERSION ...)` 一致.
 - 发布说明文件 `docs/releases/<tag>.md` 必须存在.
 - 预编译内核模块 `.github/prebuilt/xdma.ko` 必须存在且为 aarch64 模块.
 
@@ -333,7 +333,7 @@ scripts/verify_release.sh (tag, 发布说明, 预编译模块)
         v
 scripts/package_release.sh
    - scripts/build/build_server.sh (编译 server + fpga_tool, 不编译内核模块)
-   - scripts/prepare/create_run_dir.sh (用预编译 xdma.ko 生成 vuprs/)
+   - scripts/prepare/create_run_dir.sh (用预编译 xdma.ko 生成 beamedge/)
    - tar czf + SHA256SUMS.txt
         |
         v
@@ -348,7 +348,7 @@ workflow 具有 `contents: write` 权限, 使用临时的 `GITHUB_TOKEN`, 不需
 
 发布产物:
 
-- `VUPRS-Server-<version>-aarch64.tar.gz` - `vuprs/` 运行目录, 与
+- `BeamEdge-Server-<version>-aarch64.tar.gz` - `beamedge/` 运行目录, 与
   `scripts/prepare/create_run_dir.sh` 在本地生成的目录结构一致.
 - `SHA256SUMS.txt` - tar 包的 SHA-256.
 - `docs/releases/<tag>.md` 中的发布说明.
@@ -371,7 +371,7 @@ sudo bash ./build.sh --xdma
 ### 本地复现发布产物
 
 `scripts/package_release.sh` 与 workflow 使用同一脚本. 它编译到
-`build-release/` 并使用预编译模块, 不会影响本地已有的 `build/` 和 `vuprs/`:
+`build-release/` 并使用预编译模块, 不会影响本地已有的 `build/` 和 `beamedge/`:
 
 ```bash
 bash ./scripts/package_release.sh

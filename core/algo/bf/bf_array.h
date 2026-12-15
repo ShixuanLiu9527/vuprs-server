@@ -10,9 +10,9 @@
 #include "misc/mt.h"
 #include "misc/aligned_vec.h"
 
-#define VUPRS_EPS_1 1e-5
+#define BEAMEDGE_EPS_1 1e-5
 
-namespace vuprs
+namespace beamedge
 {
     class SignalData;
 

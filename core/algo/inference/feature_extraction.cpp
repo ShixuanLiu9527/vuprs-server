@@ -2,7 +2,7 @@
 #include "algo/inference/feature_extraction.h"
 #include "logger/check.h"
 
-void vuprs::MelFilterBank::SetFilterParameters(double f_l,
+void beamedge::MelFilterBank::SetFilterParameters(double f_l,
                                                double f_u,
                                                double fs,
                                                uint32_t N,
@@ -24,8 +24,8 @@ void vuprs::MelFilterBank::SetFilterParameters(double f_l,
     if (filter_alloc_flag)
     {
         /* Split the frequency band use freqThreshold */
-        double f_l_m = vuprs::f2mel(f_l);
-        double f_u_m = vuprs::f2mel(f_u);
+        double f_l_m = beamedge::f2mel(f_l);
+        double f_u_m = beamedge::f2mel(f_u);
         double interval_m = (f_u_m - f_l_m) / ((double)K + 1.0);
         /* Alloc mel filter parameters */
         this->filter_descriptors.resize(K);
@@ -37,9 +37,9 @@ void vuprs::MelFilterBank::SetFilterParameters(double f_l,
         /* Generate mel filter bank */
         for (uint32_t i = 0; i < K; ++i)
         {
-            double lo = vuprs::mel2f(interval_m * i + f_l_m);
-            double center = vuprs::mel2f(interval_m * (i + 1));
-            double hi = vuprs::mel2f(interval_m * (i + 2));
+            double lo = beamedge::mel2f(interval_m * i + f_l_m);
+            double center = beamedge::mel2f(interval_m * (i + 1));
+            double hi = beamedge::mel2f(interval_m * (i + 2));
             this->filter_descriptors[i] = {center, lo, hi};
             int idx_l = (int)std::floor(lo / freq_per_bin);
             int idx_c = (int)std::floor(center / freq_per_bin + 0.5);
@@ -90,7 +90,7 @@ void vuprs::MelFilterBank::SetFilterParameters(double f_l,
     this->L = L;
 }
 
-Eigen::VectorXd vuprs::MelFilterBank::ComputeBandEnergy(const Eigen::VectorXcd &signal, bool log) const
+Eigen::VectorXd beamedge::MelFilterBank::ComputeBandEnergy(const Eigen::VectorXcd &signal, bool log) const
 {
     PARAM_CHECK(!this->filter_first_alloc, "inference", "Cannot compute band energy from empty filters.");
     PARAM_CHECK(signal.rows() == this->filters.cols(), "inference", "Matrix shape mismatch");
@@ -103,10 +103,10 @@ Eigen::VectorXd vuprs::MelFilterBank::ComputeBandEnergy(const Eigen::VectorXcd &
     return energy;
 }
 
-Eigen::VectorXd vuprs::MelFilterBank::ComputeMFCC(const Eigen::VectorXcd &signal,
+Eigen::VectorXd beamedge::MelFilterBank::ComputeMFCC(const Eigen::VectorXcd &signal,
                                                   bool include0,
                                                   bool freq_domain,
-                                                  vuprs::WindowType w_type)
+                                                  beamedge::WindowType w_type)
 {
     Eigen::VectorXd energy;
     Eigen::VectorXd mfcc;
@@ -122,12 +122,12 @@ Eigen::VectorXd vuprs::MelFilterBank::ComputeMFCC(const Eigen::VectorXcd &signal
         Eigen::dcomplex mean = signal.mean();
         /* - average */
         Eigen::VectorXcd windowed_signal = (signal.array() - mean).matrix();
-        windowed_signal = vuprs::AddWindow(windowed_signal, w_type);
+        windowed_signal = beamedge::AddWindow(windowed_signal, w_type);
         Eigen::VectorXcd freq_signal(this->N);
         /* FFT */
         this->fft_manager.DoDFT(windowed_signal.data(), freq_signal.data());
         /* Cut first half (frequency in range 0 - fs/2) */
-        vuprs::CutTheFirstHalf(&freq_signal);
+        beamedge::CutTheFirstHalf(&freq_signal);
         energy = this->ComputeBandEnergy(freq_signal, true);
     }
     mfcc = this->dct_matrix * energy;
@@ -136,7 +136,7 @@ Eigen::VectorXd vuprs::MelFilterBank::ComputeMFCC(const Eigen::VectorXcd &signal
     return mfcc.tail(this->L);
 }
 
-void vuprs::SignalExtractor::SetParameters(uint32_t dims, uint32_t frames, double frame_time_ms, double f_l, double f_u)
+void beamedge::SignalExtractor::SetParameters(uint32_t dims, uint32_t frames, double frame_time_ms, double f_l, double f_u)
 {
     bool realloc_flag = (this->frames != frames) ||
                         (this->dims != dims) ||
@@ -159,7 +159,7 @@ void vuprs::SignalExtractor::SetParameters(uint32_t dims, uint32_t frames, doubl
     }
 }
 
-void vuprs::SignalExtractor::InputFrameSignal(const Eigen::VectorXd &frame_signal, double fs)
+void beamedge::SignalExtractor::InputFrameSignal(const Eigen::VectorXd &frame_signal, double fs)
 {
     uint32_t N = frame_signal.rows();
     Eigen::VectorXcd s_complex = (frame_signal.array() - this->signal_average).cast<std::complex<double>>();
@@ -172,20 +172,20 @@ void vuprs::SignalExtractor::InputFrameSignal(const Eigen::VectorXd &frame_signa
     Eigen::VectorXd mfcc = this->mel.ComputeMFCC(s_complex, /* complex signal (set imag part to 0) */
                                                  false,     /* do not include MFCC[0] */
                                                  false,     /* time domain */
-                                                 vuprs::WindowType::SIG_WINDOW__HANN);
+                                                 beamedge::WindowType::SIG_WINDOW__HANN);
     this->extract_tensor_pool.col(this->circular_ptr) = mfcc;
     this->circular_ptr++;
     this->circular_ptr %= this->pool_size;
     this->total_frames_processed++;
 }
 
-uint32_t vuprs::SignalExtractor::FrameLengthSamples(double fs) const
+uint32_t beamedge::SignalExtractor::FrameLengthSamples(double fs) const
 {
     uint32_t N_half_frame = static_cast<uint32_t>(std::floor(0.5 * this->frame_time_ms * fs / 1000.0));
     return 2 * N_half_frame;
 }
 
-void vuprs::SignalExtractor::InputSignal(const Eigen::VectorXd &signal, double fs)
+void beamedge::SignalExtractor::InputSignal(const Eigen::VectorXd &signal, double fs)
 {
     PARAM_CHECK(fs > 0.0, "inference", "fs must greater than 0.");
     uint32_t N_total = signal.rows();
@@ -215,7 +215,7 @@ void vuprs::SignalExtractor::InputSignal(const Eigen::VectorXd &signal, double f
     }
 }
 
-void vuprs::SignalExtractor::GetExtractTensor(Eigen::Matrix<uint8_t, -1, -1> *tensor) const
+void beamedge::SignalExtractor::GetExtractTensor(Eigen::Matrix<uint8_t, -1, -1> *tensor) const
 {
     RUNTIME_CHECK(this->Flushed(), "inference", "Cannot read tensor from extractor (not flushed).");
     tensor->resize(this->dims, this->frames);

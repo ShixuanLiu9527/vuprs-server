@@ -4,7 +4,7 @@
 #include "fpga/fpga_controller.h"
 #include "fpga/fpga_data_conversion.h"
 
-namespace vuprs
+namespace beamedge
 {
     /* ----------------------------------------------------------------------------- */
     /* ----------------------------- ADC Controller -------------------------------- */

@@ -3,7 +3,7 @@
 
 #include <chrono>
 
-namespace vuprs
+namespace beamedge
 {
     /**
      * @brief Monotonic rate limiter based on steady_clock.
