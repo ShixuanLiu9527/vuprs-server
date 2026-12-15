@@ -6,7 +6,7 @@
 
 <b>English</b> &nbsp;|&nbsp; <a href="./docs/README_cn.md">简体中文</a>
 
-BeamEdge Board-side Server is the Linux server component of the BeamEdge acoustic beamforming and recognition platform, designed for acoustic fault localization and recognition applications including under-vehicle inspection, running on an **RK3568 (ARM64)** SoC with an on-board **XC7A100T (Artix-7) FPGA**:
+BeamEdge Board-side Server is the Linux server component of the BeamEdge acoustic beamforming and recognition platform, designed for acoustic fault localization and recognition applications, running on an **RK3568 (ARM64)** SoC with an on-board **XC7A100T (Artix-7) FPGA**:
 
 - **FPGA data path** - acquisition, pre-delay, FIR filtering and DMA over **XDMA**.
 - **RK3568 processing** - spatial covariance estimation, beamforming weights and FIR coefficients, and **RKNN NPU** fault inference.

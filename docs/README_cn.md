@@ -6,7 +6,7 @@
 
 <a href="../README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b>
 
-BeamEdge 板端服务器是 BeamEdge 声学波束形成与识别一体化平台的服务器端, 面向声学故障定位与识别应用 (包括车下检测), 运行于 **RK3568 (ARM64)** 平台, 通过 **XDMA** 与板载 **XC7A100T (Artix-7) FPGA** 交互:
+BeamEdge 板端服务器是 BeamEdge 声学波束形成与识别一体化平台的服务器端, 面向声学故障定位与识别应用, 运行于 **RK3568 (ARM64)** 平台, 通过 **XDMA** 与板载 **XC7A100T (Artix-7) FPGA** 交互:
 
 - **FPGA 数据通路** - 采集, 预延迟, FIR 滤波与 DMA.
 - **RK3568 处理** - 空间协方差估计, 波束形成权重与 FIR 系数计算, 以及 **RKNN NPU** 故障推理.
