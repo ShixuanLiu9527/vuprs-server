@@ -301,10 +301,9 @@ scripts/verify_release.sh
 
 本地和 CI 的二进制并不完全相同, 因为编译器和链接方式不同:
 
-- 之前编译并部署的 server 二进制只要求 `GLIBC_2.17` 和 `GLIBCXX_3.4.22`.
-- CI 静态链接 libstdc++/libgcc, server 本身不再依赖板端 libstdc++ 版本. 随包的
-  `librknnrt.so` 仍要求板端提供兼容的 libstdc++; 旧 server 能运行说明板端已经具备.
-- 剩余的主要兼容性问题是 CI 产物要求的 glibc 符号版本. 可在开发虚拟机检查:
+- 发布二进制静态链接 libstdc++/libgcc. 随包的 `librknnrt.so` 仍要求板端提供
+  兼容的 libstdc++ (`GLIBC_2.17` / `GLIBCXX_3.4.22` 或更新版本).
+- 可在开发虚拟机检查 CI 产物要求的 glibc 符号版本:
 
 ```bash
 aarch64-linux-gnu-readelf -V build-release/server \

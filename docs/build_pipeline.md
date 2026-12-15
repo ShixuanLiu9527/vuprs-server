@@ -311,14 +311,11 @@ scripts/verify_release.sh
 The local and CI binaries are not byte-identical because they use different
 compilers and link modes:
 
-- The previously deployed server binary required only `GLIBC_2.17` and
-  `GLIBCXX_3.4.22`.
-- CI statically links libstdc++/libgcc, so the server no longer depends on the
-  board's libstdc++ version. The bundled `librknnrt.so` still requires the
-  board to provide a compatible `libstdc++` (the old server already proved it
-  does).
-- The remaining compatibility question is the glibc symbol version required by
-  the CI binary. Check it in the development VM:
+- The release binary links libstdc++ and libgcc statically. The bundled
+  `librknnrt.so` still requires the board to provide a compatible `libstdc++`
+  (`GLIBC_2.17` / `GLIBCXX_3.4.22` or newer).
+- The glibc symbol version required by the CI binary can be checked in the
+  development VM:
 
 ```bash
 aarch64-linux-gnu-readelf -V build-release/server \
