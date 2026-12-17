@@ -9,6 +9,68 @@
 #include "algo/bf/bf_array.h"
 #include "algo/utils/math_utils.h"
 
+namespace
+{
+    /** @brief Dolph-Chebyshev window normalized to maximum 1 (symmetric, direct DFT). */
+    std::vector<double> DolphChebyshevWindow(int length, double attenuation_db)
+    {
+        RUNTIME_CHECK(length > 0, "bf", " Invalid Chebyshev window length.");
+        if (length == 1)
+            return {1.0};
+        const double order = static_cast<double>(length - 1);
+        const double ratio = std::pow(10.0, std::abs(attenuation_db) / 20.0);
+        const double beta = std::cosh(std::acosh(ratio) / order);
+        std::vector<double> p(length);
+        for (int k = 0; k < length; ++k)
+        {
+            const double x = beta * std::cos(PI * k / length);
+            if (x > 1.0)
+                p[k] = std::cosh(order * std::acosh(x));
+            else if (x < -1.0)
+                p[k] = (length % 2 ? 1.0 : -1.0) * std::cosh(order * std::acosh(-x));
+            else
+                p[k] = std::cos(order * std::acos(x));
+        }
+        std::vector<double> raw(length, 0.0), window(length, 0.0);
+        if (length % 2)
+        {
+            const int half = (length + 1) / 2;
+            for (int m = 0; m < half; ++m)
+            {
+                double sum = 0.0;
+                for (int k = 0; k < length; ++k)
+                    sum += p[k] * std::cos(2.0 * PI * k * m / length);
+                raw[m] = sum;
+            }
+            for (int i = 0; i < length; ++i)
+                window[i] = raw[std::abs(i - length / 2)];
+        }
+        else
+        {
+            for (int m = 0; m < length; ++m)
+            {
+                double sum = 0.0;
+                for (int k = 0; k < length; ++k)
+                {
+                    const double phase = PI * k / length - 2.0 * PI * k * m / length;
+                    sum += p[k] * std::cos(phase);
+                }
+                raw[m] = sum;
+            }
+            const int half = length / 2;
+            for (int i = 0; i < half; ++i)
+                window[i] = raw[half - i];
+            for (int i = half; i < length; ++i)
+                window[i] = raw[i - half + 1];
+        }
+        const double max_value = *std::max_element(window.begin(), window.end());
+        RUNTIME_CHECK(max_value > 0.0, "bf", " Invalid Chebyshev window.");
+        for (double &value : window)
+            value /= max_value;
+        return window;
+    }
+}
+
 /* --------------------------------------------------------------------------------------------------------------- */
 /* ------------------------------------------- Beam Forming Element ---------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------- */
@@ -158,10 +220,74 @@ bool beamedge::BeamFormingArrayBase::LoadArrayFromJson(const std::string &filena
                       "bf", " Array element order mismatch after sorting.");
     }
     beamedge::__JsonStringParseFLOAT<double>(&this->max_element_position_error,
-                                          info,
-                                          "max-element-position-error-radius",
-                                          true);
+                                             info,
+                                             "max-element-position-error-radius",
+                                             true);
+    std::string scan_taper_type = "none";
+    double scan_taper_sidelobe_db = 30.0;
+    if (info.contains("scan-taper-type"))
+        beamedge::__JsonParseString(&scan_taper_type, info, "scan-taper-type", true);
+    if (info.contains("scan-taper-sidelobe-level-db"))
+        beamedge::__JsonStringParseFLOAT<double>(&scan_taper_sidelobe_db,
+                                                 info,
+                                                 "scan-taper-sidelobe-level-db",
+                                                 true);
+    RUNTIME_CHECK(scan_taper_type == "chebyshev" || scan_taper_type == "none",
+                  "bf", " Invalid scan taper type (valid: chebyshev, none).");
+    RUNTIME_CHECK(std::isfinite(scan_taper_sidelobe_db) &&
+                      scan_taper_sidelobe_db >= 10.0 && scan_taper_sidelobe_db <= 80.0,
+                  "bf", " Invalid scan taper sidelobe level (valid: [10, 80] dB).");
+    this->scan_taper_type = scan_taper_type;
+    this->scan_taper_sidelobe_db = scan_taper_sidelobe_db;
+    this->RebuildScanTaperWeights();
     return true;
+}
+
+void beamedge::BeamFormingArrayBase::RebuildScanTaperWeights()
+{
+    const size_t element_count = this->element_array.size();
+    this->scan_taper_weights = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(element_count));
+    if (element_count == 0)
+        return;
+    if (this->scan_taper_type == "chebyshev")
+    {
+        const std::vector<double> window =
+            DolphChebyshevWindow(static_cast<int>(element_count), this->scan_taper_sidelobe_db);
+        std::vector<double> radii(element_count, 0.0);
+        double r_min = 0.0, r_max = 0.0;
+        for (size_t i = 0; i < element_count; ++i)
+        {
+            radii[i] = this->element_array[i].position_vector.norm();
+            if (i == 0)
+            {
+                r_min = radii[i];
+                r_max = radii[i];
+            }
+            else
+            {
+                r_min = std::min(r_min, radii[i]);
+                r_max = std::max(r_max, radii[i]);
+            }
+        }
+        /* Map the Chebyshev amplitude envelope from array center (high) to edge (low). */
+        const int half_start = static_cast<int>(element_count / 2);
+        const int half_length = static_cast<int>(element_count) - half_start;
+        for (size_t i = 0; i < element_count; ++i)
+        {
+            const double radius_norm = (r_max > r_min) ? (radii[i] - r_min) / (r_max - r_min) : 0.0;
+            const double position = std::max(0.0, std::min(1.0, radius_norm)) * static_cast<double>(half_length - 1);
+            const int index = static_cast<int>(std::floor(position));
+            const int next_index = std::min(index + 1, half_length - 1);
+            const double fraction = position - static_cast<double>(index);
+            this->scan_taper_weights(static_cast<Eigen::Index>(i)) =
+                (1.0 - fraction) * window[half_start + index] + fraction * window[half_start + next_index];
+        }
+    }
+    const double sum = this->scan_taper_weights.sum();
+    if (sum > 0.0)
+        this->scan_taper_weights /= sum;
+    else
+        this->scan_taper_weights.setConstant(1.0 / static_cast<double>(element_count));
 }
 
 void beamedge::BeamFormingArray::UpdateTimeDelay(double target_alt, double target_az, double wave_velocity)
@@ -208,7 +334,7 @@ Eigen::VectorXcd beamedge::BeamFormingArray::GetSteeringVector(double frequency)
 void beamedge::BeamFormingArray::GetSteeringVectorMatrix(Eigen::MatrixXcd *matrix) const
 {
     Eigen::VectorXcd _j_omega = -2.0 * PI * beamedge::GenerateComplexFrequencyList(this->signal_point_counts, this->fs); /* -j * omega */
-    *matrix = (this->time_delay_vector * _j_omega.transpose()).array().exp().matrix();                                /* exp(-jwT{i}) */
+    *matrix = (this->time_delay_vector * _j_omega.transpose()).array().exp().matrix();                                   /* exp(-jwT{i}) */
 }
 
 void beamedge::BeamFormingArray::GetArraySignalMatrix(Eigen::MatrixXcd *signal_matrix, double *fs, bool frequency_domain)
@@ -255,8 +381,8 @@ double beamedge::BeamFormingArray::GetMaxAbsoluteTimeDelay() const
 }
 
 Eigen::MatrixXd beamedge::BeamFormingArrayBase::GetTimeDelay(const std::vector<double> &alt,
-                                                          const std::vector<double> &az,
-                                                          double wave_velocity) const
+                                                             const std::vector<double> &az,
+                                                             double wave_velocity) const
 {
     PARAM_CHECK(!this->empty(), "bf", " Array is empty.");
     PARAM_CHECK(alt.size() == az.size(), "bf", " Size of alt and az should be the same.");
