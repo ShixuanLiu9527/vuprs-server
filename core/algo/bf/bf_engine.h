@@ -54,8 +54,9 @@ namespace beamedge
         int covariance_update_count = 0; /* Number of UpdateCovarianceMatrix() calls since reset, capped at M (element count); solving is enabled once it reaches M */
         std::mutex mut_scan;
         Eigen::MatrixXd scan_timedelay;                          /* Size: M x numScans, real time delay T{m, s} = pos{m}.dot(pv{s}) / v, controlled by mut_scan */
-        aligned_vector<Eigen::MatrixXcd> scan_weight_cache;      /* Size: numScans x numBands(in-band), scan weight W{f, s} = exp(-j * 2 * pi * f * T{m, s}), controlled by mut_scan */
+        aligned_vector<Eigen::MatrixXcd> scan_weight_cache;      /* Size: numScans x numBands(in-band), scan weight W{f, s}; CBF: tapered and normalized (sum = 1); MVDR-DL: raw steering exp(-j * 2 * pi * f * T), controlled by mut_scan */
         bool scan_cache_valid;                                   /* Scan weight cache valid flag, controlled by mut_scan */
+        bool scan_cache_use_mvdr_dl;                             /* Cache key: whether scan weight cache uses raw MVDR-DL steering, controlled by mut_scan */
         double scan_cache_fs;                                    /* Cache key: sampling frequency, controlled by mut_scan */
         double scan_cache_wave_velocity;                         /* Cache key: wave velocity, controlled by mut_scan */
         std::vector<double> scan_cache_alt;                      /* Cache key: altitude list, controlled by mut_scan */

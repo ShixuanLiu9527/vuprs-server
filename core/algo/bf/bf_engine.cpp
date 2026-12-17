@@ -113,6 +113,7 @@ void beamedge::BeamFormingEngine::ResetAll()
     this->covariance_snap_window_size = DEFAULT_COVARIANCE_SNAP_WINDOW_SIZE;
     this->adjacent_freq_average_index = DEFAULT_ADJACENT_FREQ_AVERAGE_INDEX;
     this->scan_cache_valid = false;
+    this->scan_cache_use_mvdr_dl = false;
     this->ResetCovarianceMatrices();
     this->UpdateParameters();
 }
@@ -125,7 +126,8 @@ bool beamedge::BeamFormingEngine::ConfigArrayFromJson(const std::string &array_c
         this->element_predelay_time.resize(array_size);
         this->element_predelay_count.resize(array_size);
         this->is_array_config_done = true;
-        /* Array geometry may have changed: any existing covariance is no longer valid. */
+        /* Array geometry/taper may have changed: cached scan weights and covariance are no longer valid. */
+        this->scan_cache_valid = false;
         this->ResetCovarianceMatrices();
         return true;
     }
@@ -376,9 +378,9 @@ void beamedge::BeamFormingEngine::UpdatePredelayExpMatrix()
 }
 
 void beamedge::BeamFormingEngine::UpdateAndGetElementPredelay(double fs,
-                                                           bool include_fir_group_delay,
-                                                           std::vector<int> *element_predelay_count,
-                                                           std::vector<double> *element_predelay_time)
+                                                              bool include_fir_group_delay,
+                                                              std::vector<int> *element_predelay_count,
+                                                              std::vector<double> *element_predelay_time)
 {
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
     RUNTIME_CHECK(fs > 0.0, "bf", "Invalid sampling frequency");
@@ -408,8 +410,8 @@ void beamedge::BeamFormingEngine::UpdateAndGetElementPredelay(double fs,
 }
 
 bool beamedge::BeamFormingEngine::SnapshotScanCovariance(ScanCovarianceSnapshot *snapshot,
-                                                      double freq_lo,
-                                                      double freq_hi)
+                                                         double freq_lo,
+                                                         double freq_hi)
 {
     RUNTIME_CHECK(snapshot, "bf", "Snapshot pointer cannot be NULL");
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
@@ -456,15 +458,15 @@ bool beamedge::BeamFormingEngine::SnapshotScanCovariance(ScanCovarianceSnapshot 
 }
 
 bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
-                                                    double *max_value,
-                                                    double *min_value,
-                                                    const std::vector<double> &alt,
-                                                    const std::vector<double> &az,
-                                                    double wave_velocity,
-                                                    bool use_mvdr_dl,
-                                                    bool need_regenerate,
-                                                    bool log,
-                                                    const ScanCovarianceSnapshot &snapshot)
+                                                       double *max_value,
+                                                       double *min_value,
+                                                       const std::vector<double> &alt,
+                                                       const std::vector<double> &az,
+                                                       double wave_velocity,
+                                                       bool use_mvdr_dl,
+                                                       bool need_regenerate,
+                                                       bool log,
+                                                       const ScanCovarianceSnapshot &snapshot)
 {
     RUNTIME_CHECK(res, "bf", "Result pointer cannot be NULL");
     RUNTIME_CHECK(this->ConfigDone(), "bf", "Config not complete");
@@ -489,6 +491,7 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
          * wave velocity) and is independent of the signal, so it is cached across scan cycles.
          * The cache is filled here (before tasks are enqueued) and only read inside tasks. */
         bool cache_valid = this->scan_cache_valid &&
+                           this->scan_cache_use_mvdr_dl == use_mvdr_dl &&
                            this->scan_cache_fs == snapshot.fs &&
                            this->scan_cache_wave_velocity == wave_velocity &&
                            this->scan_cache_alt == alt &&
@@ -498,6 +501,14 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
         if (need_regenerate || !cache_valid)
         {
             std::lock_guard<std::mutex> lock(this->mut_scan);
+            Eigen::VectorXd scan_taper;
+            if (!use_mvdr_dl)
+            {
+                scan_taper = this->array.ScanTaperWeights();
+                PARAM_CHECK(static_cast<int>(scan_taper.size()) == M && scan_taper.allFinite() &&
+                                (scan_taper.array() >= 0.0).all() && scan_taper.sum() > 0.0,
+                            "bf", " Invalid scan taper weights.");
+            }
             /* GetTimeDelay() returns +p.u/c; the beamformer uses tau = -p.u/c. */
             this->scan_timedelay = -this->array.GetTimeDelay(alt, az, wave_velocity);
             this->scan_weight_cache.resize(f_count);
@@ -509,10 +520,13 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                 Eigen::MatrixXcd weights(M, k);
                 weights.real() = angles.array().cos().matrix();
                 weights.imag() = angles.array().sin().matrix();
+                if (!use_mvdr_dl)
+                    weights.array().colwise() *= scan_taper.array();
                 this->scan_weight_cache[i] = std::move(weights);
             }
             /* Update cache key */
             this->scan_cache_valid = true;
+            this->scan_cache_use_mvdr_dl = use_mvdr_dl;
             this->scan_cache_fs = snapshot.fs;
             this->scan_cache_wave_velocity = wave_velocity;
             this->scan_cache_alt = alt;
@@ -520,9 +534,11 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             this->scan_cache_freq_list = snapshot.frequency_list;
         }
         /* STEP 2: Chunked parallel power calculation. */
-        /* - CBF:   power(f, s) = W^H R W / M^2; - */
-        /* - Capon: power(f, s) = 1 / (W^H R^-1 W), falling back to CBF per bin. - */
+        /* - CBF:   power(f, s) = W^H R W; for CBF scan W contains the normalized taper (sum = 1),
+         *          uniform W / M gives the classical W^H R W / M^2. - */
+        /* - Capon: power(f, s) = 1 / (W^H R^-1 W) using raw steering, falling back to uniform CBF per bin. - */
         /* - Each chunk accumulates into a reused buffer, then a single reduction is done. - */
+        const double cbf_scale = use_mvdr_dl ? 1.0 / (static_cast<double>(M) * static_cast<double>(M)) : 1.0;
         int n_chunks = std::min(EffectiveWorkerCount(this->thread_pool), f_count);
         int chunk_size = (f_count + n_chunks - 1) / n_chunks;
         if (static_cast<int>(this->scan_partial_power.size()) != n_chunks)
@@ -561,7 +577,7 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                 break;
             }
             futures.emplace_back(this->thread_pool->enqueue(
-                [this, c, start, end, &snapshot, use_capon, M]()
+                [this, c, start, end, &snapshot, use_capon, M, cbf_scale]()
                 {
                     Eigen::RowVectorXd &acc = this->scan_partial_power[c];
                     Eigen::MatrixXcd &RW = this->scan_rw_scratch[c];
@@ -601,8 +617,7 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                         if (!capon_ok)
                         {
                             RW.noalias() = R * W;
-                            acc += (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() /
-                                   ((double)M * (double)M);
+                            acc += (W.array().conjugate() * RW.array()).colwise().sum().real().matrix() * cbf_scale;
                         }
                     }
                 }));

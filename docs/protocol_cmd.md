@@ -215,7 +215,7 @@ Response `params`:
 | `max_fs` | maximum sampling frequency supported by the ADC controller |
 | `min_frequency` | minimum beamforming band edge in Hz (`10.0`) |
 | `max_frequency` | maximum beamforming band edge in Hz (`max_fs / 2`) |
-| `fft_points` | circular buffer / FFT point count (`512` in the default config) |
+| `fft_points` | circular buffer / FFT point count (`1024` in the default config) |
 | `dma_buffer_points` | configured DMA buffer size in samples |
 | `dma_buffer_count` | configured DMA buffer count |
 | `fir_length` | current configured FIR filter length |
@@ -366,7 +366,7 @@ Errors: none normally.
 
 Response `params`: none.
 
-Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to CBF per frequency bin when the loaded solve fails. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (20 Hz). Errors: `3` invalid parameters; `6` scan options failed.
+Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode applies the scan taper configured in `configs/array_config.json`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (20 Hz). Errors: `3` invalid parameters; `6` scan options failed.
 
 ##### `disable_scan`
 
@@ -788,6 +788,7 @@ The new model takes effect after the server restarts (`restart_required` is `"1"
 
 - `get_array_config` returns the current saved file content in `params.array_config` (same JSON schema as `configs/array_config.json`). It is allowed while a server update is active.
 - `set_array_config` accepts `params.array_config` with the full JSON object, validates the array geometry with the same `BeamFormingArray` rules used at startup, and atomically writes `configs/array_config.json`. The running beamformer is not restarted; the result contains `"effective":"next_start"`. See `configs/array_config.json` for the `beam_forming_array` schema.
+- `beam_forming_array.info` supports optional scan taper fields: `scan-taper-type` is `"none"` (default, uniform weights) or `"chebyshev"`, and `scan-taper-sidelobe-level-db` is the Chebyshev target sidelobe attenuation in dB (default `30`, valid range `[10, 80]`, used when `scan-taper-type` is `"chebyshev"`). For `"chebyshev"`, a Dolph-Chebyshev amplitude window is mapped by normalized element distance from the array center (center high, edge low) and normalized to sum to 1. The taper is used by CBF scan mode; MVDR-DL remains adaptive and does not apply the fixed amplitude taper.
 
 ### 13.2 FIR Configuration
 

@@ -497,17 +497,15 @@ namespace beamedge
          */
         bool ReadSingleRegisterBITRegion(REG_SEL_ENUM reg_selection, uint32_t lo, uint32_t hi, uint32_t *value)
         {
-            PARAM_CHECK(lo <= 31 && hi <= 31, "fpga", " Invalid Bit position (valid <= 31).");
+            PARAM_CHECK(lo <= hi && hi <= 31, "fpga", " Invalid bit region (valid: 0 <= lo <= hi <= 31).");
             if (lo == hi)
-            {
                 return this->ReadSingleRegisterBIT(reg_selection, lo, value);
-            }
             bool operate_status = true;
             uint32_t r_val;
             uint32_t reg_addr = this->GetRegisterAbsoluteAddress(reg_selection);
             operate_status &= this->RegisterIO(reg_addr, &r_val, true); /* read */
             uint32_t bit_count = hi - lo + 1;
-            uint32_t mask = ((1 << bit_count) - 1) << lo;
+            uint32_t mask = (bit_count == 32 ? 0xFFFFFFFFU : ((1U << bit_count) - 1U)) << lo;
             *value = (r_val & mask) >> lo;
             return operate_status;
         }
@@ -529,19 +527,17 @@ namespace beamedge
          */
         bool WriteSingleRegisterBITRegion(REG_SEL_ENUM reg_selection, uint32_t lo, uint32_t hi, uint32_t value)
         {
-            PARAM_CHECK(lo <= 31 && hi <= 31, "fpga", " Invalid Bit position (valid <= 31).");
+            PARAM_CHECK(lo <= hi && hi <= 31, "fpga", " Invalid bit region (valid: 0 <= lo <= hi <= 31).");
             if (lo == hi)
-            {
                 return this->WriteSingleRegisterBIT(reg_selection, lo, (bool)(value & 0x01));
-            }
             std::lock_guard<std::mutex> lock(this->mut_reg);
             bool operate_status = true;
             uint32_t r_val = 0, w_val;
             uint32_t reg_addr = this->GetRegisterAbsoluteAddress(reg_selection);
             operate_status &= this->RegisterIO(reg_addr, &r_val, true); /* read */
             uint32_t bit_count = hi - lo + 1;
-            uint32_t mask = ((1 << bit_count) - 1) << lo;
-            uint32_t max_value = (1 << bit_count) - 1;
+            uint32_t max_value = bit_count == 32 ? 0xFFFFFFFFU : ((1U << bit_count) - 1U);
+            uint32_t mask = max_value << lo;
             uint32_t safe_value = value & max_value;
             w_val = (r_val & ~mask) | (safe_value << lo);
             operate_status &= this->RegisterIO(reg_addr, &w_val, false);
@@ -679,12 +675,16 @@ namespace beamedge
             /* Security Check */
             PARAM_CHECK(this->is_io_manager_bind, "fpga", " FPGA file manager is NULL.");
             PARAM_CHECK(transfer_byte_size <= __LINUX_DMA_MAX_TRANSFER_BYTES__, "fpga", " Too big transfer size.");
-            PARAM_CHECK((transfer_byte_size + offset) <= static_cast<uint32_t>(this->max_capacity_kB * __KILOBYTES__ - 1), "fpga", " Invalid transfer size (valid: <= " + std::to_string(this->max_capacity_kB * __KILOBYTES__ - offset) + ")");
+            const uint64_t capacity_bytes = static_cast<uint64_t>(this->max_capacity_kB.load()) * __KILOBYTES__;
+            const uint64_t end_offset = static_cast<uint64_t>(offset) + transfer_byte_size;
+            PARAM_CHECK(end_offset <= capacity_bytes,
+                        "fpga",
+                        " Invalid transfer size (offset + size must be <= " + std::to_string(capacity_bytes) + " bytes).");
             if (transfer_byte_size <= 0)
-            {
                 return true;
-            }
             PARAM_CHECK(buffer != nullptr, "fpga", " *Buffer is nullptr.");
+            PARAM_CHECK(is_read || buffer->size() >= transfer_byte_size,
+                        "fpga", " Buffer size is smaller than transfer size.");
             /* Operation */
             uint32_t target_offset = offset + this->fpga_address;
             if (is_read)
@@ -713,7 +713,12 @@ namespace beamedge
         {
             /* Security Check */
             PARAM_CHECK(this->is_io_manager_bind, "fpga", " FPGA file manager is NULL.");
-            PARAM_CHECK(offset <= static_cast<uint32_t>(this->max_capacity_kB * __KILOBYTES__ - 1), "fpga", " Invalid offset (valid: <= " + std::to_string(this->max_capacity_kB * __KILOBYTES__ - 1) + ")");
+            PARAM_CHECK(offset % sizeof(uint32_t) == 0, "fpga", " Offset must aligned to 4 bytes.");
+            const uint64_t capacity_bytes = static_cast<uint64_t>(this->max_capacity_kB.load()) * __KILOBYTES__;
+            const uint64_t end_offset = static_cast<uint64_t>(offset) + sizeof(uint32_t);
+            PARAM_CHECK(end_offset <= capacity_bytes,
+                        "fpga",
+                        " Invalid offset (offset + 4 must be <= " + std::to_string(capacity_bytes) + " bytes).");
             PARAM_CHECK(io_value != nullptr, "fpga", " *read_value is nullptr.");
             /* Operation */
             uint32_t target_offset = offset + this->fpga_address;
@@ -754,6 +759,13 @@ namespace beamedge
             uint32_t fpga_address, max_capacity_kB;
             __JsonStringParseINT<uint32_t>(&fpga_address, obj, "fpga-address", true);
             __JsonStringParseINT<uint32_t>(&max_capacity_kB, obj, "memory-capacity-kilobytes", true);
+            PARAM_CHECK(max_capacity_kB > 0 &&
+                            static_cast<uint64_t>(max_capacity_kB) * __KILOBYTES__ <= 0xFFFFFFFFULL,
+                        "fpga", " Invalid memory capacity in JSON (memory-capacity-kilobytes).");
+            PARAM_CHECK(static_cast<uint64_t>(fpga_address) +
+                                static_cast<uint64_t>(max_capacity_kB) * __KILOBYTES__ <=
+                            0x100000000ULL,
+                        "fpga", " FPGA memory range exceeds 32-bit address space.");
             __JsonParseString(&this->h2c_control_device_filename, obj, "h2c-device-file", true);
             __JsonParseString(&this->c2h_control_device_filename, obj, "c2h-device-file", true);
             this->fpga_address = fpga_address;
@@ -801,7 +813,7 @@ namespace beamedge
         uint32_t MaxSizeBytes() const
         {
             std::unique_lock<std::mutex> lock(this->mut); /* LOCK */
-            return this->max_capacity_kB * __KILOBYTES__;
+            return static_cast<uint32_t>(static_cast<uint64_t>(this->max_capacity_kB.load()) * __KILOBYTES__);
         }
 
         /** @brief Bind FPGA file manager. */

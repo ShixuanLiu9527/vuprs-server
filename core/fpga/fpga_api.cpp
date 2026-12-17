@@ -65,7 +65,8 @@ bool beamedge::FPGA_API__CBUF__ReadCircularBuffer(beamedge::FPGAController *cont
     double voltageScale = controller->dev__adc_controller.VoltageRangeRadius();
     /* STEP 3: Read circular buffer */
     uint32_t signal_points = controller->dev__circular_buffer.SignalPoints();
-    operate_status &= controller->mem___circular_buffer_bram.ReadMemory(&buffer, 0, signal_points * ADC_FRAME_WORD_SIZE * sizeof(uint32_t));
+    const uint64_t transfer_bytes = static_cast<uint64_t>(signal_points) * ADC_FRAME_WORD_SIZE * sizeof(uint32_t);
+    operate_status &= controller->mem___circular_buffer_bram.ReadMemory(&buffer, 0, transfer_bytes);
     /* STEP 4: Read current BRAM pointer & convert */
     operate_status &= controller->dev__circular_buffer.ReadSingleRegister(beamedge::Circular_Buffer__Registers::CBUF_CBP, &CBF);
     uint32_t point_pos = std::max(0, FPGA_CBF_TO_DATA_POSITION(CBF)); /* rotate points = (CBF + 4) / 40 - 1 */

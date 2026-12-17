@@ -55,7 +55,7 @@
 #define MAX_SCANNING_POINTS_IN_HALF 10000   /* Upper bound to avoid unreasonable scan grid memory/time */
 #define MIN_SCANNING_ALTITUDE_DEG 10.0      /* Exclusive lower bound of scanning altitude (deg) */
 #define DEFAULT_SCANNING_ALTITUDE_MIN 15.0  /* Minium altitude angle for scanning */
-#define SCAN_MAX_RATE_HZ 20                 /* Max scan update rate (snapshot capture + power map), Hz */
+#define SCAN_MAX_RATE_HZ 30                 /* Max scan update rate (snapshot capture + power map), Hz */
 #define INFERENCE_MAX_RATE_HZ 10            /* Max inference trigger rate, Hz */
 /**
  * @}
@@ -66,7 +66,7 @@
  * @{
  */
 #define DEFAULT_COVARIANCE_SNAP_WINDOW_SIZE 30.0 /* Equivalent snapshot window size of covariance matrix EMA */
-#define DEFAULT_ADJACENT_FREQ_AVERAGE_INDEX 0.8   /* Adjacent frequency average index of covariance estimation */
+#define DEFAULT_ADJACENT_FREQ_AVERAGE_INDEX 0.8  /* Adjacent frequency average index of covariance estimation */
 /**
  * @}
  */

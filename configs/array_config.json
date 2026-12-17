@@ -5,10 +5,14 @@
             "position-x": "unit: m",
             "position-y": "unit: m",
             "position-z": "unit: m",
-            "adc-channel": "A1, ..., A8, B1, ..., B8"
+            "adc-channel": "A1, ..., A8, B1, ..., B8",
+            "scan-taper-type": "none or chebyshev",
+            "scan-taper-sidelobe-level-db": "unit: dB, Chebyshev amplitude taper sidelobe attenuation"
         },
         "info": {
-            "max-element-position-error-radius": "0.005"
+            "max-element-position-error-radius": "0.005",
+            "scan-taper-type": "chebyshev",
+            "scan-taper-sidelobe-level-db": "30"
         },
         "array": [
             {

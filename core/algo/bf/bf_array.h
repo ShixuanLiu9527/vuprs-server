@@ -79,6 +79,11 @@ namespace beamedge
     protected:
         aligned_vector<BeamFormingElement> element_array;
         double max_element_position_error = 0.0; /* all elements share the same position error radius, unit: m */
+        std::string scan_taper_type = "none";  /* Scan amplitude taper type: none or chebyshev */
+        double scan_taper_sidelobe_db = 30.0;  /* Chebyshev target sidelobe attenuation, dB */
+        Eigen::VectorXd scan_taper_weights;       /* Normalized scan amplitude weights, sum = 1, ADC channel order */
+
+        void RebuildScanTaperWeights();
 
     public:
         BeamFormingArrayBase() = default;
@@ -100,6 +105,9 @@ namespace beamedge
         BeamFormingElement &operator[](size_t idx) { return this->element_array[idx]; }
         const BeamFormingElement &operator[](size_t idx) const { return this->element_array[idx]; }
         size_t size() const { return this->element_array.size(); }
+
+        /** @brief Normalized scan amplitude taper weights (sum = 1), in ADC channel order. */
+        const Eigen::VectorXd &ScanTaperWeights() const { return this->scan_taper_weights; }
 
         /**
          * @brief Calculate the real time delay matrix for arbitrary target directions.
