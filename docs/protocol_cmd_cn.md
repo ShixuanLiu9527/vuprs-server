@@ -225,6 +225,7 @@
 | `inference_frame_time_ms` | 推理帧时长 ms |
 | `inference_enabled` | `"0"` 或 `"1"` |
 | `max_scan_points` | `enable_scan` 接受的 `points` 上限 (`10000`) |
+| `min_scan_alt_deg` | 最低扫描仰角 (度) (`1.0`) |
 | `max_wave_velocity` | 最大声速 m/s (`100000.0`) |
 
 错误: 正常情况下无.
@@ -380,12 +381,12 @@
 | 参数 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `points` | string | 是 | 扫描网格半计数, 整数, `[1, 10000]` |
-| `alt_min` | string | 是 | 最低仰角 (度), 严格 `> 10.0` 且 `<= 90.0` |
+| `alt_min` | string | 是 | 最低仰角 (度), 范围 `[1.0, 90.0]` |
 | `algorithm` | string | 否 | `"mvdr_dl"` (默认) 或 `"cbf"` |
 
 响应 `params`: 无.
 
-使用当前 `wave_velocity` 更新扫描网格和算法选项, 并开启 `SCAN_DATA` 推送. MVDR-DL 在求解失败时逐频点回退均匀 CBF. CBF 扫描模式使用 `change_scan_taper` 选择的扫描加权. 扫描帧推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (30 Hz). 错误: `3` 参数非法; `6` 扫描选项设置失败.
+使用当前 `wave_velocity` 更新扫描网格和算法选项, 并开启 `SCAN_DATA` 推送. MVDR-DL 在求解失败时逐频点回退均匀 CBF. CBF 扫描模式使用 `change_scan_taper` 选择的扫描加权. 扫描帧推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (40 Hz). 错误: `3` 参数非法; `6` 扫描选项设置失败.
 
 ##### `disable_scan`
 
@@ -575,7 +576,7 @@ power_dB = min_power_mdb / 1000
 ```
 
 - 帧头 `sequence` 每个扫描帧递增.
-- 仅在 `enable_scan` 开启扫描且存在控制客户端会话时推送; `disable_scan` 后停止. 推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (20 Hz).
+- 仅在 `enable_scan` 开启扫描且存在控制客户端会话时推送; `disable_scan` 后停止. 推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (40 Hz).
 
 ## 7. INFERENCE_DATA
 

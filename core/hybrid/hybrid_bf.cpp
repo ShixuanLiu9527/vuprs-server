@@ -267,8 +267,8 @@ bool beamedge::HybridBeamformer::CheckScanningConfigValid(const ScanningConfig &
     retval &= config.points_in_hemisphere > 0 && config.points_in_hemisphere <= MAX_SCANNING_POINTS_IN_HALF;
     CHECK_AND_RETURN(retval, "points_in_hemisphere must be in [1, MAX_SCANNING_POINTS_IN_HALF]");
     retval &= std::isfinite(config.alt_min) &&
-              config.alt_min > MIN_SCANNING_ALTITUDE_DEG && config.alt_min <= 90.0;
-    CHECK_AND_RETURN(retval, "alt_min must be finite, > 10.0 deg and <= 90.0 deg");
+              config.alt_min >= MIN_SCANNING_ALTITUDE_DEG && config.alt_min <= 90.0;
+    CHECK_AND_RETURN(retval, "alt_min must be finite, >= 1.0 deg and <= 90.0 deg");
     retval &= (config.taper_type == ScanTaperType::NONE || config.taper_type == ScanTaperType::CHEBYSHEV);
     CHECK_AND_RETURN(retval, "invalid scan taper type");
     retval &= std::isfinite(config.taper_sidelobe_db) &&

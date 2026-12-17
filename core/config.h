@@ -39,6 +39,7 @@
  * @defgroup Physical parameters.
  */
 #define DEFAULT_WAVE_VELOCITY 346.0        /* Wave velocity of the sound */
+#define DEFAULT_SAMPLING_FREQUENCY 60000.0 /* Default sampling frequency (Hz) */
 #define MIN_SAMPLING_FREQUENCY 10.0        /* Minimum supported sampling frequency (Hz) */
 #define MIN_BEAMFORMER_FREQUENCY 10.0      /* Minimum lower/upper band edge (Hz) */
 #define MIN_COVARIANCE_SNAPSHOT_WINDOW 1.0 /* Minimum covariance EMA snapshot window */
@@ -53,9 +54,9 @@
  */
 #define DEFAULT_SCANNING_POINTS_IN_HALF 100 /* Number of Fibonacci points in the scanning hemisphere */
 #define MAX_SCANNING_POINTS_IN_HALF 10000   /* Upper bound to avoid unreasonable scan grid memory/time */
-#define MIN_SCANNING_ALTITUDE_DEG 10.0      /* Exclusive lower bound of scanning altitude (deg) */
+#define MIN_SCANNING_ALTITUDE_DEG 1.0       /* Inclusive lower bound of scanning altitude (deg) */
 #define DEFAULT_SCANNING_ALTITUDE_MIN 15.0  /* Minium altitude angle for scanning */
-#define SCAN_MAX_RATE_HZ 30                 /* Max scan update rate (snapshot capture + power map), Hz */
+#define SCAN_MAX_RATE_HZ 40                 /* Max scan update rate (snapshot capture + power map), Hz */
 #define INFERENCE_MAX_RATE_HZ 10            /* Max inference trigger rate, Hz */
 /**
  * @}

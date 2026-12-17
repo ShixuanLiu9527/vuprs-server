@@ -221,6 +221,7 @@ namespace
             CHECK(response["params"]["protocol_version"].get<std::string>() == "1");
             CHECK(response["params"]["limits"]["fft_points"].get<std::string>() == "512");
             CHECK(response["params"]["limits"]["max_scan_points"].get<std::string>() == "10000");
+            CHECK(response["params"]["limits"]["min_scan_alt_deg"].get<std::string>() == "1.000000");
         }
 
         send_request(99, R"({"cmd":"ping","params":{}})");
@@ -254,12 +255,12 @@ namespace
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         CHECK(server.Publisher()->HasSession());
 
-        send_request(4, R"({"cmd":"enable_scan","params":{"points":"100","alt_min":"10.0"}})");
+        send_request(4, R"({"cmd":"enable_scan","params":{"points":"100","alt_min":"0.5"}})");
         CHECK(read_one(&header, &payload));
         CHECK(header.request_id == 4);
         CHECK(!nlohmann::json::parse(std::string(payload.begin(), payload.end()))["ok"].get<bool>());
 
-        send_request(5, R"({"cmd":"enable_scan","params":{"points":"100","alt_min":"15.0"}})");
+        send_request(5, R"({"cmd":"enable_scan","params":{"points":"100","alt_min":"1.0"}})");
         CHECK(read_one(&header, &payload));
         CHECK(header.request_id == 5);
         CHECK(nlohmann::json::parse(std::string(payload.begin(), payload.end()))["ok"].get<bool>());
