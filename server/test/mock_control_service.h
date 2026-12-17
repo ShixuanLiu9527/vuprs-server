@@ -173,6 +173,36 @@ namespace beamedge
                     result.params["covariance_average_index"] = std::to_string(this->covariance_average_index_.load());
                     return result;
                 }
+                if (cmd == "change_scan_taper")
+                {
+                    if (!params.contains("taper") || !params["taper"].is_string())
+                        return Err(ControlError::INVALID_PARAMS, "missing taper");
+                    const std::string taper = params["taper"].get<std::string>();
+                    if (taper != "none" && taper != "chebyshev")
+                        return Err(ControlError::INVALID_PARAMS, "invalid scan taper");
+                    double sidelobe_level_db = 30.0;
+                    {
+                        std::lock_guard<std::mutex> lock(this->mut_);
+                        sidelobe_level_db = this->scan_taper_sidelobe_db_;
+                    }
+                    if (params.contains("sidelobe_level_db"))
+                    {
+                        if (!params["sidelobe_level_db"].is_string())
+                            return Err(ControlError::INVALID_PARAMS, "invalid sidelobe_level_db");
+                        sidelobe_level_db = ParseDouble(params["sidelobe_level_db"].get<std::string>());
+                    }
+                    if (!std::isfinite(sidelobe_level_db) || sidelobe_level_db < 10.0 || sidelobe_level_db > 80.0)
+                        return Err(ControlError::INVALID_PARAMS, "sidelobe_level_db out of range (valid: [10, 80] dB)");
+                    {
+                        std::lock_guard<std::mutex> lock(this->mut_);
+                        this->scan_taper_ = taper;
+                        this->scan_taper_sidelobe_db_ = sidelobe_level_db;
+                    }
+                    ControlResult result = Ok();
+                    result.params["taper"] = taper;
+                    result.params["sidelobe_level_db"] = std::to_string(sidelobe_level_db);
+                    return result;
+                }
                 if (cmd == "enable_scan")
                 {
                     if (!params.contains("points") || !params.contains("alt_min") ||
@@ -221,6 +251,8 @@ namespace beamedge
                     {
                         std::lock_guard<std::mutex> lock(this->mut_);
                         result.params["beamformer"] = this->beamformer_;
+                        result.params["scan_taper"] = this->scan_taper_;
+                        result.params["scan_taper_sidelobe_level_db"] = std::to_string(this->scan_taper_sidelobe_db_);
                     }
                     result.params["fs"] = std::to_string(this->fs_.load());
                     result.params["scan_enabled"] = this->scan_enabled_.load() ? "1" : "0";
@@ -334,6 +366,8 @@ namespace beamedge
             std::atomic<double> covariance_average_index_{0.8};
             std::mutex mut_;
             std::string beamformer_ = "mvdr";
+            std::string scan_taper_ = "chebyshev";
+            double scan_taper_sidelobe_db_ = 30.0;
         };
     }
 }

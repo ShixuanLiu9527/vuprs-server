@@ -264,6 +264,16 @@ namespace
         CHECK(header.request_id == 5);
         CHECK(nlohmann::json::parse(std::string(payload.begin(), payload.end()))["ok"].get<bool>());
 
+        send_request(60, R"({"cmd":"change_scan_taper","params":{"taper":"chebyshev","sidelobe_level_db":"35"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 60);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["params"]["taper"].get<std::string>() == "chebyshev");
+            CHECK(std::stod(response["params"]["sidelobe_level_db"].get<std::string>()) == 35.0);
+        }
+
         beamedge::net::BfDataHeader bf;
         bf.sample_rate_millihz = 10000000;
         bf.sample_count = 4;

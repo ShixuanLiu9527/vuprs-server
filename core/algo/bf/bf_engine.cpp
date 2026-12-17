@@ -114,6 +114,8 @@ void beamedge::BeamFormingEngine::ResetAll()
     this->adjacent_freq_average_index = DEFAULT_ADJACENT_FREQ_AVERAGE_INDEX;
     this->scan_cache_valid = false;
     this->scan_cache_use_mvdr_dl = false;
+    this->scan_cache_taper_type = DEFAULT_SCAN_TAPER_TYPE;
+    this->scan_cache_taper_sidelobe_db = DEFAULT_SCAN_TAPER_SIDELOBE_DB;
     this->ResetCovarianceMatrices();
     this->UpdateParameters();
 }
@@ -464,6 +466,8 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
                                                        const std::vector<double> &az,
                                                        double wave_velocity,
                                                        bool use_mvdr_dl,
+                                                       ScanTaperType taper_type,
+                                                       double taper_sidelobe_db,
                                                        bool need_regenerate,
                                                        bool log,
                                                        const ScanCovarianceSnapshot &snapshot)
@@ -492,6 +496,8 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
          * The cache is filled here (before tasks are enqueued) and only read inside tasks. */
         bool cache_valid = this->scan_cache_valid &&
                            this->scan_cache_use_mvdr_dl == use_mvdr_dl &&
+                           this->scan_cache_taper_type == taper_type &&
+                           this->scan_cache_taper_sidelobe_db == taper_sidelobe_db &&
                            this->scan_cache_fs == snapshot.fs &&
                            this->scan_cache_wave_velocity == wave_velocity &&
                            this->scan_cache_alt == alt &&
@@ -504,7 +510,10 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             Eigen::VectorXd scan_taper;
             if (!use_mvdr_dl)
             {
-                scan_taper = this->array.ScanTaperWeights();
+                std::vector<Eigen::Vector3d> positions(static_cast<size_t>(M));
+                for (int m = 0; m < M; ++m)
+                    positions[static_cast<size_t>(m)] = this->array[static_cast<size_t>(m)].position_vector;
+                scan_taper = beamedge::BuildScanTaperWeights(positions, taper_type, taper_sidelobe_db);
                 PARAM_CHECK(static_cast<int>(scan_taper.size()) == M && scan_taper.allFinite() &&
                                 (scan_taper.array() >= 0.0).all() && scan_taper.sum() > 0.0,
                             "bf", " Invalid scan taper weights.");
@@ -527,6 +536,8 @@ bool beamedge::BeamFormingEngine::ScanForPositionPower(std::vector<double> *res,
             /* Update cache key */
             this->scan_cache_valid = true;
             this->scan_cache_use_mvdr_dl = use_mvdr_dl;
+            this->scan_cache_taper_type = taper_type;
+            this->scan_cache_taper_sidelobe_db = taper_sidelobe_db;
             this->scan_cache_fs = snapshot.fs;
             this->scan_cache_wave_velocity = wave_velocity;
             this->scan_cache_alt = alt;

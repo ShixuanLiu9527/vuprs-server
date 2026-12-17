@@ -4,6 +4,7 @@
 #include "hybrid/hybrid_bf.h"
 #include "algo/bf/bf_engine.h"
 #include "algo/bf/bf_algo.h"
+#include "algo/bf/scan_taper.h"
 #include "algo/detector/fault_detector.h"
 #include "algo/utils/math_utils.h"
 #include "fpga/fpga_api.h"
@@ -35,6 +36,8 @@ beamedge::HybridBeamformer::HybridBeamformer()
         this->scan_alt_min = DEFAULT_SCANNING_ALTITUDE_MIN;
         this->scan_wave_velocity = DEFAULT_WAVE_VELOCITY;
         this->scan_use_mvdr_dl = true;
+        this->scan_taper_type = DEFAULT_SCAN_TAPER_TYPE;
+        this->scan_taper_sidelobe_db = DEFAULT_SCAN_TAPER_SIDELOBE_DB;
         beamedge::FibonacciGrid(this->scan_points_in_hemisphere,
                              this->scan_alt_min,
                              &this->scan_alt,
@@ -214,17 +217,27 @@ bool beamedge::HybridBeamformer::ScanOptions(const ScanningConfig &config, doubl
         std::lock_guard<std::mutex> lock(this->mut_scan_opt); /* LOCK */
         if (config.points_in_hemisphere != this->scan_points_in_hemisphere ||
             config.alt_min != this->scan_alt_min ||
-            config.use_mvdr_dl != this->scan_use_mvdr_dl ||
             wave_velocity != this->scan_wave_velocity)
         {
             this->scan_points_in_hemisphere = config.points_in_hemisphere;
             this->scan_alt_min = config.alt_min;
-            this->scan_use_mvdr_dl = config.use_mvdr_dl;
             beamedge::FibonacciGrid(this->scan_points_in_hemisphere,
                                  this->scan_alt_min,
                                  &this->scan_alt,
                                  &this->scan_az);
             this->scan_wave_velocity = wave_velocity;
+            changed = true;
+        }
+        if (config.use_mvdr_dl != this->scan_use_mvdr_dl)
+        {
+            this->scan_use_mvdr_dl = config.use_mvdr_dl;
+            changed = true;
+        }
+        if (config.taper_type != this->scan_taper_type ||
+            config.taper_sidelobe_db != this->scan_taper_sidelobe_db)
+        {
+            this->scan_taper_type = config.taper_type;
+            this->scan_taper_sidelobe_db = config.taper_sidelobe_db;
             changed = true;
         }
     }
@@ -256,6 +269,12 @@ bool beamedge::HybridBeamformer::CheckScanningConfigValid(const ScanningConfig &
     retval &= std::isfinite(config.alt_min) &&
               config.alt_min > MIN_SCANNING_ALTITUDE_DEG && config.alt_min <= 90.0;
     CHECK_AND_RETURN(retval, "alt_min must be finite, > 10.0 deg and <= 90.0 deg");
+    retval &= (config.taper_type == ScanTaperType::NONE || config.taper_type == ScanTaperType::CHEBYSHEV);
+    CHECK_AND_RETURN(retval, "invalid scan taper type");
+    retval &= std::isfinite(config.taper_sidelobe_db) &&
+              config.taper_sidelobe_db >= MIN_SCAN_TAPER_SIDELOBE_DB &&
+              config.taper_sidelobe_db <= MAX_SCAN_TAPER_SIDELOBE_DB;
+    CHECK_AND_RETURN(retval, "invalid scan taper sidelobe level (valid: [10, 80] dB)");
     return retval;
 }
 
@@ -604,6 +623,8 @@ void beamedge::HybridBeamformer::thread_scan()
     std::vector<double> alt, az, _scan_result;
     double wave_velocity = 0.0, power_range = 0.0, alt_min = 0.0;
     bool use_mvdr_dl = true;
+    ScanTaperType taper_type = DEFAULT_SCAN_TAPER_TYPE;
+    double taper_sidelobe_db = DEFAULT_SCAN_TAPER_SIDELOBE_DB;
     int points_in_hemisphere = 0;
     size_t points_count = 0;
     uint16_t normalized_power = 0;
@@ -637,6 +658,8 @@ void beamedge::HybridBeamformer::thread_scan()
             az = this->scan_az;
             wave_velocity = this->scan_wave_velocity;
             use_mvdr_dl = this->scan_use_mvdr_dl;
+            taper_type = this->scan_taper_type;
+            taper_sidelobe_db = this->scan_taper_sidelobe_db;
             points_in_hemisphere = this->scan_points_in_hemisphere;
             alt_min = this->scan_alt_min;
             this->scan_options_initialized.store(true);
@@ -665,6 +688,8 @@ void beamedge::HybridBeamformer::thread_scan()
                                                               az,
                                                               wave_velocity,
                                                               use_mvdr_dl,
+                                                              taper_type,
+                                                              taper_sidelobe_db,
                                                               regenerate,
                                                               true,
                                                               *cov_snapshot);

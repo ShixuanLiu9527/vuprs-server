@@ -9,6 +9,7 @@
 #include "algo/bf/bf_algo.h"
 #include "algo/bf/bf_array.h"
 #include "algo/bf/fir.h"
+#include "algo/bf/scan_taper.h"
 #include "logger/check.h"
 #include "logger/log_manager.h"
 #include "misc/string_parse.h"
@@ -935,6 +936,54 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
             return Error(ControlError::NOT_READY, "beamformer change failed");
         return Ok();
     }
+    if (cmd == "change_scan_taper")
+    {
+        if (!params.contains("taper") || !params["taper"].is_string())
+            return Error(ControlError::INVALID_PARAMS, "missing taper");
+        beamedge::ScanTaperType taper_type;
+        if (!beamedge::ParseScanTaperType(params["taper"].get<std::string>(), &taper_type))
+            return Error(ControlError::INVALID_PARAMS, "invalid scan taper (valid: none, chebyshev)");
+        ScanningConfig scan_config;
+        {
+            std::lock_guard<std::mutex> lock(this->mut_scan_config_); /* LOCK */
+            scan_config = this->scan_config_;
+        }
+        if (params.contains("sidelobe_level_db"))
+        {
+            double sidelobe_level_db = 0.0;
+            bool parsed = false;
+            if (params["sidelobe_level_db"].is_string())
+                parsed = GetDouble(params, "sidelobe_level_db", &sidelobe_level_db);
+            else if (params["sidelobe_level_db"].is_number())
+            {
+                sidelobe_level_db = params["sidelobe_level_db"].get<double>();
+                parsed = std::isfinite(sidelobe_level_db);
+            }
+            if (!parsed)
+                return Error(ControlError::INVALID_PARAMS, "invalid sidelobe_level_db");
+            scan_config.taper_sidelobe_db = sidelobe_level_db;
+        }
+        scan_config.taper_type = taper_type;
+        HybridBeamformerConfig config;
+        {
+            std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
+            config = this->bf_config_;
+        }
+        std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+        std::string info;
+        if (!this->beamformer_.CheckScanningConfigValid(scan_config, &info))
+            return Error(ControlError::INVALID_PARAMS, info);
+        if (!this->beamformer_.ScanOptions(scan_config, config.bf_wave_velocity))
+            return Error(ControlError::INTERNAL, "scan options failed");
+        {
+            std::lock_guard<std::mutex> lock_scan(this->mut_scan_config_); /* LOCK */
+            this->scan_config_ = scan_config;
+        }
+        auto result = Ok();
+        result.params["taper"] = beamedge::ScanTaperTypeName(scan_config.taper_type);
+        result.params["sidelobe_level_db"] = std::to_string(scan_config.taper_sidelobe_db);
+        return result;
+    }
     if (cmd == "redirect")
     {
         double alt = 0.0, az = 0.0;
@@ -1140,6 +1189,8 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
             result.params["scan_points"] = std::to_string(this->scan_config_.points_in_hemisphere);
             result.params["scan_alt_min"] = std::to_string(this->scan_config_.alt_min);
             result.params["scan_algorithm"] = this->scan_config_.use_mvdr_dl ? "mvdr_dl" : "cbf";
+            result.params["scan_taper"] = beamedge::ScanTaperTypeName(this->scan_config_.taper_type);
+            result.params["scan_taper_sidelobe_level_db"] = std::to_string(this->scan_config_.taper_sidelobe_db);
         }
         result.params["scan_enabled"] = this->beamformer_.ScanSwitch() ? "1" : "0";
         result.params["inference_ready"] = this->beamformer_.InferenceReady() ? "1" : "0";

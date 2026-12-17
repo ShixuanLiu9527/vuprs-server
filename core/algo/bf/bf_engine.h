@@ -5,6 +5,7 @@
 #include <mutex>
 #include "algo/bf/bf_array.h"
 #include "algo/bf/fir.h"
+#include "algo/bf/scan_taper.h"
 #include "misc/mt.h"
 
 namespace beamedge
@@ -57,6 +58,8 @@ namespace beamedge
         aligned_vector<Eigen::MatrixXcd> scan_weight_cache;      /* Size: numScans x numBands(in-band), scan weight W{f, s}; CBF: tapered and normalized (sum = 1); MVDR-DL: raw steering exp(-j * 2 * pi * f * T), controlled by mut_scan */
         bool scan_cache_valid;                                   /* Scan weight cache valid flag, controlled by mut_scan */
         bool scan_cache_use_mvdr_dl;                             /* Cache key: whether scan weight cache uses raw MVDR-DL steering, controlled by mut_scan */
+        ScanTaperType scan_cache_taper_type;                     /* Cache key: CBF scan taper type, controlled by mut_scan */
+        double scan_cache_taper_sidelobe_db;                     /* Cache key: CBF scan taper sidelobe level, controlled by mut_scan */
         double scan_cache_fs;                                    /* Cache key: sampling frequency, controlled by mut_scan */
         double scan_cache_wave_velocity;                         /* Cache key: wave velocity, controlled by mut_scan */
         std::vector<double> scan_cache_alt;                      /* Cache key: altitude list, controlled by mut_scan */
@@ -294,6 +297,8 @@ namespace beamedge
          * @param az azimuth list (degree).
          * @param wave_velocity wave velocity (m/s).
          * @param use_mvdr_dl true: MVDR with diagonal loading; false: CBF.
+         * @param taper_type CBF scan amplitude taper type (ignored by MVDR-DL).
+         * @param taper_sidelobe_db Chebyshev taper target sidelobe attenuation, dB.
          * @param need_regenerate true: regenerate scan weights, false: do not regenerate scan weights.
          * @param log true: log, false: do not log.
          * @param snapshot covariance snapshot captured by SnapshotScanCovariance().
@@ -308,6 +313,8 @@ namespace beamedge
                                   const std::vector<double> &az,
                                   double wave_velocity,
                                   bool use_mvdr_dl,
+                                  ScanTaperType taper_type,
+                                  double taper_sidelobe_db,
                                   bool need_regenerate,
                                   bool log,
                                   const ScanCovarianceSnapshot &snapshot);
