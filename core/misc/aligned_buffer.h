@@ -173,7 +173,7 @@ namespace beamedge
         template <typename T>
         std::vector<T> to_vector(uint64_t element_counts) const
         {
-            if (element_counts * sizeof(T) > this->byte_size)
+            if (element_counts > this->byte_size / sizeof(T))
             {
                 throw std::out_of_range("in [AlignedBuffer::to_vector] Requested size exceeds buffer capacity");
             }

@@ -68,7 +68,7 @@
                 "CBUF_RS": "0x08",
                 "CBUF_CBP": "0x0c"
             },
-            "signal-points": "512"
+            "signal-points": "1024"
         },
         "fir_bank": {
             "control-bus": "axi-lite",
@@ -138,7 +138,7 @@
             "fpga-address": "0x20030000",
             "h2c-device-file": "/dev/xdma0_h2c_0",
             "c2h-device-file": "/dev/xdma0_c2h_0",
-            "memory-capacity-kilobytes": "32"
+            "memory-capacity-kilobytes": "64"
         }
     },
     "xdma-driver": {

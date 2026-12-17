@@ -215,7 +215,7 @@
 | `max_fs` | ADC 控制器支持的最大采样率 |
 | `min_frequency` | 最小波束形成频带边界 Hz (`10.0`) |
 | `max_frequency` | 最大波束形成频带边界 Hz (`max_fs / 2`) |
-| `fft_points` | 循环缓冲/FFT 点数 (默认配置 `512`) |
+| `fft_points` | 循环缓冲/FFT 点数 (默认配置 `1024`) |
 | `dma_buffer_points` | 当前配置的 DMA 缓冲采样点数 |
 | `dma_buffer_count` | 当前配置的 DMA 缓冲个数 |
 | `fir_length` | 当前配置的 FIR 滤波器长度 |

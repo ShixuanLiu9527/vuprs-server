@@ -215,7 +215,7 @@ Response `params`:
 | `max_fs` | maximum sampling frequency supported by the ADC controller |
 | `min_frequency` | minimum beamforming band edge in Hz (`10.0`) |
 | `max_frequency` | maximum beamforming band edge in Hz (`max_fs / 2`) |
-| `fft_points` | circular buffer / FFT point count (`512` in the default config) |
+| `fft_points` | circular buffer / FFT point count (`1024` in the default config) |
 | `dma_buffer_points` | configured DMA buffer size in samples |
 | `dma_buffer_count` | configured DMA buffer count |
 | `fir_length` | current configured FIR filter length |

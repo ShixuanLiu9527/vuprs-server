@@ -288,12 +288,18 @@ bool beamedge::HybridBeamformer::CheckConfigValid(const beamedge::HybridBeamform
               (config.bf_cov_snapshots_window_size >= MIN_COVARIANCE_SNAPSHOT_WINDOW);
     retval &= std::isfinite(config.bf_cov_freq_average_index) && (config.bf_cov_freq_average_index >= 0.0 && config.bf_cov_freq_average_index < 1.0);
     CHECK_AND_RETURN(retval, "bf_cov out of range (window_size >= 1, freq_average_index in [0,1))");
-    /* DMA buffers: non-zero size, aligned, and the total size must fit in DDR (use uint64 to avoid overflow) */
+    /* DMA buffers: non-zero size, aligned, and each buffer / total size / descriptor chain must fit in hardware */
     retval &= (config.dma__buffer_count > 0 && config.dma__buffer_points > 0);
-    uint64_t total_ddr_capacity = static_cast<uint64_t>(config.dma__buffer_count) *
-                                  static_cast<uint64_t>(config.dma__buffer_points) * sizeof(uint32_t);
-    retval &= (total_ddr_capacity <= static_cast<uint64_t>(this->controller->mem__ddr.MaxSizeBytes()));
-    CHECK_AND_RETURN(retval, "dma buffer size/count invalid or total exceeds DDR capacity");
+    const uint64_t buffer_bytes = static_cast<uint64_t>(config.dma__buffer_points) * sizeof(uint32_t);
+    const uint64_t ddr_capacity = static_cast<uint64_t>(this->controller->mem__ddr.MaxSizeBytes());
+    const uint64_t sg_bram_capacity = static_cast<uint64_t>(this->controller->mem__sg_bram.MaxSizeBytes());
+    const uint64_t descriptor_bytes =
+        static_cast<uint64_t>(config.dma__buffer_count) * sizeof(beamedge::ScatterGatherDescriptor);
+    retval &= (buffer_bytes > 0 && buffer_bytes <= beamedge::DMA_MAX_BUFFER_LENGTH);
+    retval &= (buffer_bytes > 0 && buffer_bytes <= ddr_capacity &&
+               static_cast<uint64_t>(config.dma__buffer_count) <= ddr_capacity / buffer_bytes);
+    retval &= (descriptor_bytes <= sg_bram_capacity);
+    CHECK_AND_RETURN(retval, "dma buffer size/count invalid or exceeds DDR/SG BRAM capacity");
     /* Data queues */
     retval &= (config.queue__cbuf_queue_size > 0);
     CHECK_AND_RETURN(retval, "queue size must be > 0");
