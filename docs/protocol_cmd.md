@@ -225,6 +225,7 @@ Response `params`:
 | `inference_frame_time_ms` | inference frame time in milliseconds |
 | `inference_enabled` | `"0"` or `"1"` |
 | `max_scan_points` | maximum `points` accepted by `enable_scan` (`10000`) |
+| `min_scan_alt_deg` | minimum scan altitude in degrees (`1.0`) |
 | `max_wave_velocity` | maximum wave velocity in m/s (`100000.0`) |
 
 Errors: none normally.
@@ -380,12 +381,12 @@ Sets the CBF scan amplitude taper. `chebyshev` uses a Dolph-Chebyshev window map
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
 | `points` | string | yes | scan grid half-count, integer in `[1, 10000]` |
-| `alt_min` | string | yes | minimum altitude in degrees, strictly `> 10.0` and `<= 90.0` |
+| `alt_min` | string | yes | minimum altitude in degrees, in `[1.0, 90.0]` |
 | `algorithm` | string | no | `"mvdr_dl"` (default) or `"cbf"` |
 
 Response `params`: none.
 
-Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode uses the taper selected by `change_scan_taper`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (30 Hz). Errors: `3` invalid parameters; `6` scan options failed.
+Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode uses the taper selected by `change_scan_taper`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (40 Hz). Errors: `3` invalid parameters; `6` scan options failed.
 
 ##### `disable_scan`
 
@@ -575,7 +576,7 @@ power_dB = min_power_mdb / 1000
 ```
 
 - Frame header `sequence` increments for each scan frame.
-- Frames are pushed while scan is enabled by `enable_scan` and a control client session is attached; `disable_scan` stops the push. The push rate is limited to at most `SCAN_MAX_RATE_HZ` (20 Hz).
+- Frames are pushed while scan is enabled by `enable_scan` and a control client session is attached; `disable_scan` stops the push. The push rate is limited to at most `SCAN_MAX_RATE_HZ` (40 Hz).
 
 ## 7. INFERENCE_DATA
 

@@ -6,7 +6,7 @@
 
 void beamedge::HybridBeamformerConfig::SetDefault()
 {
-    this->fs = 50000.0;                        /* sampling frequency (unit: Hz) */
+    this->fs = DEFAULT_SAMPLING_FREQUENCY;     /* sampling frequency (unit: Hz) */
     this->bf_target__alt = 90.0;               /* altitude (unit: degree) beam former pointing target */
     this->bf_target__az = 0.0;                 /* azimuth (unit: degree) beam former pointing target */
     this->bf_wave_velocity = 346.0;            /* wave velocity of sound */

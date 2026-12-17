@@ -43,6 +43,7 @@ namespace beamedge
                         {"inference_frame_time_ms", "15.0"},
                         {"inference_enabled", "0"},
                         {"max_scan_points", "10000"},
+                        {"min_scan_alt_deg", "1.000000"},
                         {"max_wave_velocity", "100000.0"}});
                     return result;
                 }
@@ -218,8 +219,8 @@ namespace beamedge
                     {
                         return Err(ControlError::INVALID_PARAMS, "invalid points");
                     }
-                    if (points <= 0 || points > 10000 || !std::isfinite(alt_min) || alt_min <= 10.0 || alt_min > 90.0)
-                        return Err(ControlError::INVALID_PARAMS, "scan parameters out of range (alt_min must be > 10 deg)");
+                    if (points <= 0 || points > 10000 || !std::isfinite(alt_min) || alt_min < 1.0 || alt_min > 90.0)
+                        return Err(ControlError::INVALID_PARAMS, "scan parameters out of range (alt_min must be in [1, 90] deg)");
                     bool use_mvdr_dl = true;
                     if (params.contains("algorithm"))
                     {
@@ -358,7 +359,7 @@ namespace beamedge
             std::atomic<int> scan_points_{100};
             std::atomic<double> scan_alt_min_{15.0};
             std::atomic<bool> scan_use_mvdr_dl_{true};
-            std::atomic<double> fs_{50000.0};
+            std::atomic<double> fs_{60000.0};
             std::atomic<double> wave_velocity_{346.0};
             std::atomic<double> freq_lo_{500.0};
             std::atomic<double> freq_hi_{3000.0};

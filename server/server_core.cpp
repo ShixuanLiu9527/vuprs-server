@@ -869,6 +869,7 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         limits["inference_frame_time_ms"] = std::to_string(this->beamformer_.InferenceFrameTimeMs());
         limits["inference_enabled"] = this->beamformer_.InferenceReady() ? "1" : "0";
         limits["max_scan_points"] = std::to_string(MAX_SCANNING_POINTS_IN_HALF);
+        limits["min_scan_alt_deg"] = std::to_string(MIN_SCANNING_ALTITUDE_DEG);
         limits["max_wave_velocity"] = std::to_string(MAX_WAVE_VELOCITY);
         result.params["limits"] = limits;
         return result;
@@ -1121,8 +1122,8 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         double alt_min = 0.0;
         if (!GetInt(params, "points", &points) || !GetDouble(params, "alt_min", &alt_min) ||
             points <= 0 || points > MAX_SCANNING_POINTS_IN_HALF ||
-            alt_min <= MIN_SCANNING_ALTITUDE_DEG || alt_min > 90.0)
-            return Error(ControlError::INVALID_PARAMS, "invalid scan parameters (alt_min must be > 10 deg)");
+            alt_min < MIN_SCANNING_ALTITUDE_DEG || alt_min > 90.0)
+            return Error(ControlError::INVALID_PARAMS, "invalid scan parameters (alt_min must be in [1, 90] deg)");
         bool use_mvdr_dl = true;
         if (params.contains("algorithm"))
         {

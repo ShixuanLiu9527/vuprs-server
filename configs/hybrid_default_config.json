@@ -1,6 +1,6 @@
 {
     "fs": {
-        "value": "50000.0",
+        "value": "60000.0",
         "unit": "Hz",
         "description": "sampling frequency"
     },
