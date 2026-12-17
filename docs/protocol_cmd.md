@@ -153,6 +153,7 @@ Active server update:
 | `stop` | `{}` | stop the beamformer and reset hardware |
 | `reset` | `{}` | stop and restart with the current configuration |
 | `change_beamformer` | `{"beamformer":"mvdr"}` | switch algorithm: `mvdr`, `cbf`, `dcrcb`, `no_bf` |
+| `change_scan_taper` | `{"taper":"chebyshev","sidelobe_level_db":"30"}` | select CBF scan amplitude taper: `none`, `chebyshev` |
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | change pointing direction |
 | `validate_config` | partial algorithm parameters | validate candidate algorithm parameters without applying |
 | `change_algorithm_parameters` | partial algorithm parameters | validate, apply and restart with new parameters |
@@ -242,6 +243,8 @@ Response `params`:
 | `scan_points` | configured scan grid `points` |
 | `scan_alt_min` | configured scan minimum altitude in degrees |
 | `scan_algorithm` | `"mvdr_dl"` or `"cbf"` |
+| `scan_taper` | CBF scan amplitude taper type: `"none"` or `"chebyshev"` |
+| `scan_taper_sidelobe_level_db` | Chebyshev scan taper target sidelobe attenuation in dB |
 | `scan_enabled` | `"1"` when scan push is enabled, otherwise `"0"` |
 | `inference_ready` | `"1"` when inference is available, otherwise `"0"` |
 | `inference_tensor_length` | output tensor element count; `"0"` when unavailable |
@@ -356,6 +359,22 @@ Errors: none normally.
 
 #### 4.6.3 Scan Control Commands
 
+##### `change_scan_taper`
+
+| Parameter | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `taper` | string | yes | spatial amplitude taper for CBF scan mode: `none` (uniform) or `chebyshev` |
+| `sidelobe_level_db` | string | no | Chebyshev target sidelobe attenuation in dB, in `[10, 80]`; omitted keeps the current value |
+
+Response `params`:
+
+| Field | Description |
+| :--- | :--- |
+| `taper` | current taper type |
+| `sidelobe_level_db` | current Chebyshev sidelobe attenuation in dB |
+
+Sets the CBF scan amplitude taper. `chebyshev` uses a Dolph-Chebyshev window mapped by normalized element distance from the array center and normalized to sum to 1. The beamformer is not restarted; when scan is enabled, the new taper is used on the next scan update. MVDR-DL scan mode remains adaptive and does not use the fixed amplitude taper. Default: `chebyshev`, `30` dB. Errors: `3` invalid taper or sidelobe level; `6` scan options failed.
+
 ##### `enable_scan`
 
 | Parameter | Type | Required | Description |
@@ -366,7 +385,7 @@ Errors: none normally.
 
 Response `params`: none.
 
-Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode applies the scan taper configured in `configs/array_config.json`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (20 Hz). Errors: `3` invalid parameters; `6` scan options failed.
+Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode uses the taper selected by `change_scan_taper`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (30 Hz). Errors: `3` invalid parameters; `6` scan options failed.
 
 ##### `disable_scan`
 
@@ -788,7 +807,6 @@ The new model takes effect after the server restarts (`restart_required` is `"1"
 
 - `get_array_config` returns the current saved file content in `params.array_config` (same JSON schema as `configs/array_config.json`). It is allowed while a server update is active.
 - `set_array_config` accepts `params.array_config` with the full JSON object, validates the array geometry with the same `BeamFormingArray` rules used at startup, and atomically writes `configs/array_config.json`. The running beamformer is not restarted; the result contains `"effective":"next_start"`. See `configs/array_config.json` for the `beam_forming_array` schema.
-- `beam_forming_array.info` supports optional scan taper fields: `scan-taper-type` is `"none"` (default, uniform weights) or `"chebyshev"`, and `scan-taper-sidelobe-level-db` is the Chebyshev target sidelobe attenuation in dB (default `30`, valid range `[10, 80]`, used when `scan-taper-type` is `"chebyshev"`). For `"chebyshev"`, a Dolph-Chebyshev amplitude window is mapped by normalized element distance from the array center (center high, edge low) and normalized to sum to 1. The taper is used by CBF scan mode; MVDR-DL remains adaptive and does not apply the fixed amplitude taper.
 
 ### 13.2 FIR Configuration
 

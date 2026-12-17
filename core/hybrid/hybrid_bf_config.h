@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "config.h"
+#include "algo/bf/scan_taper.h"
 
 namespace beamedge
 {
@@ -90,6 +91,8 @@ namespace beamedge
         bool m_points_in_hemisphere;
         bool m_alt_min;
         bool m_use_mvdr_dl;
+        bool m_taper_type;
+        bool m_taper_sidelobe_db;
         ScanningConfigMask() { this->Reset(false); }
         void Reset(bool val = false);
     };
@@ -99,15 +102,21 @@ namespace beamedge
         int points_in_hemisphere;
         double alt_min;
         bool use_mvdr_dl;
+        ScanTaperType taper_type;
+        double taper_sidelobe_db;
         ScanningConfigMask mask;
         ScanningConfig() : points_in_hemisphere(DEFAULT_SCANNING_POINTS_IN_HALF),
                            alt_min(DEFAULT_SCANNING_ALTITUDE_MIN),
-                           use_mvdr_dl(true) {}
+                           use_mvdr_dl(true),
+                           taper_type(DEFAULT_SCAN_TAPER_TYPE),
+                           taper_sidelobe_db(DEFAULT_SCAN_TAPER_SIDELOBE_DB) {}
         void operator+=(const ScanningConfig &other)
         {
             this->points_in_hemisphere = other.mask.m_points_in_hemisphere ? other.points_in_hemisphere : this->points_in_hemisphere;
             this->alt_min = other.mask.m_alt_min ? other.alt_min : this->alt_min;
             this->use_mvdr_dl = other.mask.m_use_mvdr_dl ? other.use_mvdr_dl : this->use_mvdr_dl;
+            this->taper_type = other.mask.m_taper_type ? other.taper_type : this->taper_type;
+            this->taper_sidelobe_db = other.mask.m_taper_sidelobe_db ? other.taper_sidelobe_db : this->taper_sidelobe_db;
         }
         void ResetMask(bool val = false) { this->mask.Reset(val); }
     };
