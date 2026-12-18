@@ -29,6 +29,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SERVICE_TEMPLATE="${SCRIPT_DIR}/beamedge-server.service.template"
 
 if [ -z "${BEAMEDGE_DIR}" ]; then
     if [ -f "./server" ] && [ -f "./xdma.ko" ]; then
@@ -61,6 +62,10 @@ for dir in configs fftw3 rknpu2; do
         exit 1
     fi
 done
+if [ ! -f "${SERVICE_TEMPLATE}" ]; then
+    echo -e "${RED}Missing service unit template: ${SERVICE_TEMPLATE}${NC}"
+    exit 1
+fi
 
 if ! command -v systemctl >/dev/null 2>&1; then
     echo -e "${RED}systemctl not found; cannot install a systemd service.${NC}"
@@ -68,22 +73,19 @@ if ! command -v systemctl >/dev/null 2>&1; then
     exit 1
 fi
 
-cat > "${SERVICE_FILE}" <<EOF
-[Unit]
-Description=BeamEdge server
-After=network.target
-
-[Service]
-Type=simple
-User=root
-WorkingDirectory=${BEAMEDGE_DIR}
-ExecStart=/bin/bash "${BEAMEDGE_DIR}/scripts/runtime/run_server.sh"
-Restart=on-failure
-RestartSec=2
-
-[Install]
-WantedBy=multi-user.target
-EOF
+SERVICE_DIR="$(dirname "${SERVICE_FILE}")"
+TMP_SERVICE="$(mktemp "${SERVICE_DIR}/.beamedge-server.service.XXXXXX")" || {
+    echo -e "${RED}Cannot create temporary service unit in ${SERVICE_DIR}.${NC}"
+    exit 1
+}
+ESCAPED_DIR="$(printf '%s' "${BEAMEDGE_DIR}" | sed 's/[\\&|]/\\&/g')"
+if ! sed "s|@BEAMEDGE_DIR@|${ESCAPED_DIR}|g" "${SERVICE_TEMPLATE}" > "${TMP_SERVICE}" ||
+   ! chmod 0644 "${TMP_SERVICE}" ||
+   ! mv -f "${TMP_SERVICE}" "${SERVICE_FILE}"; then
+    rm -f "${TMP_SERVICE}"
+    echo -e "${RED}Failed to install ${SERVICE_FILE}.${NC}"
+    exit 1
+fi
 
 systemctl daemon-reload
 systemctl enable beamedge-server.service

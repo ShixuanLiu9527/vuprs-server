@@ -5,7 +5,9 @@
 # under beamedge/scripts/update/, the startup script
 # beamedge/scripts/runtime/run_server.sh, xdma.ko, fftw3/ and rknpu2/.
 # In --force mode it also replaces beamedge/configs/hardware/fpga_config.json.
-# Other configs, the model and the systemd service unit are not replaced.
+# In systemd mode, /etc/systemd/system/beamedge-server.service is atomically
+# refreshed when it differs from the rendered package template. Other configs,
+# the model and systemd drop-ins are not replaced.
 #
 # JSON parsing/writing, config comparison, version checks and SHA-256 are
 # implemented by the companion C++ helper beamedge-update-tool in this directory;
@@ -26,6 +28,7 @@ STATE_FILE="${BEAMEDGE_ROOT}/update_state.json"
 STAGING_ROOT="${BEAMEDGE_ROOT}/.update"
 PID_FILE="/run/beamedge.pid"
 SERVICE_NAME="beamedge-server"
+SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 ACTION=""
 PACKAGE=""
@@ -138,6 +141,39 @@ replace_dir()
     return 0
 }
 
+render_service_unit()
+{
+    local template="$1"
+    local out="$2"
+    local escaped_root
+    escaped_root="$(printf '%s' "${BEAMEDGE_ROOT}" | sed 's/[\\&|]/\\&/g')" || return 1
+    sed "s|@BEAMEDGE_DIR@|${escaped_root}|g" "${template}" > "${out}"
+}
+
+replace_service_unit()
+{
+    local src="$1"
+    local dir tmp
+    dir="$(dirname "${SERVICE_FILE}")"
+    tmp="$(mktemp "${dir}/.${SERVICE_NAME}.service.XXXXXX")" || return 1
+    if ! cp -f "${src}" "${tmp}" || ! chmod 0644 "${tmp}" || ! mv -f "${tmp}" "${SERVICE_FILE}"; then
+        rm -f "${tmp}"
+        return 1
+    fi
+    return 0
+}
+
+restore_service_unit()
+{
+    local backup="$1"
+    [ -f "${backup}" ] || return 0
+    replace_service_unit "${backup}" || return 1
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl daemon-reload >/dev/null 2>&1 || return 1
+    fi
+    return 0
+}
+
 verify_package()
 {
     local package="$1"
@@ -165,6 +201,7 @@ verify_package()
     grep -qx 'beamedge/scripts/update/apply_update.sh' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/apply_update.sh"; }
     grep -qx 'beamedge/scripts/update/beamedge-update-tool' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/beamedge-update-tool"; }
     grep -qx 'beamedge/scripts/runtime/run_server.sh' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/runtime/run_server.sh"; }
+    grep -qx 'beamedge/scripts/setup/beamedge-server.service.template' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/setup/beamedge-server.service.template"; }
     grep -qx 'beamedge/xdma.ko' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/xdma.ko"; }
     grep -Eq '^beamedge/fftw3/.' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/fftw3 files"; }
     grep -Eq '^beamedge/rknpu2/.' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/rknpu2 files"; }
@@ -327,6 +364,9 @@ rollback_server()
     if [ -d "${backup_dir}/rknpu2" ]; then
         replace_dir "${backup_dir}/rknpu2" "${BEAMEDGE_ROOT}/rknpu2" || true
     fi
+    if [ -f "${backup_dir}/${SERVICE_NAME}.service" ]; then
+        restore_service_unit "${backup_dir}/${SERVICE_NAME}.service" || true
+    fi
     start_server "${mode}" || true
 }
 
@@ -420,8 +460,9 @@ apply_update()
     work_dir="$(mktemp -d "${STAGING_ROOT}/apply.XXXXXX")" || die "cannot create temporary directory"
     local extract_files=(beamedge/server beamedge/version.json \
         beamedge/scripts/update/apply_update.sh beamedge/scripts/update/beamedge-update-tool \
-        beamedge/scripts/runtime/run_server.sh beamedge/xdma.ko \
-        beamedge/fftw3 beamedge/rknpu2)
+        beamedge/scripts/runtime/run_server.sh \
+        beamedge/scripts/setup/beamedge-server.service.template \
+        beamedge/xdma.ko beamedge/fftw3 beamedge/rknpu2)
     if [ "${FORCE}" -eq 1 ]; then
         extract_files+=(beamedge/configs/hardware/fpga_config.json)
     fi
@@ -432,6 +473,8 @@ apply_update()
     local update_script_src="${work_dir}/beamedge/scripts/update/apply_update.sh"
     local update_helper_src="${work_dir}/beamedge/scripts/update/beamedge-update-tool"
     local run_script_src="${work_dir}/beamedge/scripts/runtime/run_server.sh"
+    local service_template_src="${work_dir}/beamedge/scripts/setup/beamedge-server.service.template"
+    local desired_service_unit="${work_dir}/${SERVICE_NAME}.service"
     local xdma_src="${work_dir}/beamedge/xdma.ko"
     local fftw_dir_src="${work_dir}/beamedge/fftw3"
     local rknpu_dir_src="${work_dir}/beamedge/rknpu2"
@@ -440,6 +483,7 @@ apply_update()
     [ -f "${update_script_src}" ] || { rm -rf "${work_dir}"; die "package missing update script"; }
     [ -f "${update_helper_src}" ] || { rm -rf "${work_dir}"; die "package missing update helper"; }
     [ -f "${run_script_src}" ] || { rm -rf "${work_dir}"; die "package missing run_server.sh"; }
+    [ -f "${service_template_src}" ] || { rm -rf "${work_dir}"; die "package missing service unit template"; }
     [ -f "${xdma_src}" ] || { rm -rf "${work_dir}"; die "package missing xdma.ko"; }
     [ -d "${fftw_dir_src}" ] || { rm -rf "${work_dir}"; die "package missing fftw3"; }
     [ -d "${rknpu_dir_src}" ] || { rm -rf "${work_dir}"; die "package missing rknpu2"; }
@@ -453,6 +497,12 @@ apply_update()
        ! "${update_helper_src}" --help >/dev/null 2>&1; then
         rm -rf "${work_dir}"
         die "invalid update script/helper in package"
+    fi
+    if ! render_service_unit "${service_template_src}" "${desired_service_unit}" ||
+       [ ! -s "${desired_service_unit}" ] ||
+       grep -q '@BEAMEDGE_DIR@' "${desired_service_unit}"; then
+        rm -rf "${work_dir}"
+        die "invalid systemd service unit template in package"
     fi
     local target_json="${work_dir}/beamedge/version.json"
     TARGET_JSON="${target_json}"
@@ -491,6 +541,14 @@ apply_update()
         { rm -rf "${work_dir}"; die "cannot back up fftw3"; }
     cp -a "${BEAMEDGE_ROOT}/rknpu2" "${backup_dir}/rknpu2" || \
         { rm -rf "${work_dir}"; die "cannot back up rknpu2"; }
+    local service_unit_changed=0
+    if [ "${mode}" = "systemd" ] && [ -f "${SERVICE_FILE}" ]; then
+        if ! cmp -s "${desired_service_unit}" "${SERVICE_FILE}"; then
+            cp -p "${SERVICE_FILE}" "${backup_dir}/${SERVICE_NAME}.service" || \
+                { rm -rf "${work_dir}"; die "cannot back up systemd service unit"; }
+            service_unit_changed=1
+        fi
+    fi
     # Use the backed-up helper for the rest of this apply run.
     HELPER="${updater_backup_dir}/beamedge-update-tool"
 
@@ -560,6 +618,17 @@ apply_update()
         write_state "rolled_back" "failed to replace runtime files; rolled back" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace runtime files; rolled back"
+    fi
+    if [ "${service_unit_changed}" -eq 1 ]; then
+        log "updating systemd service unit"
+        if ! replace_service_unit "${desired_service_unit}" || \
+           ! systemctl daemon-reload >/dev/null 2>&1; then
+            rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
+            APPLY_FINALIZED=1
+            write_state "rolled_back" "failed to update systemd service unit; rolled back" "${target_json}"
+            rm -rf "${work_dir}"
+            die "failed to update systemd service unit; rolled back"
+        fi
     fi
 
     if [ "${FORCE}" -eq 1 ] && ! ensure_pcie_visible; then

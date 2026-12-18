@@ -91,7 +91,8 @@ beamedge/
     │   ├── setup_all.sh      # One-key setup: static IP + DHCP + boot services
     │   ├── net_config.sh     # Static IP configuration
     │   ├── setup_dhcp.sh     # dnsmasq DHCP configuration
-    │   └── install_server_service.sh # Server boot service installation
+    │   ├── install_server_service.sh # Server boot service installation
+    │   └── beamedge-server.service.template # systemd service unit template
     ├── debug/
     │   └── mount_xdma.sh     # XDMA driver mount (for debugging)
     └── update/
