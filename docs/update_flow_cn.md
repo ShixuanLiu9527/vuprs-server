@@ -78,8 +78,10 @@ bash ./scripts/update/apply_update.sh --verify \
    (优先取已安装 `version.json`, 缺失时从 `xdma.ko` 提取).
 5. **硬件配置兼容**: 只校验 `configs/hardware/fpga_config.json`. 板端文件与
    包内文件都通过 nlohmann/json 解析后按键值语义比较, 忽略空白, 换行, 缩进
-   格式和对象 key 顺序; 文件缺失, 非法或键值不一致会同时拒绝升级和降级.
-   其他配置文件属于软件侧配置, 不参与校验, 升级时也不会被替换.
+   格式和对象 key 顺序; 文件缺失, 非法或键值不一致会同时拒绝升级和降级,
+   除非 `update_prepare` 带 `force` 参数. force 模式下包内配置仍会校验为合法
+   JSON, 并在应用阶段安装. 其他配置文件属于软件侧配置, 不参与校验, 升级时
+   也不会被替换.
 
 校验失败时服务器写入 `state: "failed"` 和错误信息, 返回
 `UPDATE_RESULT {"ok":false,...}`. 客户端可调用 `update_cancel`, 或修复后重新
@@ -100,16 +102,21 @@ systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止;
    - **手动模式**: 通过 `/run/beamedge.pid` 或匹配 `server --server-config` 的
      进程启停, 并使用 `scripts/runtime/run_server.sh` (setsid/nohup) 重启,
      日志写入 `.update/server.log`.
-3. 只从包中解压 `beamedge/server` 和 `beamedge/version.json`, 并将当前文件备份到
-   `.update/backup/`.
+3. 从包中解压 `beamedge/server` 和 `beamedge/version.json`; force 模式还会解压
+   `beamedge/configs/hardware/fpga_config.json`. 将当前文件备份到 `.update/backup/`.
 4. 停止正在运行的服务器.
-5. 原子替换 `beamedge/server` 和 `beamedge/version.json` (先写到 `.update/` 下的
-   临时文件再 `mv`); 不修改其他文件.
-6. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且
+5. 原子替换 `beamedge/server` 和 `beamedge/version.json` (force 模式还包括
+   `configs/hardware/fpga_config.json`, 先写到 `.update/` 下的临时文件再 `mv`);
+   不修改其他文件.
+6. force 模式下如果未枚举到 Xilinx PCIe 设备, 启动服务器前尝试
+   `echo 1 > /sys/bus/pci/rescan`.
+7. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且
    `configs/server_config.json` 中的控制端口可以建立 TCP 连接.
-7. 成功后写入 `state: "success"`, 删除暂存的升级包和元数据, 清理临时文件.
-8. 健康检查失败 (或替换失败) 时恢复备份的 `server` 和 `version.json`, 重启
-   旧版本, 并写入 `state: "rolled_back"` (若旧版本也无法启动则为 `failed`).
+8. 成功后写入 `state: "success"`, 删除暂存的升级包和元数据, 清理临时文件.
+9. 健康检查失败 (或替换失败) 时, 普通模式恢复备份文件并重启旧版本, 写入
+   `state: "rolled_back"` (若旧版本也无法启动则为 `failed`). force 模式保留新文件;
+   如果 PCIe 仍无法枚举或健康检查失败, 写入 `state: "success"` 和重启提示, 并在
+   `beamedge-server.service` 已启用时重启系统, 重启后新服务器自动启动.
 
 ### 2.5 查询状态
 

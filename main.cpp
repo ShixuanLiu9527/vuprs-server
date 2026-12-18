@@ -19,12 +19,16 @@ static void PrintUsage(const char *program)
               << "  --inference-config <json>\n"
               << "  --hybrid-bf-default-config <json>\n"
               << "  --logger-config <json>\n"
+              << "  --no-self-test  disable the startup FPGA hardware self-test\n"
               << "  --help\n";
 }
 
-static void ParseArgs(const std::vector<std::string> &args, beamedge::SystemConfigFiles *configs)
+static void ParseArgs(const std::vector<std::string> &args,
+                      beamedge::SystemConfigFiles *configs,
+                      bool *enable_self_test)
 {
-    PARAM_CHECK(args.size() == 15, "beamedge-server", " Invalid command with arg size = " + std::to_string(args.size()));
+    PARAM_CHECK(args.size() == 15 || args.size() == 16,
+                "beamedge-server", " Invalid command with arg size = " + std::to_string(args.size()));
     PARAM_CHECK(args[1] == "--server-config" &&
                     args[3] == "--fpga-config" &&
                     args[5] == "--array-config" &&
@@ -33,6 +37,12 @@ static void ParseArgs(const std::vector<std::string> &args, beamedge::SystemConf
                     args[11] == "--hybrid-bf-default-config" &&
                     args[13] == "--logger-config",
                 "beamedge-server", " Invalid command.");
+    *enable_self_test = true;
+    if (args.size() == 16)
+    {
+        PARAM_CHECK(args[15] == "--no-self-test", "beamedge-server", " Invalid command.");
+        *enable_self_test = false;
+    }
     configs->server_config_json = args[2];
     configs->fpga_config_json = args[4];
     configs->bf_array_config_json = args[6];
@@ -62,11 +72,19 @@ int main(int argc, char *argv[])
 #endif
 
         beamedge::SystemConfigFiles configs;
-        ParseArgs(args, &configs);
+        bool enable_self_test = true;
+        ParseArgs(args, &configs, &enable_self_test);
 
         auto core = std::make_shared<beamedge::ServerCore>();
         core->InitSystemConfigFiles(configs);
         RUNTIME_CHECK(core->ConfigDone(), "beamedge-server", "Error occurred in configuration, the server has been killed.");
+        if (enable_self_test)
+        {
+            std::string self_test_error;
+            if (!core->RunHardwareSelfTest(&self_test_error))
+                RUNTIME_CHECK(false, "beamedge-server", "Hardware self-test failed: " + self_test_error);
+            std::cout << "[server] hardware self-test passed" << std::endl;
+        }
 
         beamedge::net::AsioServerConfig net_config;
         net_config.bind_address = "0.0.0.0";

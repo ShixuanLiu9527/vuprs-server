@@ -67,6 +67,7 @@ namespace beamedge
 
         void InitSystemConfigFiles(const SystemConfigFiles &config);
         bool ConfigDone() const { return this->config_done_; }
+        bool RunHardwareSelfTest(std::string *error);
         std::shared_ptr<spdlog::logger> Logger() const { return this->server_logger_; }
         bool Run();
         void Stop();

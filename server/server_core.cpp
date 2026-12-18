@@ -630,6 +630,18 @@ void beamedge::ServerCore::InitSystemConfigFiles(const beamedge::SystemConfigFil
     }
 }
 
+bool beamedge::ServerCore::RunHardwareSelfTest(std::string *error)
+{
+    if (!this->config_done_)
+    {
+        if (error != nullptr)
+            *error = "server config not complete";
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */
+    return this->beamformer_.RunHardwareSelfTest(error);
+}
+
 bool beamedge::ServerCore::Run()
 {
     if (!this->config_done_)
@@ -757,6 +769,22 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
             return Error(ControlError::UNAUTHORIZED, "invalid update token");
         if (!this->update_manager_)
             return Error(ControlError::NOT_READY, "update manager unavailable");
+        bool force = false;
+        if (params.contains("force"))
+        {
+            if (params["force"].is_boolean())
+                force = params["force"].get<bool>();
+            else if (params["force"].is_string())
+            {
+                const std::string value = params["force"].get<std::string>();
+                if (value == "1" || value == "true")
+                    force = true;
+                else if (value != "0" && value != "false")
+                    return Error(ControlError::INVALID_PARAMS, "invalid force");
+            }
+            else
+                return Error(ControlError::INVALID_PARAMS, "invalid force");
+        }
         {
             std::lock_guard<std::mutex> lock(this->mut_model_);
             if (this->model_upload_active_)
@@ -778,7 +806,7 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         }
         const bool should_resume = resume_beamformer || was_running;
         std::string error;
-        if (!this->update_manager_->Prepare(params["token"].get<std::string>(), &error))
+        if (!this->update_manager_->Prepare(params["token"].get<std::string>(), force, &error))
         {
             if (should_resume)
             {

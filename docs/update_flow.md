@@ -92,7 +92,9 @@ The helper and script verify all of the following:
    the file inside the package are parsed as JSON with nlohmann/json and
    compared by key/value semantics. Whitespace, newlines, indentation,
    formatting and object key order are ignored; a missing, malformed or
-   value-different file rejects both upgrades and downgrades. Other config
+   value-different file rejects both upgrades and downgrades, unless
+   `update_prepare` was called with `force`. In force mode the package config
+   is still validated as JSON and is installed during apply. Other config
    files are not checked because they are software-side configuration, and
    they are never replaced by an update anyway.
 
@@ -118,19 +120,26 @@ The old server then exits as the updater stops it. The updater:
      `server --server-config` process, and restarts with
      `scripts/runtime/run_server.sh` (setsid/nohup), logging to
      `.update/server.log`.
-3. Extracts only `beamedge/server` and `beamedge/version.json` from the package and
-   backs up the current files into `.update/backup/`.
+3. Extracts `beamedge/server` and `beamedge/version.json` from the package and,
+   in force mode, also `beamedge/configs/hardware/fpga_config.json`; backs up
+   the current files into `.update/backup/`.
 4. Stops the running server.
-5. Atomically replaces `beamedge/server` and `beamedge/version.json` (temporary file
-   in `.update/` + `mv`); no other file is touched.
-6. Starts the server and waits up to 20 seconds for health: the service/PID
+5. Atomically replaces `beamedge/server` and `beamedge/version.json` (and
+   `configs/hardware/fpga_config.json` in force mode) using temporary files
+   in `.update/` + `mv`; no other file is touched.
+6. In force mode, if no Xilinx PCIe device is enumerated, tries
+   `echo 1 > /sys/bus/pci/rescan` before starting the server.
+7. Starts the server and waits up to 20 seconds for health: the service/PID
    must be alive and the control port from `configs/server_config.json` must
    accept a TCP connection.
-7. On success, writes `state: "success"`, removes the staged package and
+8. On success, writes `state: "success"`, removes the staged package and
    metadata, and cleans up temporary files.
-8. On health-check failure (or replacement failure), restores the backed-up
-   `server` and `version.json`, restarts the old version, and writes
+9. On health-check failure (or replacement failure), normal mode restores the
+   backed-up files and restarts the old version, writing
    `state: "rolled_back"` (or `failed` if the server cannot be started).
+   Force mode keeps the new files; if PCIe cannot be enumerated or health
+   fails, it writes `state: "success"` with a reboot message and reboots when
+   `beamedge-server.service` is enabled; the new server starts after boot.
 
 ### 2.5 Query status
 

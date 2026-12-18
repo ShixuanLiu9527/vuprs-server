@@ -221,6 +221,9 @@ namespace beamedge
          */
         bool ConfigDone() const;
 
+        /** @brief Run the startup FPGA hardware self-test. */
+        bool RunHardwareSelfTest(std::string *error);
+
         /**
          * @brief Set optional result consumers.
          *

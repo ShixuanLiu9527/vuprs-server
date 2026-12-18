@@ -1,16 +1,17 @@
 #!/bin/bash
 # Verify and apply a BeamEdge server update package.
 #
-# The update only replaces beamedge/server and beamedge/version.json. Configs,
-# model, xdma.ko and runtime libraries are not replaced.
+# The update normally replaces only beamedge/server and beamedge/version.json.
+# In --force mode it also replaces beamedge/configs/hardware/fpga_config.json.
+# Other configs, model, xdma.ko and runtime libraries are not replaced.
 #
 # JSON parsing/writing, config comparison, version checks and SHA-256 are
 # implemented by the companion C++ helper beamedge-update-tool in this directory;
 # this script only handles tar extraction and process/service orchestration.
 #
 # Usage:
-#   sudo bash scripts/update/apply_update.sh --verify --package FILE --sha256 HASH
-#   sudo bash scripts/update/apply_update.sh --apply  --package FILE --sha256 HASH
+#   sudo bash scripts/update/apply_update.sh --verify --package FILE --sha256 HASH [--force]
+#   sudo bash scripts/update/apply_update.sh --apply  --package FILE --sha256 HASH [--force]
 
 set -u -o pipefail
 
@@ -29,19 +30,22 @@ PACKAGE=""
 EXPECTED_SHA256=""
 FROM_VERSION=""
 TARGET_JSON=""
+FORCE=0
 APPLY_ACTIVE=0
 APPLY_FINALIZED=0
 
 usage()
 {
     cat <<EOF
-Usage: $0 --verify|--apply --package FILE --sha256 HASH
+Usage: $0 --verify|--apply --package FILE --sha256 HASH [--force]
 
 Options:
   --verify          Validate the package against the installed server
-  --apply           Validate, stop the server, replace server/version.json and restart
+  --apply           Validate, stop the server, replace files and restart
   --package FILE    Release tarball (BeamEdge-Server-<version>-aarch64.tar.gz)
   --sha256 HASH     Expected SHA-256 of the tarball
+  --force           Skip the hardware config equality check and replace
+                    configs/hardware/fpga_config.json as well
   -h, --help        Show this help
 EOF
 }
@@ -50,6 +54,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --verify) ACTION="verify"; shift ;;
         --apply) ACTION="apply"; shift ;;
+        --force) FORCE=1; shift ;;
         --package)
             [ $# -ge 2 ] || { echo "Missing value for --package" >&2; exit 2; }
             PACKAGE="$2"; shift 2 ;;
@@ -121,7 +126,11 @@ verify_package()
         die "cannot extract version.json/configs from package"
     fi
 
-    if ! "${HELPER}" verify-package --root "${BEAMEDGE_ROOT}" --extracted "${tmp_dir}"; then
+    local helper_args=(verify-package --root "${BEAMEDGE_ROOT}" --extracted "${tmp_dir}")
+    if [ "${FORCE}" -eq 1 ]; then
+        helper_args+=(--force)
+    fi
+    if ! "${HELPER}" "${helper_args[@]}"; then
         rm -rf "${tmp_dir}"
         return 1
     fi
@@ -233,6 +242,7 @@ rollback_server()
     local mode="$1"
     local backup_dir="$2"
     local had_version_json="$3"
+    local had_fpga_config="${4:-0}"
     stop_server "${mode}" || true
     cp -p "${backup_dir}/server" "${BEAMEDGE_ROOT}/server" 2>/dev/null || true
     chmod 0755 "${BEAMEDGE_ROOT}/server" 2>/dev/null || true
@@ -241,7 +251,59 @@ rollback_server()
     else
         rm -f "${BEAMEDGE_ROOT}/version.json"
     fi
+    if [ "${had_fpga_config}" -eq 1 ]; then
+        cp -p "${backup_dir}/configs/hardware/fpga_config.json" \
+            "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json" 2>/dev/null || true
+    fi
     start_server "${mode}" || true
+}
+
+pcie_xilinx_present()
+{
+    local vendor
+    for vendor in /sys/bus/pci/devices/*/vendor; do
+        [ -r "${vendor}" ] || continue
+        if [ "$(cat "${vendor}" 2>/dev/null)" = "0x10ee" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+ensure_pcie_visible()
+{
+    if pcie_xilinx_present; then
+        return 0
+    fi
+    if [ -w /sys/bus/pci/rescan ]; then
+        log "Xilinx PCIe device not detected; rescanning PCIe bus"
+        echo 1 > /sys/bus/pci/rescan 2>/dev/null || true
+        for _ in $(seq 1 20); do
+            if pcie_xilinx_present; then
+                return 0
+            fi
+            sleep 0.1
+        done
+    fi
+    return 1
+}
+
+reboot_for_forced_update()
+{
+    local target_json="$1"
+    local message="$2"
+    APPLY_FINALIZED=1
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-enabled --quiet "${SERVICE_NAME}" 2>/dev/null; then
+        write_state "success" "${message}" "${target_json}"
+        sync
+        log "rebooting system"
+        systemctl reboot >/dev/null 2>&1 || reboot || true
+        return 0
+    fi
+    write_state "success" "forced update applied; reboot required" "${target_json}"
+    sync
+    log "manual mode: automatic reboot skipped; start the server manually"
+    return 0
 }
 
 on_apply_exit()
@@ -284,12 +346,20 @@ apply_update()
 
     local work_dir
     work_dir="$(mktemp -d "${STAGING_ROOT}/apply.XXXXXX")" || die "cannot create temporary directory"
-    if ! tar -xzf "${package}" -C "${work_dir}" --no-same-owner beamedge/server beamedge/version.json 2>/dev/null; then
+    local extract_files=(beamedge/server beamedge/version.json)
+    if [ "${FORCE}" -eq 1 ]; then
+        extract_files+=(beamedge/configs/hardware/fpga_config.json)
+    fi
+    if ! tar -xzf "${package}" -C "${work_dir}" --no-same-owner "${extract_files[@]}" 2>/dev/null; then
         rm -rf "${work_dir}"
-        die "cannot extract server/version.json from package"
+        die "cannot extract update files from package"
     fi
     [ -f "${work_dir}/beamedge/server" ] || { rm -rf "${work_dir}"; die "package missing server"; }
     [ -f "${work_dir}/beamedge/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
+    if [ "${FORCE}" -eq 1 ] && [ ! -f "${work_dir}/beamedge/configs/hardware/fpga_config.json" ]; then
+        rm -rf "${work_dir}"
+        die "package missing configs/hardware/fpga_config.json"
+    fi
     chmod 0755 "${work_dir}/beamedge/server"
     local target_json="${work_dir}/beamedge/version.json"
     TARGET_JSON="${target_json}"
@@ -302,6 +372,15 @@ apply_update()
     if [ -f "${BEAMEDGE_ROOT}/version.json" ]; then
         cp -p "${BEAMEDGE_ROOT}/version.json" "${backup_dir}/version.json" || { rm -rf "${work_dir}"; die "cannot back up version.json"; }
         had_version_json=1
+    fi
+    local had_fpga_config=0
+    if [ "${FORCE}" -eq 1 ]; then
+        mkdir -p "${backup_dir}/configs/hardware" || { rm -rf "${work_dir}"; die "cannot create hardware config backup directory"; }
+        if [ -f "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json" ]; then
+            cp -p "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json" \
+                "${backup_dir}/configs/hardware/fpga_config.json" || { rm -rf "${work_dir}"; die "cannot back up hardware config"; }
+            had_fpga_config=1
+        fi
     fi
 
     write_state "applying" "applying update" "${target_json}"
@@ -329,18 +408,44 @@ apply_update()
     chmod 0755 "${BEAMEDGE_ROOT}/server"
     if ! cp -f "${work_dir}/beamedge/version.json" "${STAGING_ROOT}/version.json.new" || \
        ! mv -f "${STAGING_ROOT}/version.json.new" "${BEAMEDGE_ROOT}/version.json"; then
-        rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
         APPLY_FINALIZED=1
         write_state "rolled_back" "failed to replace version.json" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace version.json"
     fi
     chmod 0644 "${BEAMEDGE_ROOT}/version.json"
+    if [ "${FORCE}" -eq 1 ]; then
+        log "replacing configs/hardware/fpga_config.json"
+        if ! cp -f "${work_dir}/beamedge/configs/hardware/fpga_config.json" "${STAGING_ROOT}/fpga_config.json.new" || \
+           ! mv -f "${STAGING_ROOT}/fpga_config.json.new" "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json"; then
+            rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
+            APPLY_FINALIZED=1
+            write_state "rolled_back" "failed to replace hardware config; rolled back" "${target_json}"
+            rm -rf "${work_dir}"
+            die "failed to replace hardware config; rolled back"
+        fi
+        chmod 0644 "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json"
+    fi
+
+    if [ "${FORCE}" -eq 1 ] && ! ensure_pcie_visible; then
+        log "PCIe device is not enumerated after forced update; rebooting"
+        reboot_for_forced_update "${target_json}" "forced update applied; rebooting"
+        rm -rf "${work_dir}"
+        return 0
+    fi
 
     log "starting server"
     if ! start_server "${mode}"; then
+        if [ "${FORCE}" -eq 1 ]; then
+            log "starting server failed after forced update; rebooting"
+            stop_server "${mode}" || true
+            reboot_for_forced_update "${target_json}" "forced update applied; rebooting"
+            rm -rf "${work_dir}"
+            return 0
+        fi
         log "starting server failed; rolling back"
-        rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
         APPLY_FINALIZED=1
         write_state "rolled_back" "failed to start server; rolled back" "${target_json}"
         rm -rf "${work_dir}"
@@ -350,14 +455,22 @@ apply_update()
     if wait_healthy "${mode}"; then
         log "update applied"
         APPLY_FINALIZED=1
-        write_state "success" "update applied" "${target_json}"
+        write_state "success" "$([ "${FORCE}" -eq 1 ] && echo "forced update applied" || echo "update applied")" "${target_json}"
         rm -f "${STAGING_ROOT}/package.tar.gz" "${STAGING_ROOT}/package.meta"
         rm -rf "${work_dir}"
         return 0
     fi
 
+    if [ "${FORCE}" -eq 1 ]; then
+        log "health check failed after forced update; rebooting"
+        stop_server "${mode}" || true
+        reboot_for_forced_update "${target_json}" "forced update applied; rebooting"
+        rm -rf "${work_dir}"
+        return 0
+    fi
+
     log "health check failed; rolling back"
-    rollback_server "${mode}" "${backup_dir}" "${had_version_json}"
+    rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
     APPLY_FINALIZED=1
     write_state "rolled_back" "health check failed; rolled back" "${target_json}"
     rm -rf "${work_dir}"

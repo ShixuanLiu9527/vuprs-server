@@ -194,12 +194,34 @@ void beamedge::BeamFormingEngine::UpdateCovarianceMatrix()
     if (this->mean_cov_matrix.empty())
         this->mean_cov_matrix.resize(data_points);
     RUNTIME_CHECK(this->mean_cov_matrix.size() == static_cast<size_t>(data_points), "bf", "Data points in snapshot != latest");
+    /* Only the work band (including the FIR bandpass transition and a small
+     * window/smoothing guard) is consumed by beamforming, FIR fitting and scan.
+     * Updating the remaining out-of-band bins is wasted work. */
+    int work_lo = std::max(0, std::min(this->work_bin_lo, data_points - 1));
+    int work_hi = std::max(0, std::min(this->work_bin_hi, data_points - 1));
+    if (this->work_bin_hi < this->work_bin_lo || work_hi < work_lo)
+    {
+        work_lo = 0;
+        work_hi = data_points - 1;
+    }
+    const int fir_length = static_cast<int>(this->fir_.FIRLength());
+    const int smooth_bins =
+        fir_length > 0 ? std::max(1, static_cast<int>(std::lround(static_cast<double>(this->signal_points) /
+                                                                  static_cast<double>(fir_length))))
+                       : 1;
+    const int guard_bins = smooth_bins + 1;
+    const int cov_lo = std::max(0, work_lo - guard_bins);
+    const int cov_hi = std::min(data_points - 1, work_hi + guard_bins);
+    const int ewma_lo = std::max(0, cov_lo - 1);
+    const int ewma_hi = std::min(data_points - 1, cov_hi + 1);
+    const int ewma_count = ewma_hi - ewma_lo + 1;
+    const int cov_count = cov_hi - cov_lo + 1;
     /* Chunked parallel update. */
     /* - Phase 1: mean_cov[i] = a * x_i * x_i.H + (1 - a) * mean_cov[i], where x_i is the i-th column of the snapshot signal matrix. -*/
     /* - Each chunk keeps one preallocated M x M scratch matrix so the bin loop performs no heap allocation. - */
     int M = this->snap_signal_matrix_freq_domain.rows();
-    int n_chunks = std::max(1, std::min(EffectiveWorkerCount(this->thread_pool), data_points));
-    int chunk_size = (data_points + n_chunks - 1) / n_chunks;
+    int n_chunks = std::max(1, std::min(EffectiveWorkerCount(this->thread_pool), ewma_count));
+    int chunk_size = (ewma_count + n_chunks - 1) / n_chunks;
     if (static_cast<int>(this->covariance_update_scratch.size()) != n_chunks)
     {
         this->covariance_update_scratch.resize(n_chunks);
@@ -213,8 +235,8 @@ void beamedge::BeamFormingEngine::UpdateCovarianceMatrix()
         futures.reserve(n_chunks);
         for (int c = 0; c < n_chunks; c++)
         {
-            int start = c * chunk_size;
-            int end = std::min((c + 1) * chunk_size, data_points);
+            int start = ewma_lo + c * chunk_size;
+            int end = std::min(start + chunk_size, ewma_hi + 1);
             if (start >= end)
             {
                 break;
@@ -244,13 +266,15 @@ void beamedge::BeamFormingEngine::UpdateCovarianceMatrix()
     }
     /* - Phase 2: estimate_cov[i] = b * mean[i - 1] + a * mean[i] + b * mean[i + 1]. -*/
     /* - All mean matrices are ready after phase 1 (barrier), so the chunks are independent again. - */
+    int cov_chunks = std::max(1, std::min(EffectiveWorkerCount(this->thread_pool), cov_count));
+    int cov_chunk_size = (cov_count + cov_chunks - 1) / cov_chunks;
     {
         std::vector<std::future<void>> futures;
-        futures.reserve(n_chunks);
-        for (int c = 0; c < n_chunks; c++)
+        futures.reserve(cov_chunks);
+        for (int c = 0; c < cov_chunks; c++)
         {
-            int start = c * chunk_size;
-            int end = std::min((c + 1) * chunk_size, data_points);
+            int start = cov_lo + c * cov_chunk_size;
+            int end = std::min(start + cov_chunk_size, cov_hi + 1);
             if (start >= end)
             {
                 break;
@@ -289,9 +313,13 @@ void beamedge::BeamFormingEngine::SetCovarianceMatrixFittingParam(double snaps_w
 
 void beamedge::BeamFormingEngine::SetWorkFrequencyRange(double lo, double hi)
 {
+    const int old_lo = this->work_bin_lo;
+    const int old_hi = this->work_bin_hi;
     this->work_freq_lo = lo;
     this->work_freq_hi = hi;
     this->UpdateWorkBinRange();
+    if (old_lo != this->work_bin_lo || old_hi != this->work_bin_hi)
+        this->ResetCovarianceMatrices();
 }
 
 void beamedge::BeamFormingEngine::UpdateWorkBinRange()
