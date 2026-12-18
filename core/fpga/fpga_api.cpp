@@ -1,6 +1,7 @@
 #include <algorithm>
 #include "config.h"
 #include "algo/utils/math_utils.h"
+#include "misc/clamp.h"
 #include "fpga/fpga_api.h"
 #include "fpga/fpga_data_type.h"
 #include "logger/check.h"
@@ -69,7 +70,9 @@ bool beamedge::FPGA_API__CBUF__ReadCircularBuffer(beamedge::FPGAController *cont
     operate_status &= controller->mem___circular_buffer_bram.ReadMemory(&buffer, 0, transfer_bytes);
     /* STEP 4: Read current BRAM pointer & convert */
     operate_status &= controller->dev__circular_buffer.ReadSingleRegister(beamedge::Circular_Buffer__Registers::CBUF_CBP, &CBF);
-    uint32_t point_pos = std::max(0, FPGA_CBF_TO_DATA_POSITION(CBF)); /* rotate points = (CBF + 4) / 40 - 1 */
+    const int last_point = std::max(static_cast<int>(signal_points) - 1, 0);
+    uint32_t point_pos = static_cast<uint32_t>(
+        beamedge::Clamp(FPGA_CBF_TO_DATA_POSITION(CBF), 0, last_point)); /* rotate points = (CBF + 4) / 40 - 1 */
     operate_status &= beamedge::FPGACircularBuffer2Frames(&buffer, signal, fs, voltageScale, point_pos);
     /* STEP 5: Release freeze */
     operate_status &= controller->dev__circular_buffer.WriteSingleRegisterBIT(beamedge::Circular_Buffer__Registers::CBUF_FREEZE, 0, false);

@@ -42,7 +42,7 @@ namespace beamedge
             bool IsApplying() const;
             bool IsUploading() const;
 
-            bool Prepare(const std::string &token, std::string *error);
+            bool Prepare(const std::string &token, bool force, std::string *error);
             bool Cancel(const std::string &token, std::string *error);
             nlohmann::json StatusJson() const;
 
@@ -98,6 +98,7 @@ namespace beamedge
 
             int upload_fd_ = -1;
             bool upload_active_ = false;
+            bool force_ = false;
             uint64_t upload_expected_size_ = 0;
             uint64_t upload_received_ = 0;
             std::string upload_sha256_;

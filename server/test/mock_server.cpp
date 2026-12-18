@@ -11,6 +11,7 @@
 #include "server/net/asio_server.h"
 #include "server/net/frame.h"
 #include "server/test/mock_control_service.h"
+#include "misc/clamp.h"
 
 static std::atomic<bool> g_running{true};
 
@@ -29,7 +30,7 @@ static int ScanPointCount(int points_half, double alt_min_deg)
     {
         const int n = start + i;
         const double z = 2.0 * static_cast<double>(n) / static_cast<double>(total) - 1.0;
-        const double alt = std::asin(std::max(-1.0, std::min(1.0, z))) * 180.0 / pi;
+        const double alt = std::asin(beamedge::Clamp(z, -1.0, 1.0)) * 180.0 / pi;
         if (alt >= alt_min_deg)
             count++;
     }

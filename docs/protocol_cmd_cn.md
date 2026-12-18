@@ -448,6 +448,7 @@
 | 参数 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `token` | string | 是 | `configs/server_config.json` 中的升级 token |
+| `force` | string 或 boolean | 否 | `"1"`/`true` 跳过硬件配置一致性检查, 并在应用时替换 `configs/hardware/fpga_config.json`; 默认 false |
 
 响应 `params`:
 
@@ -457,7 +458,7 @@
 | `current_version` | string | 当前已安装服务器版本 |
 | `max_chunk_bytes` | string | 建议分块大小 (`"1048576"`, 1 MiB) |
 
-停止波束形成器和所有信号处理, 复位硬件, 清理之前的暂存文件, 并将升级状态设为 `prepared`. 之后需通过升级端口上传. 错误: `4` 升级管理器不可用; `5` 模型上传进行中; `6` 波束形成器停止或状态写入失败; `7` token 错误; `8` 另一个服务器升级正在进行.
+停止波束形成器和所有信号处理, 复位硬件, 清理之前的暂存文件, 并将升级状态设为 `prepared`. 之后需通过升级端口上传. 启用 `force` 时, 升级包校验只跳过已安装配置与包内 `configs/hardware/fpga_config.json` 的一致性检查; SHA-256, 压缩包安全, 版本信息, 架构和内核 vermagic 校验仍然执行, 并在应用阶段安装包内硬件配置. 错误: `3` force 参数非法; `4` 升级管理器不可用; `5` 模型上传进行中; `6` 波束形成器停止或状态写入失败; `7` token 错误; `8` 另一个服务器升级正在进行.
 
 ##### `update_cancel`
 
@@ -708,14 +709,15 @@ bash ./scripts/update/apply_update.sh --verify \
 - 压缩包所有条目都在 `beamedge/` 下, 不含 `..` 路径逃逸, 且包含 `beamedge/server` 和 `beamedge/version.json`.
 - `beamedge/version.json` 是合法 JSON, 包含可解析的 `version`, `arch` 为 `aarch64`, 以及 `kernel_vermagic`.
 - 已安装版本信息存在时, `kernel_vermagic` 与已安装值一致 (优先取已安装 `version.json`, 缺失时从已安装 `xdma.ko` 提取).
-- 只比较 `configs/hardware/fpga_config.json`: 板端文件和包内文件都按 JSON 解析后比较键值语义, 忽略空白, 换行, 缩进格式和对象 key 顺序. 这是唯一与硬件绑定的配置; 其他配置文件不校验, 也不会被替换. `fpga_config.json` 缺失, 非法或不一致会同时拒绝升级和降级.
+- 只比较 `configs/hardware/fpga_config.json`: 板端文件和包内文件都按 JSON 解析后比较键值语义, 忽略空白, 换行, 缩进格式和对象 key 顺序. 这是唯一与硬件绑定的配置; 其他配置文件不校验, 也不会被替换. `fpga_config.json` 缺失, 非法或不一致会同时拒绝升级和降级; 如果 `update_prepare` 带 `force`, 则跳过该一致性比较, 包内配置仍会校验为合法 JSON 并在应用阶段安装.
 
 校验通过后服务端后台启动独立升级脚本 (`beamedge/scripts/update/apply_update.sh --apply`), 返回 `UPDATE_RESULT {"ok":true,"state":"applying",...}`, 并关闭升级连接. 服务器由 systemd 管理时, 升级脚本作为独立临时 systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止; 手动启动时使用 `setsid` 或 `nohup`. 升级脚本:
 
 - 再次校验升级包并持有 `.update/lock`.
 - 如果 `beamedge-server.service` 处于活动状态则使用 systemd 模式; 否则使用手动模式, 通过 `/run/beamedge.pid` 或匹配的 `server --server-config` 进程启停, 并通过 `scripts/runtime/run_server.sh` 重启.
-- 备份当前 `beamedge/server` 和 `beamedge/version.json`, 停止服务器, 原子替换这两个文件, 启动服务器并最多等待 20 秒进行健康检查 (服务/PID 存活且控制端口可建立 TCP 连接).
-- 替换或健康检查失败时恢复备份文件并重启旧版本.
+- 备份当前 `beamedge/server` 和 `beamedge/version.json` (force 模式还包括 `configs/hardware/fpga_config.json`), 停止服务器, 原子替换文件, 启动服务器并最多等待 20 秒进行健康检查 (服务/PID 存活且控制端口可建立 TCP 连接).
+- force 模式下如果未枚举到 Xilinx PCIe 设备, 启动服务器前尝试 `/sys/bus/pci/rescan`; 如果 PCIe 仍无法枚举或健康检查失败, 记录强制更新已完成, 并在 `beamedge-server.service` 已启用时重启系统, 重启后由 systemd 启动新服务器.
+- 普通模式下替换或健康检查失败时恢复备份文件并重启旧版本.
 - 将最终状态写入 `beamedge/update_state.json`.
 
 完整升级/降级流程与回滚细节见 [更新流程](update_flow_cn.md).

@@ -31,7 +31,7 @@ namespace
     {
         std::cout << "Usage:\n"
                   << "  " << program << " verify-sha256 --file FILE --sha256 HASH\n"
-                  << "  " << program << " verify-package --root DIR --extracted DIR\n"
+                  << "  " << program << " verify-package --root DIR --extracted DIR [--force]\n"
                   << "  " << program << " write-state --file FILE --state STATE --root DIR [--from-version VERSION] [--target-json FILE] --message TEXT\n"
                   << "  " << program << " get-version --root DIR\n"
                   << "  " << program << " get-port --root DIR\n";
@@ -182,17 +182,14 @@ namespace
         return true;
     }
 
-    bool CompareHardwareConfig(const std::string &root, const std::string &extracted, std::string *error)
+    bool CompareHardwareConfig(const std::string &root,
+                               const std::string &extracted,
+                               bool force,
+                               std::string *error)
     {
         const std::string relative_path = "configs/hardware/fpga_config.json";
         const std::string installed_file = root + "/" + relative_path;
         const std::string target_file = extracted + "/beamedge/" + relative_path;
-        if (!IsRegularFile(installed_file))
-        {
-            if (error)
-                *error = "installed hardware config missing: " + relative_path;
-            return false;
-        }
         if (!IsRegularFile(target_file))
         {
             if (error)
@@ -200,16 +197,25 @@ namespace
             return false;
         }
 
-        nlohmann::json installed_json;
         nlohmann::json target_json;
         std::string json_error;
-        if (!ReadJsonFile(installed_file, &installed_json, &json_error))
+        if (!ReadJsonFile(target_file, &target_json, &json_error))
         {
             if (error)
                 *error = json_error;
             return false;
         }
-        if (!ReadJsonFile(target_file, &target_json, &json_error))
+        if (force)
+            return true;
+
+        if (!IsRegularFile(installed_file))
+        {
+            if (error)
+                *error = "installed hardware config missing: " + relative_path;
+            return false;
+        }
+        nlohmann::json installed_json;
+        if (!ReadJsonFile(installed_file, &installed_json, &json_error))
         {
             if (error)
                 *error = json_error;
@@ -224,7 +230,7 @@ namespace
         return true;
     }
 
-    bool VerifyPackage(const std::string &root, const std::string &extracted, std::string *error)
+    bool VerifyPackage(const std::string &root, const std::string &extracted, bool force, std::string *error)
     {
         VersionInfo target;
         std::string json_error;
@@ -280,10 +286,11 @@ namespace
             return false;
         }
 
-        if (!CompareHardwareConfig(root, extracted, error))
+        if (!CompareHardwareConfig(root, extracted, force, error))
             return false;
 
-        std::cout << "package verified: " << current.version << " -> " << target.version << "\n";
+        std::cout << "package verified: " << current.version << " -> " << target.version
+                  << (force ? " (forced)" : "") << "\n";
         return true;
     }
 
@@ -382,6 +389,7 @@ int main(int argc, char *argv[])
     std::string target_json;
     std::string message;
     std::string from_version;
+    bool force = false;
 
     for (int i = 2; i < argc; i++)
     {
@@ -433,6 +441,10 @@ int main(int argc, char *argv[])
             if (!next(&from_version))
                 return 2;
         }
+        else if (arg == "--force")
+        {
+            force = true;
+        }
         else
         {
             std::cerr << "ERROR: unknown option: " << arg << "\n";
@@ -475,7 +487,7 @@ int main(int argc, char *argv[])
             return 2;
         }
         std::string error;
-        if (!VerifyPackage(root, extracted, &error))
+        if (!VerifyPackage(root, extracted, force, &error))
         {
             std::cerr << "ERROR: " << error << "\n";
             return 1;

@@ -273,7 +273,9 @@ bool beamedge::update::UpdateManager::IsUploading() const
     return this->state_.state == "receiving";
 }
 
-bool beamedge::update::UpdateManager::Prepare(const std::string &token, std::string *error)
+bool beamedge::update::UpdateManager::Prepare(const std::string &token,
+                                            bool force,
+                                            std::string *error)
 {
     std::lock_guard<std::mutex> lock(this->mut_);
     if (!this->CheckToken(token))
@@ -297,6 +299,7 @@ bool beamedge::update::UpdateManager::Prepare(const std::string &token, std::str
             *error = "cannot write update state file";
         return false;
     }
+    this->force_ = force;
     return true;
 }
 
@@ -323,6 +326,7 @@ bool beamedge::update::UpdateManager::Cancel(const std::string &token, std::stri
             *error = "cannot write update state file";
         return false;
     }
+    this->force_ = false;
     return true;
 }
 
@@ -507,9 +511,10 @@ bool beamedge::update::UpdateManager::VerifyPackageLocked(const std::string &sha
                                                        std::string *output,
                                                        std::string *error)
 {
+    const std::string force_arg = this->force_ ? " --force" : "";
     if (!RunCapture("cd " + ShellQuote(this->root_dir_) +
                         " && bash ./scripts/update/apply_update.sh --verify --package .update/package.tar.gz --sha256 " +
-                        sha256 + " 2>&1",
+                        sha256 + force_arg + " 2>&1",
                     output))
     {
         if (error)
@@ -521,9 +526,10 @@ bool beamedge::update::UpdateManager::VerifyPackageLocked(const std::string &sha
 
 bool beamedge::update::UpdateManager::LaunchApplyLocked(const std::string &sha256, std::string *error)
 {
+    const std::string force_arg = this->force_ ? " --force" : "";
     const std::string apply_command = "cd " + ShellQuote(this->root_dir_) +
                                       " && bash ./scripts/update/apply_update.sh --apply --package .update/package.tar.gz --sha256 " +
-                                      sha256;
+                                      sha256 + force_arg;
     const std::string working_directory = "\"$(cd " + ShellQuote(this->root_dir_) + " && pwd)\"";
     /* Under systemd, a process started from this service stays in the
      * beamedge-server cgroup even after setsid(), so systemctl stop would kill

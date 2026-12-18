@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "algo/inference/feature_extraction.h"
+#include "misc/clamp.h"
 #include "logger/check.h"
 
 void beamedge::MelFilterBank::SetFilterParameters(double f_l,
@@ -44,9 +45,9 @@ void beamedge::MelFilterBank::SetFilterParameters(double f_l,
             int idx_l = (int)std::floor(lo / freq_per_bin);
             int idx_c = (int)std::floor(center / freq_per_bin + 0.5);
             int idx_u = (int)std::ceil(hi / freq_per_bin);
-            idx_l = std::max(0, std::min(idx_l, max_bin));
-            idx_c = std::max(0, std::min(idx_c, max_bin));
-            idx_u = std::max(0, std::min(idx_u, max_bin));
+            idx_l = beamedge::Clamp(idx_l, 0, max_bin);
+            idx_c = beamedge::Clamp(idx_c, 0, max_bin);
+            idx_u = beamedge::Clamp(idx_u, 0, max_bin);
             if (idx_c - idx_l < 1 || idx_u - idx_c < 1)
                 continue;
             for (int j = idx_l; j <= idx_c; ++j)

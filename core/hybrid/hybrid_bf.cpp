@@ -9,6 +9,7 @@
 #include "algo/utils/math_utils.h"
 #include "fpga/fpga_api.h"
 #include "fpga/fpga_data_type.h"
+#include "fpga/self_test/self_test.h"
 #include "logger/check.h"
 #include "logger/log_manager.h"
 #include "misc/mt.h"
@@ -74,6 +75,17 @@ bool beamedge::HybridBeamformer::BindBeamformer(std::unique_ptr<beamedge::BeamFo
 bool beamedge::HybridBeamformer::ConfigDone() const
 {
     return this->config_done;
+}
+
+bool beamedge::HybridBeamformer::RunHardwareSelfTest(std::string *error)
+{
+    if (!this->config_done || this->controller == nullptr)
+    {
+        if (error != nullptr)
+            *error = "config not complete";
+        return false;
+    }
+    return beamedge::RunFPGAHardwareSelfTest(this->controller.get(), error);
 }
 
 void beamedge::HybridBeamformer::SetResultCallback(std::function<void(BeamformerResultMeta &&)> callback)
@@ -174,7 +186,7 @@ bool beamedge::HybridBeamformer::InitHybridBeamformer(const std::string &fpga_co
     }
     catch (const std::exception &e)
     {
-        RUNTIME_CHECK(false, "hybrid_bf", " Error occurred in initialization.");
+        RUNTIME_CHECK(false, "hybrid_bf", " Error occurred in initialization: " + std::string(e.what()));
     }
     this->hybrid_logger = beamedge::LogManager::getLogger("hybrid",
                                                        "log.txt",
