@@ -706,7 +706,7 @@ bash ./scripts/update/apply_update.sh --verify \
 Verification checks:
 
 - SHA-256 of the received tarball matches the `sha256` from `UPDATE_HELLO`.
-- Every archive entry is under `beamedge/`, contains no `..` path escape, and includes `beamedge/server` and `beamedge/version.json`.
+- Every archive entry is under `beamedge/`, contains no `..` path escape, and includes `beamedge/server`, `beamedge/version.json`, `beamedge/scripts/update/apply_update.sh`, `beamedge/scripts/update/beamedge-update-tool`, `beamedge/scripts/runtime/run_server.sh`, `beamedge/scripts/setup/beamedge-server.service.template`, `beamedge/xdma.ko`, plus files under `beamedge/fftw3/` and `beamedge/rknpu2/`.
 - `beamedge/version.json` is valid JSON with a parseable `version`, `arch` equal to `aarch64`, and `kernel_vermagic`.
 - `kernel_vermagic` matches the installed value when known (installed `version.json`, or extracted from installed `xdma.ko`).
 - Only `configs/hardware/fpga_config.json` is compared with the installed file. Both files are parsed as JSON and compared by key/value semantics; whitespace, newlines, indentation, formatting and object key order are ignored. The file is the only hardware-linked config; all other config files are not checked and are not replaced. A missing, invalid or different `fpga_config.json` rejects both upgrades and downgrades unless `update_prepare` was called with `force`; in force mode the package config is still validated as JSON and is installed during apply.
@@ -715,9 +715,9 @@ On success the server launches the independent updater (`beamedge/scripts/update
 
 - Re-verifies the package and holds `.update/lock`.
 - Uses systemd mode when `beamedge-server.service` is active; otherwise uses manual mode with `/run/beamedge.pid` or a matching `server --server-config` process and restarts via `scripts/runtime/run_server.sh`.
-- Backs up the current `beamedge/server` and `beamedge/version.json` (and `configs/hardware/fpga_config.json` in force mode), stops the server, atomically replaces the files, starts the server and waits up to 20 seconds for a health check (service/PID alive and control port accepting TCP connections).
+- Backs up the current `beamedge/server`, `beamedge/version.json`, the updater files `scripts/update/apply_update.sh` and `scripts/update/beamedge-update-tool`, `scripts/runtime/run_server.sh`, `xdma.ko`, `fftw3/` and `rknpu2/` (and `configs/hardware/fpga_config.json` in force mode); in systemd mode, if the rendered service unit template differs from `/etc/systemd/system/beamedge-server.service`, also backs up the installed unit. Stops the server, atomically replaces the files and directories; if the service unit needs refreshing, atomically replaces it and runs `systemctl daemon-reload` (identical units are skipped, `systemctl enable/disable` is not run and drop-ins are not modified); then starts the server and waits up to 20 seconds for a health check (service/PID alive and control port accepting TCP connections).
 - In force mode, if the Xilinx PCIe device is not enumerated, attempts `/sys/bus/pci/rescan` before starting the server. If PCIe cannot be enumerated or the health check fails, records the forced update as applied and reboots when `beamedge-server.service` is enabled; the new server starts after reboot.
-- Rolls back to the backed-up files and restarts the old version if replacement or health check fails in normal mode.
+- Rolls back to the backed-up files and service unit (reloading systemd) and restarts the old version if replacement or health check fails in normal mode.
 - Writes the final state to `beamedge/update_state.json`.
 
 Full upgrade/downgrade flow and rollback details: [Update Flow](update_flow.md).

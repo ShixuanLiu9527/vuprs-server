@@ -91,7 +91,8 @@ beamedge/
     │   ├── setup_all.sh      # 一键配置静态 IP + DHCP + 开机服务
     │   ├── net_config.sh     # 静态 IP 配置
     │   ├── setup_dhcp.sh     # dnsmasq DHCP 配置
-    │   └── install_server_service.sh # 服务器开机服务安装
+    │   ├── install_server_service.sh # 服务器开机服务安装
+    │   └── beamedge-server.service.template # systemd 服务单元模板
     ├── debug/
     │   └── mount_xdma.sh     # XDMA 驱动挂载(调试用)
     └── update/

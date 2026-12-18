@@ -7,12 +7,19 @@
 
 | 流程 | 传输方式 | 修改内容 | 生效时间 |
 | :--- | :--- | :--- | :--- |
-| 服务器升级/降级 | `8081` 端口 (数据) + `8080` 端口 (控制) | 仅 `server` 和 `version.json` | 立即生效 (服务器重启) |
+| 服务器升级/降级 | `8081` 端口 (数据) + `8080` 端口 (控制) | `server`, `version.json`, updater 文件 (`scripts/update/apply_update.sh`, `scripts/update/beamedge-update-tool`), `scripts/runtime/run_server.sh`, `xdma.ko`, `fftw3/`, `rknpu2/` (force 模式还包括 `configs/hardware/fpga_config.json`; systemd 模式下内容变化时刷新 `/etc/systemd/system/beamedge-server.service`) | 立即生效 (服务器重启) |
 | 模型更新 | `8080` 端口控制命令 + `MODEL_DATA` | 配置的 RKNN 模型文件 | 服务器重启后 |
 | 阵列/FIR 配置更新 | `8080` 端口控制命令 | `configs/array_config.json`, `configs/fir_config.json` (`length`) | 服务器重启后 |
 
-服务器升级/降级不会替换 configs, model, `xdma.ko`, `fftw3` 或 `rknpu2`.
-发布包仍然是完整的 `beamedge/` 运行目录, 因此同一个压缩包也可用于全新部署.
+服务器升级/降级不会替换 model 或其他配置; 硬件配置只在 force 模式下替换.
+systemd 服务单元 `/etc/systemd/system/beamedge-server.service` 由随包分发的
+`scripts/setup/install_server_service.sh` 按模板
+`scripts/setup/beamedge-server.service.template` 在板端生成. 在线升级时, 在
+systemd 模式下如果模板渲染结果与板端现有服务单元不同, 升级流程会备份旧单元,
+原子替换服务单元并执行 `systemctl daemon-reload`; 内容相同则跳过. 升级流程不执行
+`systemctl enable/disable`, 也不修改 `beamedge-server.service.d/` 下的 drop-in.
+服务单元文件本身不在升级包内, 发布包仍然是完整的 `beamedge/` 运行目录,
+因此同一个压缩包也可用于全新部署.
 
 涉及组件:
 
@@ -71,7 +78,12 @@ bash ./scripts/update/apply_update.sh --verify \
 
 1. **SHA-256**: 接收到的 tar 包与 `UPDATE_HELLO` 中声明的值一致.
 2. **压缩包安全**: 所有条目都在 `beamedge/` 下, 不含通过 `..` 逃逸的路径, 且
-   包含 `beamedge/server` 和 `beamedge/version.json`.
+   包含 `beamedge/server`, `beamedge/version.json`,
+   `beamedge/scripts/update/apply_update.sh`,
+   `beamedge/scripts/update/beamedge-update-tool`,
+   `beamedge/scripts/runtime/run_server.sh`,
+   `beamedge/scripts/setup/beamedge-server.service.template`,
+   `beamedge/xdma.ko`, 以及 `beamedge/fftw3/` 和 `beamedge/rknpu2/` 下的文件.
 3. **版本信息**: `beamedge/version.json` 是合法 JSON, 包含可解析的 `version`,
    `arch == "aarch64"`, 以及 `kernel_vermagic`.
 4. **平台兼容**: `arch` 与已安装版本一致; `kernel_vermagic` 与已安装值一致
@@ -102,21 +114,36 @@ systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止;
    - **手动模式**: 通过 `/run/beamedge.pid` 或匹配 `server --server-config` 的
      进程启停, 并使用 `scripts/runtime/run_server.sh` (setsid/nohup) 重启,
      日志写入 `.update/server.log`.
-3. 从包中解压 `beamedge/server` 和 `beamedge/version.json`; force 模式还会解压
-   `beamedge/configs/hardware/fpga_config.json`. 将当前文件备份到 `.update/backup/`.
+3. 从包中解压 `beamedge/server`, `beamedge/version.json`, updater 文件
+   `beamedge/scripts/update/apply_update.sh` 和
+   `beamedge/scripts/update/beamedge-update-tool`,
+   `beamedge/scripts/runtime/run_server.sh`,
+   `beamedge/scripts/setup/beamedge-server.service.template`, `beamedge/xdma.ko`,
+   `beamedge/fftw3/` 和 `beamedge/rknpu2/`; force 模式还会解压
+   `beamedge/configs/hardware/fpga_config.json`. 将当前文件备份到 `.update/backup/`;
+   systemd 模式下如果服务单元模板渲染结果与现有
+   `/etc/systemd/system/beamedge-server.service` 不同, 也将当前服务单元备份到
+   `.update/backup/beamedge-server.service`. 当前正在执行的 apply 脚本后续操作使用
+   备份的旧 helper, 避免替换 helper 影响本次事务. 解压后校验 `run_server.sh` 的
+   bash 语法和 helper 可执行, 并校验服务单元模板能正常渲染.
 4. 停止正在运行的服务器.
-5. 原子替换 `beamedge/server` 和 `beamedge/version.json` (force 模式还包括
-   `configs/hardware/fpga_config.json`, 先写到 `.update/` 下的临时文件再 `mv`);
-   不修改其他文件.
-6. force 模式下如果未枚举到 Xilinx PCIe 设备, 启动服务器前尝试
+5. 原子替换 `beamedge/server`, `beamedge/version.json`, 两个 updater 文件,
+   `scripts/runtime/run_server.sh`, `xdma.ko`, `fftw3/` 和 `rknpu2/`
+   (force 模式还包括 `configs/hardware/fpga_config.json`; 文件先写到 `.update/` 下
+   的临时文件再 `mv`, 目录先完整复制到临时目录再替换); 不修改其他文件.
+6. systemd 模式下如果服务单元需要刷新, 用临时文件原子替换
+   `/etc/systemd/system/beamedge-server.service` 并执行 `systemctl daemon-reload`;
+   内容相同则跳过, 不执行 `systemctl enable/disable`, 也不改动 drop-in.
+7. force 模式下如果未枚举到 Xilinx PCIe 设备, 启动服务器前尝试
    `echo 1 > /sys/bus/pci/rescan`.
-7. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且
+8. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且
    `configs/server_config.json` 中的控制端口可以建立 TCP 连接.
-8. 成功后写入 `state: "success"`, 删除暂存的升级包和元数据, 清理临时文件.
-9. 健康检查失败 (或替换失败) 时, 普通模式恢复备份文件并重启旧版本, 写入
-   `state: "rolled_back"` (若旧版本也无法启动则为 `failed`). force 模式保留新文件;
-   如果 PCIe 仍无法枚举或健康检查失败, 写入 `state: "success"` 和重启提示, 并在
-   `beamedge-server.service` 已启用时重启系统, 重启后新服务器自动启动.
+9. 成功后写入 `state: "success"`, 删除暂存的升级包和元数据, 清理临时文件.
+10. 健康检查失败 (或替换失败) 时, 普通模式恢复备份文件和服务单元并再次
+    `systemctl daemon-reload`, 重启旧版本, 写入 `state: "rolled_back"`
+    (若旧版本也无法启动则为 `failed`). force 模式保留新文件; 如果 PCIe 仍无法枚举
+    或健康检查失败, 写入 `state: "success"` 和重启提示, 并在
+    `beamedge-server.service` 已启用时重启系统, 重启后新服务器自动启动.
 
 ### 2.5 查询状态
 

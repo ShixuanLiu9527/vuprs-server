@@ -1,0 +1,14 @@
+[Unit]
+Description=BeamEdge server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=@BEAMEDGE_DIR@
+ExecStart=/bin/bash "@BEAMEDGE_DIR@/scripts/runtime/run_server.sh"
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
