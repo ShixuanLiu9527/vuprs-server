@@ -1,7 +1,8 @@
 #!/bin/bash
 # Verify and apply a BeamEdge server update package.
 #
-# The update normally replaces only beamedge/server and beamedge/version.json.
+# The update replaces beamedge/server, beamedge/version.json and the updater
+# files beamedge/scripts/update/apply_update.sh and beamedge-update-tool.
 # In --force mode it also replaces beamedge/configs/hardware/fpga_config.json.
 # Other configs, model, xdma.ko and runtime libraries are not replaced.
 #
@@ -93,6 +94,20 @@ write_state()
     "${HELPER}" write-state "${args[@]}" || true
 }
 
+replace_file()
+{
+    local src="$1"
+    local dst="$2"
+    local mode="$3"
+    local tmp
+    tmp="$(mktemp "${STAGING_ROOT}/replace.XXXXXX")" || return 1
+    if ! cp -f "${src}" "${tmp}" || ! chmod "${mode}" "${tmp}" || ! mv -f "${tmp}" "${dst}"; then
+        rm -f "${tmp}"
+        return 1
+    fi
+    return 0
+}
+
 verify_package()
 {
     local package="$1"
@@ -117,6 +132,8 @@ verify_package()
     fi
     grep -qx 'beamedge/server' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/server"; }
     grep -qx 'beamedge/version.json' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/version.json"; }
+    grep -qx 'beamedge/scripts/update/apply_update.sh' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/apply_update.sh"; }
+    grep -qx 'beamedge/scripts/update/beamedge-update-tool' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/beamedge-update-tool"; }
     rm -f "${list_file}"
 
     local tmp_dir
@@ -255,6 +272,14 @@ rollback_server()
         cp -p "${backup_dir}/configs/hardware/fpga_config.json" \
             "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json" 2>/dev/null || true
     fi
+    if [ -f "${backup_dir}/scripts/update/apply_update.sh" ]; then
+        replace_file "${backup_dir}/scripts/update/apply_update.sh" \
+            "${BEAMEDGE_ROOT}/scripts/update/apply_update.sh" 0755 || true
+    fi
+    if [ -f "${backup_dir}/scripts/update/beamedge-update-tool" ]; then
+        replace_file "${backup_dir}/scripts/update/beamedge-update-tool" \
+            "${BEAMEDGE_ROOT}/scripts/update/beamedge-update-tool" 0755 || true
+    fi
     start_server "${mode}" || true
 }
 
@@ -346,7 +371,8 @@ apply_update()
 
     local work_dir
     work_dir="$(mktemp -d "${STAGING_ROOT}/apply.XXXXXX")" || die "cannot create temporary directory"
-    local extract_files=(beamedge/server beamedge/version.json)
+    local extract_files=(beamedge/server beamedge/version.json \
+        beamedge/scripts/update/apply_update.sh beamedge/scripts/update/beamedge-update-tool)
     if [ "${FORCE}" -eq 1 ]; then
         extract_files+=(beamedge/configs/hardware/fpga_config.json)
     fi
@@ -354,13 +380,22 @@ apply_update()
         rm -rf "${work_dir}"
         die "cannot extract update files from package"
     fi
+    local update_script_src="${work_dir}/beamedge/scripts/update/apply_update.sh"
+    local update_helper_src="${work_dir}/beamedge/scripts/update/beamedge-update-tool"
     [ -f "${work_dir}/beamedge/server" ] || { rm -rf "${work_dir}"; die "package missing server"; }
     [ -f "${work_dir}/beamedge/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
+    [ -f "${update_script_src}" ] || { rm -rf "${work_dir}"; die "package missing update script"; }
+    [ -f "${update_helper_src}" ] || { rm -rf "${work_dir}"; die "package missing update helper"; }
     if [ "${FORCE}" -eq 1 ] && [ ! -f "${work_dir}/beamedge/configs/hardware/fpga_config.json" ]; then
         rm -rf "${work_dir}"
         die "package missing configs/hardware/fpga_config.json"
     fi
-    chmod 0755 "${work_dir}/beamedge/server"
+    chmod 0755 "${work_dir}/beamedge/server" "${update_script_src}" "${update_helper_src}"
+    if ! bash -n "${update_script_src}" ||
+       ! "${update_helper_src}" --help >/dev/null 2>&1; then
+        rm -rf "${work_dir}"
+        die "invalid update script/helper in package"
+    fi
     local target_json="${work_dir}/beamedge/version.json"
     TARGET_JSON="${target_json}"
 
@@ -382,6 +417,15 @@ apply_update()
             had_fpga_config=1
         fi
     fi
+    local updater_backup_dir="${backup_dir}/scripts/update"
+    mkdir -p "${updater_backup_dir}" || { rm -rf "${work_dir}"; die "cannot create update script backup directory"; }
+    cp -p "${BEAMEDGE_ROOT}/scripts/update/apply_update.sh" "${updater_backup_dir}/apply_update.sh" || \
+        { rm -rf "${work_dir}"; die "cannot back up update script"; }
+    cp -p "${BEAMEDGE_ROOT}/scripts/update/beamedge-update-tool" "${updater_backup_dir}/beamedge-update-tool" || \
+        { rm -rf "${work_dir}"; die "cannot back up update helper"; }
+    chmod 0755 "${updater_backup_dir}/beamedge-update-tool" 2>/dev/null || true
+    # Use the backed-up helper for the rest of this apply run.
+    HELPER="${updater_backup_dir}/beamedge-update-tool"
 
     write_state "applying" "applying update" "${target_json}"
 
@@ -426,6 +470,17 @@ apply_update()
             die "failed to replace hardware config; rolled back"
         fi
         chmod 0644 "${BEAMEDGE_ROOT}/configs/hardware/fpga_config.json"
+    fi
+    log "replacing update scripts"
+    if ! replace_file "${update_script_src}" \
+                      "${BEAMEDGE_ROOT}/scripts/update/apply_update.sh" 0755 || \
+       ! replace_file "${update_helper_src}" \
+                      "${BEAMEDGE_ROOT}/scripts/update/beamedge-update-tool" 0755; then
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
+        APPLY_FINALIZED=1
+        write_state "rolled_back" "failed to replace update scripts; rolled back" "${target_json}"
+        rm -rf "${work_dir}"
+        die "failed to replace update scripts; rolled back"
     fi
 
     if [ "${FORCE}" -eq 1 ] && ! ensure_pcie_visible; then

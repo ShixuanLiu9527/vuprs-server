@@ -9,14 +9,14 @@ Exact frame layouts and command schemas are defined in
 
 | Flow | Transport | What changes | When effective |
 | :--- | :--- | :--- | :--- |
-| Server upgrade/downgrade | Port `8081` (data) + `8080` (control) | Only `server` and `version.json` | Immediately (server restarts) |
+| Server upgrade/downgrade | Port `8081` (data) + `8080` (control) | `server`, `version.json`, `scripts/update/apply_update.sh`, `scripts/update/beamedge-update-tool` (and `configs/hardware/fpga_config.json` in force mode) | Immediately (server restarts) |
 | Model update | Port `8080` control + `MODEL_DATA` | Configured RKNN model file | After server restart |
 | Array / FIR config update | Port `8080` control | `configs/array_config.json`, `configs/fir_config.json` (`length`) | After server restart |
 
-The server upgrade/downgrade flow never replaces configs, the model,
-`xdma.ko`, `fftw3` or `rknpu2`. The release tarball is still the complete
-`beamedge/` runtime tree, so the same archive can also be used for a fresh
-installation.
+The server upgrade/downgrade flow never replaces the model, `xdma.ko`,
+`fftw3`, `rknpu2` or other configs; the hardware config is only replaced in
+force mode. The release tarball is still the complete `beamedge/` runtime
+tree, so the same archive can also be used for a fresh installation.
 
 Components involved:
 
@@ -81,7 +81,9 @@ The helper and script verify all of the following:
 1. **SHA-256** of the received tarball matches the value announced in
    `UPDATE_HELLO`.
 2. **Archive safety**: every entry is under `beamedge/`, no entry escapes with
-   `..`, and `beamedge/server` and `beamedge/version.json` exist.
+   `..`, and `beamedge/server`, `beamedge/version.json`,
+   `beamedge/scripts/update/apply_update.sh` and
+   `beamedge/scripts/update/beamedge-update-tool` exist.
 3. **Version metadata**: `beamedge/version.json` is valid JSON with parseable
    `version`, `arch == "aarch64"`, and `kernel_vermagic`.
 4. **Platform compatibility**: `arch` matches the installed version, and
@@ -120,13 +122,17 @@ The old server then exits as the updater stops it. The updater:
      `server --server-config` process, and restarts with
      `scripts/runtime/run_server.sh` (setsid/nohup), logging to
      `.update/server.log`.
-3. Extracts `beamedge/server` and `beamedge/version.json` from the package and,
-   in force mode, also `beamedge/configs/hardware/fpga_config.json`; backs up
-   the current files into `.update/backup/`.
+3. Extracts `beamedge/server`, `beamedge/version.json` and the updater files
+   `beamedge/scripts/update/apply_update.sh` and
+   `beamedge/scripts/update/beamedge-update-tool` from the package and, in
+   force mode, also `beamedge/configs/hardware/fpga_config.json`; backs up the
+   current files into `.update/backup/`. The old helper copy is used for the
+   remainder of the running apply script so replacing the helper does not
+   affect the current transaction.
 4. Stops the running server.
-5. Atomically replaces `beamedge/server` and `beamedge/version.json` (and
-   `configs/hardware/fpga_config.json` in force mode) using temporary files
-   in `.update/` + `mv`; no other file is touched.
+5. Atomically replaces `beamedge/server`, `beamedge/version.json` and the two
+   updater files (and `configs/hardware/fpga_config.json` in force mode) using
+   temporary files in `.update/` + `mv`; no other file is touched.
 6. In force mode, if no Xilinx PCIe device is enumerated, tries
    `echo 1 > /sys/bus/pci/rescan` before starting the server.
 7. Starts the server and waits up to 20 seconds for health: the service/PID
