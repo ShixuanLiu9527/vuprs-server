@@ -21,13 +21,6 @@ namespace beamedge
                             region_lo(0.0), region_hi(0.0), jumpout(1e-10), max_iteration(2000) {}
     };
 
-    /** @brief Clamp value into [lo, hi]. */
-    template <typename T>
-    inline T Clamp(const T &value, const T &lo, const T &hi)
-    {
-        return value < lo ? lo : (value > hi ? hi : value);
-    }
-
     double rad2deg(double rad);
     double deg2rad(double deg);
 

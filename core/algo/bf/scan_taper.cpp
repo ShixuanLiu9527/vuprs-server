@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include "algo/bf/scan_taper.h"
+#include "misc/clamp.h"
 #include "logger/check.h"
 
 namespace
@@ -137,7 +138,7 @@ Eigen::VectorXd beamedge::BuildScanTaperWeights(const std::vector<Eigen::Vector3
         {
             const double radius_norm = (r_max > r_min) ? (radii[i] - r_min) / (r_max - r_min) : 0.0;
             const double position =
-                std::max(0.0, std::min(1.0, radius_norm)) * static_cast<double>(half_length - 1);
+                beamedge::Clamp(radius_norm, 0.0, 1.0) * static_cast<double>(half_length - 1);
             const int index = static_cast<int>(std::floor(position));
             const int next_index = std::min(index + 1, half_length - 1);
             const double fraction = position - static_cast<double>(index);
