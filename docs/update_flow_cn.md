@@ -7,12 +7,14 @@
 
 | 流程 | 传输方式 | 修改内容 | 生效时间 |
 | :--- | :--- | :--- | :--- |
-| 服务器升级/降级 | `8081` 端口 (数据) + `8080` 端口 (控制) | `server`, `version.json`, `scripts/update/apply_update.sh`, `scripts/update/beamedge-update-tool` (force 模式还包括 `configs/hardware/fpga_config.json`) | 立即生效 (服务器重启) |
+| 服务器升级/降级 | `8081` 端口 (数据) + `8080` 端口 (控制) | `server`, `version.json`, updater 文件 (`scripts/update/apply_update.sh`, `scripts/update/beamedge-update-tool`), `scripts/runtime/run_server.sh`, `xdma.ko`, `fftw3/`, `rknpu2/` (force 模式还包括 `configs/hardware/fpga_config.json`) | 立即生效 (服务器重启) |
 | 模型更新 | `8080` 端口控制命令 + `MODEL_DATA` | 配置的 RKNN 模型文件 | 服务器重启后 |
 | 阵列/FIR 配置更新 | `8080` 端口控制命令 | `configs/array_config.json`, `configs/fir_config.json` (`length`) | 服务器重启后 |
 
-服务器升级/降级不会替换 model, `xdma.ko`, `fftw3`, `rknpu2` 或其他配置;
-硬件配置只在 force 模式下替换. 发布包仍然是完整的 `beamedge/` 运行目录,
+服务器升级/降级不会替换 model 或其他配置; 硬件配置只在 force 模式下替换.
+systemd 服务单元 `/etc/systemd/system/beamedge-server.service` 由
+`scripts/runtime/setup/install_server_service.sh` 在板端生成, 不在升级包内,
+升级时不会覆盖. 发布包仍然是完整的 `beamedge/` 运行目录,
 因此同一个压缩包也可用于全新部署.
 
 涉及组件:
@@ -73,8 +75,10 @@ bash ./scripts/update/apply_update.sh --verify \
 1. **SHA-256**: 接收到的 tar 包与 `UPDATE_HELLO` 中声明的值一致.
 2. **压缩包安全**: 所有条目都在 `beamedge/` 下, 不含通过 `..` 逃逸的路径, 且
    包含 `beamedge/server`, `beamedge/version.json`,
-   `beamedge/scripts/update/apply_update.sh` 和
-   `beamedge/scripts/update/beamedge-update-tool`.
+   `beamedge/scripts/update/apply_update.sh`,
+   `beamedge/scripts/update/beamedge-update-tool`,
+   `beamedge/scripts/runtime/run_server.sh`, `beamedge/xdma.ko`, 以及
+   `beamedge/fftw3/` 和 `beamedge/rknpu2/` 下的文件.
 3. **版本信息**: `beamedge/version.json` 是合法 JSON, 包含可解析的 `version`,
    `arch == "aarch64"`, 以及 `kernel_vermagic`.
 4. **平台兼容**: `arch` 与已安装版本一致; `kernel_vermagic` 与已安装值一致
@@ -105,15 +109,19 @@ systemd 单元启动, 避免停止 `beamedge-server.service` 时被一起终止;
    - **手动模式**: 通过 `/run/beamedge.pid` 或匹配 `server --server-config` 的
      进程启停, 并使用 `scripts/runtime/run_server.sh` (setsid/nohup) 重启,
      日志写入 `.update/server.log`.
-3. 从包中解压 `beamedge/server`, `beamedge/version.json` 以及 updater 文件
+3. 从包中解压 `beamedge/server`, `beamedge/version.json`, updater 文件
    `beamedge/scripts/update/apply_update.sh` 和
-   `beamedge/scripts/update/beamedge-update-tool`; force 模式还会解压
+   `beamedge/scripts/update/beamedge-update-tool`,
+   `beamedge/scripts/runtime/run_server.sh`, `beamedge/xdma.ko`,
+   `beamedge/fftw3/` 和 `beamedge/rknpu2/`; force 模式还会解压
    `beamedge/configs/hardware/fpga_config.json`. 将当前文件备份到 `.update/backup/`.
    当前正在执行的 apply 脚本后续操作使用备份的旧 helper, 避免替换 helper 影响本次事务.
+   解压后校验 `run_server.sh` 的 bash 语法和 helper 可执行.
 4. 停止正在运行的服务器.
-5. 原子替换 `beamedge/server`, `beamedge/version.json` 和两个 updater 文件
-   (force 模式还包括 `configs/hardware/fpga_config.json`, 先写到 `.update/` 下的
-   临时文件再 `mv`); 不修改其他文件.
+5. 原子替换 `beamedge/server`, `beamedge/version.json`, 两个 updater 文件,
+   `scripts/runtime/run_server.sh`, `xdma.ko`, `fftw3/` 和 `rknpu2/`
+   (force 模式还包括 `configs/hardware/fpga_config.json`; 文件先写到 `.update/` 下
+   的临时文件再 `mv`, 目录先完整复制到临时目录再替换); 不修改其他文件.
 6. force 模式下如果未枚举到 Xilinx PCIe 设备, 启动服务器前尝试
    `echo 1 > /sys/bus/pci/rescan`.
 7. 启动服务器并最多等待 20 秒进行健康检查: 服务/PID 必须存活, 且

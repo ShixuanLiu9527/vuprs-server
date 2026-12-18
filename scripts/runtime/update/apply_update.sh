@@ -1,10 +1,11 @@
 #!/bin/bash
 # Verify and apply a BeamEdge server update package.
 #
-# The update replaces beamedge/server, beamedge/version.json and the updater
-# files beamedge/scripts/update/apply_update.sh and beamedge-update-tool.
+# The update replaces beamedge/server, beamedge/version.json, the updater files
+# under beamedge/scripts/update/, the startup script
+# beamedge/scripts/runtime/run_server.sh, xdma.ko, fftw3/ and rknpu2/.
 # In --force mode it also replaces beamedge/configs/hardware/fpga_config.json.
-# Other configs, model, xdma.ko and runtime libraries are not replaced.
+# Other configs, the model and the systemd service unit are not replaced.
 #
 # JSON parsing/writing, config comparison, version checks and SHA-256 are
 # implemented by the companion C++ helper beamedge-update-tool in this directory;
@@ -108,6 +109,35 @@ replace_file()
     return 0
 }
 
+replace_dir()
+{
+    local src="$1"
+    local dst="$2"
+    local tmp_new tmp_old
+    tmp_new="$(mktemp -d "${STAGING_ROOT}/dirnew.XXXXXX")" || return 1
+    tmp_old="$(mktemp -d "${STAGING_ROOT}/dirold.XXXXXX")" || { rm -rf "${tmp_new}"; return 1; }
+    rmdir "${tmp_old}" 2>/dev/null || true
+    if ! cp -a "${src}/." "${tmp_new}/"; then
+        rm -rf "${tmp_new}" "${tmp_old}"
+        return 1
+    fi
+    if [ -e "${dst}" ]; then
+        if ! mv "${dst}" "${tmp_old}"; then
+            rm -rf "${tmp_new}" "${tmp_old}"
+            return 1
+        fi
+    fi
+    if ! mv "${tmp_new}" "${dst}"; then
+        if [ -e "${tmp_old}" ]; then
+            mv "${tmp_old}" "${dst}" 2>/dev/null || true
+        fi
+        rm -rf "${tmp_new}"
+        return 1
+    fi
+    rm -rf "${tmp_old}"
+    return 0
+}
+
 verify_package()
 {
     local package="$1"
@@ -134,6 +164,10 @@ verify_package()
     grep -qx 'beamedge/version.json' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/version.json"; }
     grep -qx 'beamedge/scripts/update/apply_update.sh' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/apply_update.sh"; }
     grep -qx 'beamedge/scripts/update/beamedge-update-tool' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/update/beamedge-update-tool"; }
+    grep -qx 'beamedge/scripts/runtime/run_server.sh' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/scripts/runtime/run_server.sh"; }
+    grep -qx 'beamedge/xdma.ko' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/xdma.ko"; }
+    grep -Eq '^beamedge/fftw3/.' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/fftw3 files"; }
+    grep -Eq '^beamedge/rknpu2/.' "${list_file}" || { rm -f "${list_file}"; die "package missing beamedge/rknpu2 files"; }
     rm -f "${list_file}"
 
     local tmp_dir
@@ -280,6 +314,19 @@ rollback_server()
         replace_file "${backup_dir}/scripts/update/beamedge-update-tool" \
             "${BEAMEDGE_ROOT}/scripts/update/beamedge-update-tool" 0755 || true
     fi
+    if [ -f "${backup_dir}/scripts/runtime/run_server.sh" ]; then
+        replace_file "${backup_dir}/scripts/runtime/run_server.sh" \
+            "${BEAMEDGE_ROOT}/scripts/runtime/run_server.sh" 0755 || true
+    fi
+    if [ -f "${backup_dir}/xdma.ko" ]; then
+        replace_file "${backup_dir}/xdma.ko" "${BEAMEDGE_ROOT}/xdma.ko" 0644 || true
+    fi
+    if [ -d "${backup_dir}/fftw3" ]; then
+        replace_dir "${backup_dir}/fftw3" "${BEAMEDGE_ROOT}/fftw3" || true
+    fi
+    if [ -d "${backup_dir}/rknpu2" ]; then
+        replace_dir "${backup_dir}/rknpu2" "${BEAMEDGE_ROOT}/rknpu2" || true
+    fi
     start_server "${mode}" || true
 }
 
@@ -372,7 +419,9 @@ apply_update()
     local work_dir
     work_dir="$(mktemp -d "${STAGING_ROOT}/apply.XXXXXX")" || die "cannot create temporary directory"
     local extract_files=(beamedge/server beamedge/version.json \
-        beamedge/scripts/update/apply_update.sh beamedge/scripts/update/beamedge-update-tool)
+        beamedge/scripts/update/apply_update.sh beamedge/scripts/update/beamedge-update-tool \
+        beamedge/scripts/runtime/run_server.sh beamedge/xdma.ko \
+        beamedge/fftw3 beamedge/rknpu2)
     if [ "${FORCE}" -eq 1 ]; then
         extract_files+=(beamedge/configs/hardware/fpga_config.json)
     fi
@@ -382,16 +431,25 @@ apply_update()
     fi
     local update_script_src="${work_dir}/beamedge/scripts/update/apply_update.sh"
     local update_helper_src="${work_dir}/beamedge/scripts/update/beamedge-update-tool"
+    local run_script_src="${work_dir}/beamedge/scripts/runtime/run_server.sh"
+    local xdma_src="${work_dir}/beamedge/xdma.ko"
+    local fftw_dir_src="${work_dir}/beamedge/fftw3"
+    local rknpu_dir_src="${work_dir}/beamedge/rknpu2"
     [ -f "${work_dir}/beamedge/server" ] || { rm -rf "${work_dir}"; die "package missing server"; }
     [ -f "${work_dir}/beamedge/version.json" ] || { rm -rf "${work_dir}"; die "package missing version.json"; }
     [ -f "${update_script_src}" ] || { rm -rf "${work_dir}"; die "package missing update script"; }
     [ -f "${update_helper_src}" ] || { rm -rf "${work_dir}"; die "package missing update helper"; }
+    [ -f "${run_script_src}" ] || { rm -rf "${work_dir}"; die "package missing run_server.sh"; }
+    [ -f "${xdma_src}" ] || { rm -rf "${work_dir}"; die "package missing xdma.ko"; }
+    [ -d "${fftw_dir_src}" ] || { rm -rf "${work_dir}"; die "package missing fftw3"; }
+    [ -d "${rknpu_dir_src}" ] || { rm -rf "${work_dir}"; die "package missing rknpu2"; }
     if [ "${FORCE}" -eq 1 ] && [ ! -f "${work_dir}/beamedge/configs/hardware/fpga_config.json" ]; then
         rm -rf "${work_dir}"
         die "package missing configs/hardware/fpga_config.json"
     fi
-    chmod 0755 "${work_dir}/beamedge/server" "${update_script_src}" "${update_helper_src}"
+    chmod 0755 "${work_dir}/beamedge/server" "${update_script_src}" "${update_helper_src}" "${run_script_src}"
     if ! bash -n "${update_script_src}" ||
+       ! bash -n "${run_script_src}" ||
        ! "${update_helper_src}" --help >/dev/null 2>&1; then
         rm -rf "${work_dir}"
         die "invalid update script/helper in package"
@@ -424,6 +482,15 @@ apply_update()
     cp -p "${BEAMEDGE_ROOT}/scripts/update/beamedge-update-tool" "${updater_backup_dir}/beamedge-update-tool" || \
         { rm -rf "${work_dir}"; die "cannot back up update helper"; }
     chmod 0755 "${updater_backup_dir}/beamedge-update-tool" 2>/dev/null || true
+    mkdir -p "${backup_dir}/scripts/runtime" || { rm -rf "${work_dir}"; die "cannot create runtime script backup directory"; }
+    cp -p "${BEAMEDGE_ROOT}/scripts/runtime/run_server.sh" "${backup_dir}/scripts/runtime/run_server.sh" || \
+        { rm -rf "${work_dir}"; die "cannot back up run_server.sh"; }
+    cp -p "${BEAMEDGE_ROOT}/xdma.ko" "${backup_dir}/xdma.ko" || \
+        { rm -rf "${work_dir}"; die "cannot back up xdma.ko"; }
+    cp -a "${BEAMEDGE_ROOT}/fftw3" "${backup_dir}/fftw3" || \
+        { rm -rf "${work_dir}"; die "cannot back up fftw3"; }
+    cp -a "${BEAMEDGE_ROOT}/rknpu2" "${backup_dir}/rknpu2" || \
+        { rm -rf "${work_dir}"; die "cannot back up rknpu2"; }
     # Use the backed-up helper for the rest of this apply run.
     HELPER="${updater_backup_dir}/beamedge-update-tool"
 
@@ -481,6 +548,18 @@ apply_update()
         write_state "rolled_back" "failed to replace update scripts; rolled back" "${target_json}"
         rm -rf "${work_dir}"
         die "failed to replace update scripts; rolled back"
+    fi
+    log "replacing runtime files"
+    if ! replace_file "${run_script_src}" \
+                      "${BEAMEDGE_ROOT}/scripts/runtime/run_server.sh" 0755 || \
+       ! replace_file "${xdma_src}" "${BEAMEDGE_ROOT}/xdma.ko" 0644 || \
+       ! replace_dir "${fftw_dir_src}" "${BEAMEDGE_ROOT}/fftw3" || \
+       ! replace_dir "${rknpu_dir_src}" "${BEAMEDGE_ROOT}/rknpu2"; then
+        rollback_server "${mode}" "${backup_dir}" "${had_version_json}" "${had_fpga_config}"
+        APPLY_FINALIZED=1
+        write_state "rolled_back" "failed to replace runtime files; rolled back" "${target_json}"
+        rm -rf "${work_dir}"
+        die "failed to replace runtime files; rolled back"
     fi
 
     if [ "${FORCE}" -eq 1 ] && ! ensure_pcie_visible; then
