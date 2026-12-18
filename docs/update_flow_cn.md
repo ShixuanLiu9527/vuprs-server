@@ -12,10 +12,10 @@
 | 阵列/FIR 配置更新 | `8080` 端口控制命令 | `configs/array_config.json`, `configs/fir_config.json` (`length`) | 服务器重启后 |
 
 服务器升级/降级不会替换 model 或其他配置; 硬件配置只在 force 模式下替换.
-systemd 服务单元 `/etc/systemd/system/beamedge-server.service` 由
-`scripts/runtime/setup/install_server_service.sh` 在板端生成, 不在升级包内,
-升级时不会覆盖. 发布包仍然是完整的 `beamedge/` 运行目录,
-因此同一个压缩包也可用于全新部署.
+systemd 服务单元 `/etc/systemd/system/beamedge-server.service` 由随包分发的
+`scripts/setup/install_server_service.sh` 在板端生成, 服务单元文件本身不在
+升级包内; 在线升级流程不会执行该安装脚本, 也不会覆盖服务单元.
+发布包仍然是完整的 `beamedge/` 运行目录, 因此同一个压缩包也可用于全新部署.
 
 涉及组件:
 

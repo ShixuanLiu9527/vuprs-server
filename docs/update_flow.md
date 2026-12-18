@@ -16,10 +16,11 @@ Exact frame layouts and command schemas are defined in
 The server upgrade/downgrade flow never replaces the model or other configs;
 the hardware config is only replaced in force mode. The systemd unit
 `/etc/systemd/system/beamedge-server.service` is generated on the board by
-`scripts/runtime/setup/install_server_service.sh`, is not part of the release
-package and is not overwritten by updates. The release tarball is still the
-complete `beamedge/` runtime tree, so the same archive can also be used for a
-fresh installation.
+`scripts/setup/install_server_service.sh`, which is shipped in the package;
+the unit file itself is not in the package, and the online update flow neither
+runs the setup script nor overwrites the unit. The release tarball is still
+the complete `beamedge/` runtime tree, so the same archive can also be used
+for a fresh installation.
 
 Components involved:
 
