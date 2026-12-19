@@ -275,6 +275,70 @@ namespace
             CHECK(std::stod(response["params"]["sidelobe_level_db"].get<std::string>()) == 35.0);
         }
 
+        send_request(61, R"({"cmd":"change_beamformer","params":{"beamformer":"no_bf"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 61);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["params"]["channel"].get<std::string>() == "A1");
+            CHECK(response["params"]["channel_index"].get<std::string>() == "0");
+        }
+
+        send_request(62, R"({"cmd":"change_beamformer","params":{"beamformer":"no_bf","channel":"B3"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 62);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["params"]["channel"].get<std::string>() == "B3");
+            CHECK(response["params"]["channel_index"].get<std::string>() == "10");
+        }
+
+        send_request(63, R"({"cmd":"get_status","params":{}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 63);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["params"]["beamformer"].get<std::string>() == "no_bf");
+            CHECK(response["params"]["no_bf_channel"].get<std::string>() == "B3");
+            CHECK(response["params"]["no_bf_channel_index"].get<std::string>() == "10");
+        }
+
+        send_request(64, R"({"cmd":"change_beamformer","params":{"beamformer":"mvdr","channel":"A2"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 64);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(!response["ok"].get<bool>());
+            CHECK(response["error"].get<int>() == 3);
+        }
+
+        send_request(65, R"({"cmd":"change_beamformer","params":{"beamformer":"no_bf","channel":"A9"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 65);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(!response["ok"].get<bool>());
+            CHECK(response["error"].get<int>() == 3);
+        }
+
+        send_request(66, R"({"cmd":"change_beamformer","params":{"beamformer":"no_bf","channel":15}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 66);
+        {
+            auto response = nlohmann::json::parse(std::string(payload.begin(), payload.end()));
+            CHECK(response["ok"].get<bool>());
+            CHECK(response["params"]["channel"].get<std::string>() == "B8");
+            CHECK(response["params"]["channel_index"].get<std::string>() == "15");
+        }
+
+        send_request(67, R"({"cmd":"change_beamformer","params":{"beamformer":"cbf"}})");
+        CHECK(read_one(&header, &payload));
+        CHECK(header.request_id == 67);
+        CHECK(nlohmann::json::parse(std::string(payload.begin(), payload.end()))["ok"].get<bool>());
+
         beamedge::net::BfDataHeader bf;
         bf.sample_rate_millihz = 10000000;
         bf.sample_count = 4;

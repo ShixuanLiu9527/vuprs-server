@@ -115,6 +115,9 @@ namespace beamedge
         /** @brief True when the current strategy performs no beamforming (raw-channel pass-through). */
         bool BypassBeamforming() const;
 
+        /** @brief Selected raw ADC channel index when bypassing beamforming; -1 otherwise. */
+        int BypassChannelIndex() const;
+
         /* STEP 1: CONFIG */
 
         /**

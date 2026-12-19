@@ -1,11 +1,16 @@
 #ifndef BEAMEDGE_MOCK_CONTROL_SERVICE_H
 #define BEAMEDGE_MOCK_CONTROL_SERVICE_H
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <mutex>
 #include <string>
+#include "fpga/fpga_data_conversion.h"
+#include "misc/string_parse.h"
 #include "server/net/control_worker.h"
 
 namespace beamedge
@@ -77,9 +82,31 @@ namespace beamedge
                     const std::string name = params["beamformer"].get<std::string>();
                     if (name != "mvdr" && name != "cbf" && name != "dcrcb" && name != "no_bf")
                         return Err(ControlError::INVALID_PARAMS, "invalid beamformer");
+                    int no_bf_channel = 0;
+                    {
+                        std::lock_guard<std::mutex> lock(this->mut_);
+                        no_bf_channel = this->no_bf_channel_;
+                    }
+                    if (params.contains("channel"))
+                    {
+                        if (name != "no_bf")
+                            return Err(ControlError::INVALID_PARAMS, "channel is only valid for no_bf");
+                        int parsed_channel = 0;
+                        if (!ParseNoBfChannel(params["channel"], &parsed_channel))
+                            return Err(ControlError::INVALID_PARAMS, "invalid channel");
+                        no_bf_channel = parsed_channel;
+                    }
                     {
                         std::lock_guard<std::mutex> lock(this->mut_);
                         this->beamformer_ = name;
+                        this->no_bf_channel_ = no_bf_channel;
+                    }
+                    if (name == "no_bf")
+                    {
+                        ControlResult result = Ok();
+                        result.params["channel"] = beamedge::ADC_CHANNEL_ADDR_MAP[no_bf_channel];
+                        result.params["channel_index"] = std::to_string(no_bf_channel);
+                        return result;
                     }
                     return Ok();
                 }
@@ -252,6 +279,8 @@ namespace beamedge
                     {
                         std::lock_guard<std::mutex> lock(this->mut_);
                         result.params["beamformer"] = this->beamformer_;
+                        result.params["no_bf_channel"] = beamedge::ADC_CHANNEL_ADDR_MAP[this->no_bf_channel_];
+                        result.params["no_bf_channel_index"] = std::to_string(this->no_bf_channel_);
                         result.params["scan_taper"] = this->scan_taper_;
                         result.params["scan_taper_sidelobe_level_db"] = std::to_string(this->scan_taper_sidelobe_db_);
                     }
@@ -291,6 +320,54 @@ namespace beamedge
                 result.error = static_cast<int>(code);
                 result.info = info;
                 return result;
+            }
+
+            static bool ParseNoBfChannel(const nlohmann::json &value, int *channel_index)
+            {
+                if (value.is_string())
+                {
+                    const std::string text = value.get<std::string>();
+                    const int named_index = beamedge::FindValueInVec(beamedge::ADC_CHANNEL_ADDR_MAP, text);
+                    if (named_index >= 0)
+                    {
+                        *channel_index = named_index;
+                        return true;
+                    }
+                    if (text.empty() ||
+                        !std::all_of(text.begin(), text.end(),
+                                     [](unsigned char c) { return std::isdigit(c) != 0; }))
+                        return false;
+                    try
+                    {
+                        size_t parsed = 0;
+                        const unsigned long index = std::stoul(text, &parsed);
+                        if (parsed != text.size() || index >= ADC_CHANNEL_NUMBER)
+                            return false;
+                        *channel_index = static_cast<int>(index);
+                        return true;
+                    }
+                    catch (...)
+                    {
+                        return false;
+                    }
+                }
+                if (value.is_number_unsigned())
+                {
+                    const uint64_t index = value.get<uint64_t>();
+                    if (index >= ADC_CHANNEL_NUMBER)
+                        return false;
+                    *channel_index = static_cast<int>(index);
+                    return true;
+                }
+                if (value.is_number_integer())
+                {
+                    const int64_t index = value.get<int64_t>();
+                    if (index < 0 || index >= static_cast<int64_t>(ADC_CHANNEL_NUMBER))
+                        return false;
+                    *channel_index = static_cast<int>(index);
+                    return true;
+                }
+                return false;
             }
 
             static double ParseDouble(const std::string &value)
@@ -367,6 +444,7 @@ namespace beamedge
             std::atomic<double> covariance_average_index_{0.8};
             std::mutex mut_;
             std::string beamformer_ = "mvdr";
+            int no_bf_channel_ = 0;
             std::string scan_taper_ = "chebyshev";
             double scan_taper_sidelobe_db_ = 30.0;
         };

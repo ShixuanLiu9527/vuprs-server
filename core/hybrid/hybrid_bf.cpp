@@ -437,9 +437,12 @@ bool beamedge::HybridBeamformer::StartBeamformerWithConfiguration(const beamedge
         fir_len = this->bf->FIRLength();
         if (this->bf->BypassBeamforming())
         {
-            PARAM_CHECK(!fir_coefficients.empty() && !fir_coefficients[0].empty(),
-                        "hybrid_bf", " FIR bank is empty.");
-            fir_coefficients[0][0] = 1.0;
+            const int channel_index = this->bf->BypassChannelIndex();
+            PARAM_CHECK(channel_index >= 0 &&
+                            static_cast<size_t>(channel_index) < fir_coefficients.size() &&
+                            !fir_coefficients[channel_index].empty(),
+                        "hybrid_bf", " Invalid pass-through channel.");
+            fir_coefficients[channel_index][0] = 1.0;
             fir_initial_scale = 1.0;
         }
     }
