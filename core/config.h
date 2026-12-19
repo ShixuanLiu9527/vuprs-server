@@ -66,7 +66,7 @@
  * @defgroup AXI DMA buffer sizing.
  * @{
  */
-#define DMA_TARGET_BLOCKS_PER_SECOND 5 /* Target number of completed DMA blocks per second */
+#define DMA_TARGET_BLOCKS_PER_SECOND 10 /* Target number of completed DMA blocks per second */
 #define DMA_RING_CYCLE_TARGET_MS 1000  /* Target DMA descriptor ring cycle time, ms */
 #define DMA_BUFFER_POINTS_ALIGNMENT 16 /* Align DMA buffer points to 16 samples (64 bytes) */
 /**
