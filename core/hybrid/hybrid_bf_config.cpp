@@ -1,3 +1,4 @@
+#include <cmath>
 #include <fstream>
 #include "config.h"
 #include "hybrid/hybrid_bf_config.h"
@@ -14,9 +15,30 @@ void beamedge::HybridBeamformerConfig::SetDefault()
     this->bf_freq__hi = 3000.0;                /* upper boundary of beam former work frequency (unit: Hz) */
     this->bf_cov_snapshots_window_size = 30.0; /* Snapshots window size (to fit covariance matrix) */
     this->bf_cov_freq_average_index = 0.8;     /* frequency average index (to fit covariance matrix) */
-    this->dma__buffer_points = 8192;           /* Sampling points for each AXI DMA buffer */
-    this->dma__buffer_count = 20;              /* AXI DMA descriptor buffer count */
-    this->queue__cbuf_queue_size = 4;          /* [internal param] depth of multi-channel data queue */
+    this->dma__buffer_points = 0; /* Derived from fs in UpdateDmaBufferParameters() */
+    this->dma__buffer_count = 0;  /* Derived from fs in UpdateDmaBufferParameters() */
+    this->queue__cbuf_queue_size = 4; /* [internal param] depth of multi-channel data queue */
+    this->UpdateDmaBufferParameters();
+}
+
+void beamedge::HybridBeamformerConfig::UpdateDmaBufferParameters(uint32_t max_descriptor_count)
+{
+    const double fs = (std::isfinite(this->fs) && this->fs > 0.0) ? this->fs : DEFAULT_SAMPLING_FREQUENCY;
+    const double raw_points = fs / static_cast<double>(DMA_TARGET_BLOCKS_PER_SECOND);
+    const double alignment = static_cast<double>(DMA_BUFFER_POINTS_ALIGNMENT);
+    long points = std::lround(raw_points / alignment) * DMA_BUFFER_POINTS_ALIGNMENT;
+    if (points < DMA_BUFFER_POINTS_ALIGNMENT)
+        points = DMA_BUFFER_POINTS_ALIGNMENT;
+    this->dma__buffer_points = static_cast<uint32_t>(points);
+    const double cycle_seconds = static_cast<double>(DMA_RING_CYCLE_TARGET_MS) / 1000.0;
+    long count = std::lround(fs * cycle_seconds / static_cast<double>(this->dma__buffer_points));
+    if (count < 2)
+        count = 2;
+    if (max_descriptor_count > 0 && count > static_cast<long>(max_descriptor_count))
+        count = static_cast<long>(max_descriptor_count);
+    if (count < 1)
+        count = 1;
+    this->dma__buffer_count = static_cast<uint32_t>(count);
 }
 
 bool beamedge::HybridBeamformerConfig::FromJson(const std::string &json_filename)
@@ -102,6 +124,7 @@ bool beamedge::HybridBeamformerConfig::FromJson(const std::string &json_filename
                                               json_data["queue__cbuf_queue_size"], "value", true);
         this->mask.m_queue__cbuf_queue_size = true;
     }
+    this->UpdateDmaBufferParameters();
     return true;
 }
 

@@ -137,7 +137,7 @@ The runtime configuration files are:
 | `array_config.json` | Microphone array geometry and ADC channel assignment |
 | `fir_config.json` | FIR filter parameters (power-of-two `length` configurable via `set_fir_config`) |
 | `rknn_config.json` | Inference frequency range, frame time and model path |
-| `hybrid_default_config.json` | Sampling rate, target direction, wave velocity, DMA buffers |
+| `hybrid_default_config.json` | Sampling rate, target direction, wave velocity |
 | `logger_config.json` | Log output directories |
 
 ## Network Protocol

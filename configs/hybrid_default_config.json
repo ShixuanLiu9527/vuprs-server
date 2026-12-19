@@ -37,15 +37,6 @@
         "value": "0.8",
         "description": "frequency average index to fit covariance matrix"
     },
-    "dma__buffer_points": {
-        "value": "8192",
-        "unit": "points",
-        "description": "Sampling points of the frame, and the corresponding buffer size can be calculated as [dma__buffer_points] * 4"
-    },
-    "dma__buffer_count": {
-        "value": "20",
-        "description": "AXI DMA descriptor buffer count"
-    },
     "queue__cbuf_queue_size": {
         "value": "4",
         "description": "MAX size of circular buffer data queue"

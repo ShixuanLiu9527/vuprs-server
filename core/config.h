@@ -56,8 +56,19 @@
 #define MAX_SCANNING_POINTS_IN_HALF 10000   /* Upper bound to avoid unreasonable scan grid memory/time */
 #define MIN_SCANNING_ALTITUDE_DEG 1.0       /* Inclusive lower bound of scanning altitude (deg) */
 #define DEFAULT_SCANNING_ALTITUDE_MIN 15.0  /* Minium altitude angle for scanning */
-#define SCAN_MAX_RATE_HZ 40                 /* Max scan update rate (snapshot capture + power map), Hz */
+#define SCAN_MAX_RATE_HZ 60                 /* Max scan update rate (snapshot capture + power map), Hz */
 #define INFERENCE_MAX_RATE_HZ 10            /* Max inference trigger rate, Hz */
+/**
+ * @}
+ */
+
+/**
+ * @defgroup AXI DMA buffer sizing.
+ * @{
+ */
+#define DMA_TARGET_BLOCKS_PER_SECOND 5 /* Target number of completed DMA blocks per second */
+#define DMA_RING_CYCLE_TARGET_MS 1000  /* Target DMA descriptor ring cycle time, ms */
+#define DMA_BUFFER_POINTS_ALIGNMENT 16 /* Align DMA buffer points to 16 samples (64 bytes) */
 /**
  * @}
  */

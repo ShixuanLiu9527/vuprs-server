@@ -218,8 +218,8 @@
 | `min_frequency` | 最小波束形成频带边界 Hz (`10.0`) |
 | `max_frequency` | 最大波束形成频带边界 Hz (`max_fs / 2`) |
 | `fft_points` | 循环缓冲/FFT 点数 (默认配置 `1024`) |
-| `dma_buffer_points` | 当前配置的 DMA 缓冲采样点数 |
-| `dma_buffer_count` | 当前配置的 DMA 缓冲个数 |
+| `dma_buffer_points` | 根据 `fs` 动态计算的 DMA 缓冲采样点数 (目标约为 `DMA_TARGET_BLOCKS_PER_SECOND` 个数据块/秒, 可在 `core/config.h` 配置) |
+| `dma_buffer_count` | 根据 `fs` 动态计算的 DMA 描述符环个数 (目标约为 `DMA_RING_CYCLE_TARGET_MS` 的环周期, 并受硬件 DDR 与 SG BRAM 容量上限约束, 可在 `core/config.h` 配置) |
 | `fir_length` | 当前配置的 FIR 滤波器长度 |
 | `fir_min_length` | `fir_config.json` 中的最小 FIR 长度 |
 | `fir_max_length` | FPGA 上报的最大 FIR 长度 |
@@ -329,7 +329,7 @@
 | `frequency_resolution_hz` | FFT 频点间隔 `fs / fft_points` |
 | `band_bins` | `[lower_frequency, upper_frequency]` 覆盖的 FFT 频点数 |
 | `inference_frame_samples` | 在 `fs` 下单个推理帧所需采样点数; 推理不可用时为 `"0"` |
-| `dma_buffer_points` | 候选 DMA 缓冲点数 |
+| `dma_buffer_points` | 根据候选 `fs` 动态计算的 DMA 缓冲点数 |
 | `fir_length` | 当前 FIR 滤波器长度 |
 | `snapshot_time_seconds` | `snapshot_window_size * fft_points / fs` |
 | `block_period_seconds` | `dma_buffer_points / fs` |
@@ -390,7 +390,7 @@
 
 响应 `params`: 无.
 
-使用当前 `wave_velocity` 更新扫描网格和算法选项, 并开启 `SCAN_DATA` 推送. MVDR-DL 在求解失败时逐频点回退均匀 CBF. CBF 扫描模式使用 `change_scan_taper` 选择的扫描加权. 扫描帧推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (40 Hz). 错误: `3` 参数非法; `6` 扫描选项设置失败.
+使用当前 `wave_velocity` 更新扫描网格和算法选项, 并开启 `SCAN_DATA` 推送. MVDR-DL 在求解失败时逐频点回退均匀 CBF. CBF 扫描模式使用 `change_scan_taper` 选择的扫描加权. 扫描帧推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (60 Hz). 错误: `3` 参数非法; `6` 扫描选项设置失败.
 
 ##### `disable_scan`
 
@@ -581,7 +581,7 @@ power_dB = min_power_mdb / 1000
 ```
 
 - 帧头 `sequence` 每个扫描帧递增.
-- 仅在 `enable_scan` 开启扫描且存在控制客户端会话时推送; `disable_scan` 后停止. 推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (40 Hz).
+- 仅在 `enable_scan` 开启扫描且存在控制客户端会话时推送; `disable_scan` 后停止. 推送速率限制为不超过 `SCAN_MAX_RATE_HZ` (60 Hz).
 
 ## 7. INFERENCE_DATA
 

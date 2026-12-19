@@ -218,8 +218,8 @@ Response `params`:
 | `min_frequency` | minimum beamforming band edge in Hz (`10.0`) |
 | `max_frequency` | maximum beamforming band edge in Hz (`max_fs / 2`) |
 | `fft_points` | circular buffer / FFT point count (`1024` in the default config) |
-| `dma_buffer_points` | configured DMA buffer size in samples |
-| `dma_buffer_count` | configured DMA buffer count |
+| `dma_buffer_points` | DMA buffer size in samples derived from `fs` (targets `DMA_TARGET_BLOCKS_PER_SECOND` completed blocks per second, configurable in `core/config.h`) |
+| `dma_buffer_count` | DMA descriptor ring count derived from `fs` (targets `DMA_RING_CYCLE_TARGET_MS` ring cycle time, capped by hardware DDR and SG BRAM capacity, configurable in `core/config.h`) |
 | `fir_length` | current configured FIR filter length |
 | `fir_min_length` | minimum supported FIR filter length from `fir_config.json` |
 | `fir_max_length` | maximum FIR filter length reported by the FPGA |
@@ -329,7 +329,7 @@ Response `params`:
 | `frequency_resolution_hz` | FFT bin spacing `fs / fft_points` |
 | `band_bins` | number of FFT bins covered by `[lower_frequency, upper_frequency]` |
 | `inference_frame_samples` | samples required for one inference frame at `fs`; `"0"` when inference is unavailable |
-| `dma_buffer_points` | candidate DMA buffer size |
+| `dma_buffer_points` | candidate DMA buffer size derived from the candidate `fs` |
 | `fir_length` | current FIR filter length |
 | `snapshot_time_seconds` | `snapshot_window_size * fft_points / fs` |
 | `block_period_seconds` | `dma_buffer_points / fs` |
@@ -390,7 +390,7 @@ Sets the CBF scan amplitude taper. `chebyshev` uses a Dolph-Chebyshev window map
 
 Response `params`: none.
 
-Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode uses the taper selected by `change_scan_taper`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (40 Hz). Errors: `3` invalid parameters; `6` scan options failed.
+Updates scan grid and algorithm options using the current `wave_velocity` and enables `SCAN_DATA` push. MVDR-DL falls back to uniform CBF per frequency bin when the loaded solve fails. CBF scan mode uses the taper selected by `change_scan_taper`. Scan frames are rate-limited to at most `SCAN_MAX_RATE_HZ` (60 Hz). Errors: `3` invalid parameters; `6` scan options failed.
 
 ##### `disable_scan`
 
@@ -581,7 +581,7 @@ power_dB = min_power_mdb / 1000
 ```
 
 - Frame header `sequence` increments for each scan frame.
-- Frames are pushed while scan is enabled by `enable_scan` and a control client session is attached; `disable_scan` stops the push. The push rate is limited to at most `SCAN_MAX_RATE_HZ` (40 Hz).
+- Frames are pushed while scan is enabled by `enable_scan` and a control client session is attached; `disable_scan` stops the push. The push rate is limited to at most `SCAN_MAX_RATE_HZ` (60 Hz).
 
 ## 7. INFERENCE_DATA
 

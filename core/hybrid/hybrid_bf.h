@@ -247,6 +247,8 @@ namespace beamedge
 
         /* ------ Capability/limits queries ------ */
         double MaxSamplingFrequency() const;
+        /** @brief Maximum DMA descriptor count allowed by hardware DDR and SG BRAM capacity. */
+        uint32_t MaxDmaBufferCount(uint32_t buffer_points) const;
         uint32_t SignalPoints() const;
         uint32_t FIRLength() const;
         uint32_t FIRMinimumLength() const;

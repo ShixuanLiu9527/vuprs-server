@@ -62,6 +62,16 @@ namespace beamedge
         bool FromJson(const std::string &json_filename);
 
         /**
+         * @brief Derive DMA buffer points and descriptor count from fs.
+         *
+         * @note DMA buffer points target DMA_TARGET_BLOCKS_PER_SECOND completed
+         * @note blocks per second (aligned to DMA_BUFFER_POINTS_ALIGNMENT), and
+         * @note the descriptor count targets a DMA_RING_CYCLE_TARGET_MS ring cycle,
+         * @note capped to max_descriptor_count when it is non-zero.
+         */
+        void UpdateDmaBufferParameters(uint32_t max_descriptor_count = 0);
+
+        /**
          * @brief Merger config with another config.
          *
          * @note For each field, if the corresponding mask in other.mask is true,
@@ -80,6 +90,7 @@ namespace beamedge
             this->dma__buffer_points = other.mask.m_dma__buffer_points ? other.dma__buffer_points : this->dma__buffer_points;
             this->dma__buffer_count = other.mask.m_dma__buffer_count ? other.dma__buffer_count : this->dma__buffer_count;
             this->queue__cbuf_queue_size = other.mask.m_queue__cbuf_queue_size ? other.queue__cbuf_queue_size : this->queue__cbuf_queue_size;
+            this->UpdateDmaBufferParameters();
         }
 
         /** @brief Reset all fields to default value, and reset mask. */

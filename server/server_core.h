@@ -90,6 +90,7 @@ namespace beamedge
 
     private:
         bool LoadServerConfigFromJson(const std::string &filename);
+        void UpdateDmaBufferConfig(HybridBeamformerConfig *config);
         bool CheckUpdateToken(const nlohmann::json &params);
         bool LoadServerVersion();
         bool LoadModelPath();
