@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(beamedge VERSION 1.2.0)
+project(beamedge VERSION 1.2.1)
 
 # Set C++ standard
 
