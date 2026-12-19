@@ -83,18 +83,15 @@ namespace beamedge
                     if (name != "mvdr" && name != "cbf" && name != "dcrcb" && name != "no_bf")
                         return Err(ControlError::INVALID_PARAMS, "invalid beamformer");
                     int no_bf_channel = 0;
+                    if (name == "no_bf")
                     {
-                        std::lock_guard<std::mutex> lock(this->mut_);
-                        no_bf_channel = this->no_bf_channel_;
-                    }
-                    if (params.contains("channel"))
-                    {
-                        if (name != "no_bf")
-                            return Err(ControlError::INVALID_PARAMS, "channel is only valid for no_bf");
-                        int parsed_channel = 0;
-                        if (!ParseNoBfChannel(params["channel"], &parsed_channel))
+                        if (params.contains("channel") &&
+                            !ParseNoBfChannel(params["channel"], &no_bf_channel))
                             return Err(ControlError::INVALID_PARAMS, "invalid channel");
-                        no_bf_channel = parsed_channel;
+                    }
+                    else if (params.contains("channel"))
+                    {
+                        return Err(ControlError::INVALID_PARAMS, "channel is only valid for no_bf");
                     }
                     {
                         std::lock_guard<std::mutex> lock(this->mut_);

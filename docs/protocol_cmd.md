@@ -301,11 +301,11 @@ Stops and restarts the beamformer using the current configuration. Errors: `4` s
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
 | `beamformer` | string | yes | `mvdr`, `cbf`, `dcrcb` or `no_bf`; `no_bf` bypasses weight solving and outputs the selected raw ADC channel through the FIR bank |
-| `channel` | string or integer | no | only valid for `no_bf`: ADC channel name `A1`-`A8`/`B1`-`B8` or index `0`-`15` (`A1`=0, ..., `B8`=15); omitted keeps the current selection, initially `A1` (`0`). Other algorithms with this field return error `3` |
+| `channel` | string or integer | no | only valid for `no_bf`: ADC channel id (`0`-`15`, `A1`=0, ..., `B8`=15) or channel name `A1`-`A8`/`B1`-`B8`; omitted defaults to `A1` (channel 0). Other algorithms with this field return error `3` |
 
 Response `params`: for `no_bf`, returns `channel` (channel name) and `channel_index` (`"0"`-`"15"`); empty object `{}` for other algorithms.
 
-Stops the beamformer, binds the selected algorithm, updates the reported `beamformer` name and selected `no_bf` channel, then restarts with the current configuration. The covariance matrix and the last selected `no_bf` channel are retained across algorithm changes. Errors: `3` missing or invalid algorithm, invalid `channel`, or `channel` used with a non-`no_bf` algorithm; `4` stop/change/start failed.
+Stops the beamformer, binds the selected algorithm, updates the reported `beamformer` name and selected `no_bf` channel, then restarts with the current configuration. The covariance matrix is retained across algorithm changes. Errors: `3` missing or invalid algorithm, invalid `channel`, or `channel` used with a non-`no_bf` algorithm; `4` stop/change/start failed.
 
 ##### `redirect`
 
