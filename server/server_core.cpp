@@ -252,6 +252,16 @@ beamedge::ServerCore::~ServerCore()
     this->CloseModelUpload(true);
 }
 
+void beamedge::ServerCore::UpdateDmaBufferConfig(beamedge::HybridBeamformerConfig *config)
+{
+    if (config == nullptr)
+        return;
+    config->UpdateDmaBufferParameters();
+    const uint32_t max_descriptor_count = this->beamformer_.MaxDmaBufferCount(config->dma__buffer_points);
+    if (max_descriptor_count > 0)
+        config->UpdateDmaBufferParameters(max_descriptor_count);
+}
+
 bool beamedge::ServerCore::LoadServerConfigFromJson(const std::string &filename)
 {
     std::ifstream f;
@@ -663,6 +673,7 @@ void beamedge::ServerCore::InitSystemConfigFiles(const beamedge::SystemConfigFil
         {
             std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
             config_result &= this->bf_config_.FromJson(config.hybrid_default_config_json);
+            this->UpdateDmaBufferConfig(&this->bf_config_);
         }
         RUNTIME_CHECK(config_result, "server", "Config error.");
         this->beamformer_.SetResultCallback([this](BeamformerResultMeta &&meta)
@@ -1117,6 +1128,7 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         std::string error;
         if (!ParseAlgorithmParams(params, &config, &error))
             return Error(ControlError::INVALID_PARAMS, error);
+        this->UpdateDmaBufferConfig(&config);
 
         std::string info;
         {
@@ -1182,6 +1194,7 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         std::string error;
         if (!ParseAlgorithmParams(params, &config, &error))
             return Error(ControlError::INVALID_PARAMS, error);
+        this->UpdateDmaBufferConfig(&config);
         std::string info;
         {
             std::lock_guard<std::mutex> lock(this->mut_bf_); /* LOCK */

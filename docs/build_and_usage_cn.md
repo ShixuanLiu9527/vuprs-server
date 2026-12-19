@@ -237,7 +237,7 @@ sudo bash ./scripts/runtime/run_server.sh
 | `array_config.json` | 麦克风阵列坐标与 ADC 通道分配 |
 | `fir_config.json` | FIR 滤波器参数 (`length` 必须为 2 的幂, 可通过 `set_fir_config` 配置) |
 | `rknn_config.json` | 推理频率范围, 帧时长, 模型路径 |
-| `hybrid_default_config.json` | 采样率, 目标指向, 声速, DMA 缓冲等默认参数 |
+| `hybrid_default_config.json` | 采样率, 目标指向, 声速等默认参数 |
 | `logger_config.json` | 日志输出目录 |
 
 ## 9. 主机侧网络测试

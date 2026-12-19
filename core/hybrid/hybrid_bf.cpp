@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include "config.h"
@@ -116,6 +117,18 @@ double beamedge::HybridBeamformer::HardwareSamplingFrequency()
 double beamedge::HybridBeamformer::MaxSamplingFrequency() const
 {
     return this->controller->dev__adc_controller.MaxSamplingFrequency();
+}
+
+uint32_t beamedge::HybridBeamformer::MaxDmaBufferCount(uint32_t buffer_points) const
+{
+    if (!this->controller || !this->controller->ConfigDone() || buffer_points == 0)
+        return 0;
+    const uint64_t buffer_bytes = static_cast<uint64_t>(buffer_points) * sizeof(uint32_t);
+    const uint64_t ddr_capacity = static_cast<uint64_t>(this->controller->mem__ddr.MaxSizeBytes());
+    const uint64_t sg_bram_capacity = static_cast<uint64_t>(this->controller->mem__sg_bram.MaxSizeBytes());
+    const uint64_t ddr_max_count = ddr_capacity / buffer_bytes;
+    const uint64_t sg_max_count = sg_bram_capacity / sizeof(beamedge::ScatterGatherDescriptor);
+    return static_cast<uint32_t>(std::min(ddr_max_count, sg_max_count));
 }
 
 uint32_t beamedge::HybridBeamformer::SignalPoints() const
@@ -394,7 +407,13 @@ bool beamedge::HybridBeamformer::StartBeamformerWithConfiguration(const beamedge
     }
     /* Step 2: Initialize loop cycle */
     this->bf_cycle_us.store(std::max(1000, desc_cycle_us / 10));
-    this->cbuf_cycle_us.store(std::max(1000, desc_cycle_us / 20));
+    {
+        /* Poll the circular buffer relative to its own refresh period, which is
+         * independent of the DMA block size derived from fs. */
+        const uint32_t cbuf_points = this->controller->dev__circular_buffer.SignalPoints();
+        const int cbuf_refresh_us = static_cast<int>(1000000.0 * static_cast<double>(cbuf_points) / config.fs);
+        this->cbuf_cycle_us.store(std::max(1000, cbuf_refresh_us / 4));
+    }
     HYBRID_LOG(V_DEBUG) << "DMA interrupt cycle time = " + std::to_string(this->bf_cycle_us.load()) + " us";
     HYBRID_LOG(V_DEBUG) << "Circular buffer interrupt cycle time = " + std::to_string(this->cbuf_cycle_us.load()) + " us";
 #if BEAMEDGE_DEBUG
