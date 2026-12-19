@@ -98,6 +98,11 @@ bool beamedge::BeamFormingEngine::BypassBeamforming() const
     return this->strategy_ != nullptr && this->strategy_->BypassBeamforming();
 }
 
+int beamedge::BeamFormingEngine::BypassChannelIndex() const
+{
+    return this->strategy_ != nullptr ? this->strategy_->BypassChannelIndex() : -1;
+}
+
 void beamedge::BeamFormingEngine::ResetAll()
 {
     this->fs = 0.0;

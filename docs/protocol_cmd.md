@@ -110,6 +110,7 @@ Envelope rules:
 - Boolean-like flags use the strings `"0"` and `"1"`, for example `running`, `scan_enabled`, `inference_ready`.
 - `array_config` and `fir_config` are nested JSON objects; their leaf numeric values follow the corresponding config file format.
 - For `size` (`model_update_begin`, `UPDATE_HELLO`) and `length` (`set_fir_config`), the server also accepts an unsigned JSON integer. Strings are the canonical form for all numeric fields.
+- The `channel` parameter of `change_beamformer` accepts an ADC channel name (`A1`-`A8`, `B1`-`B8`) or a 0-based index (`0`-`15`, as a string or JSON integer).
 - Fields not mentioned in a command's parameter table are ignored. Optional fields omitted from a request keep their current configured value.
 
 ### 4.3 Error Codes
@@ -152,7 +153,7 @@ Active server update:
 | `start` | `{}` | start the beamformer with the current configuration |
 | `stop` | `{}` | stop the beamformer and reset hardware |
 | `reset` | `{}` | stop and restart with the current configuration |
-| `change_beamformer` | `{"beamformer":"mvdr"}` | switch algorithm: `mvdr`, `cbf`, `dcrcb`, `no_bf` |
+| `change_beamformer` | `{"beamformer":"mvdr"}` | switch algorithm: `mvdr`, `cbf`, `dcrcb`, `no_bf`; `no_bf` accepts optional `channel` to select the pass-through channel |
 | `change_scan_taper` | `{"taper":"chebyshev","sidelobe_level_db":"30"}` | select CBF scan amplitude taper: `none`, `chebyshev` |
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | change pointing direction |
 | `validate_config` | partial algorithm parameters | validate candidate algorithm parameters without applying |
@@ -240,6 +241,8 @@ Response `params`:
 | :--- | :--- |
 | `running` | `"1"` while the beamformer is running, otherwise `"0"` |
 | `beamformer` | current algorithm name: `mvdr`, `cbf`, `dcrcb` or `no_bf` |
+| `no_bf_channel` | selected `no_bf` ADC channel name (`A1`-`A8`, `B1`-`B8`); initially `A1` |
+| `no_bf_channel_index` | selected `no_bf` channel index (`0`-`15`); initially `0` |
 | `fs` | configured sampling frequency |
 | `scan_points` | configured scan grid `points` |
 | `scan_alt_min` | configured scan minimum altitude in degrees |
@@ -297,11 +300,12 @@ Stops and restarts the beamformer using the current configuration. Errors: `4` s
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `beamformer` | string | yes | `mvdr`, `cbf`, `dcrcb` or `no_bf`; `no_bf` bypasses weight solving and outputs raw channel 0 |
+| `beamformer` | string | yes | `mvdr`, `cbf`, `dcrcb` or `no_bf`; `no_bf` bypasses weight solving and outputs the selected raw ADC channel through the FIR bank |
+| `channel` | string or integer | no | only valid for `no_bf`: ADC channel id (`0`-`15`, `A1`=0, ..., `B8`=15) or channel name `A1`-`A8`/`B1`-`B8`; omitted defaults to `A1` (channel 0). Other algorithms with this field return error `3` |
 
-Response `params`: none.
+Response `params`: for `no_bf`, returns `channel` (channel name) and `channel_index` (`"0"`-`"15"`); empty object `{}` for other algorithms.
 
-Stops the beamformer, binds the selected algorithm, updates the reported `beamformer` name and restarts with the current configuration. The covariance matrix is retained across algorithm changes. Errors: `3` missing or invalid algorithm; `4` stop/change/start failed.
+Stops the beamformer, binds the selected algorithm, updates the reported `beamformer` name and selected `no_bf` channel, then restarts with the current configuration. The covariance matrix is retained across algorithm changes. Errors: `3` missing or invalid algorithm, invalid `channel`, or `channel` used with a non-`no_bf` algorithm; `4` stop/change/start failed.
 
 ##### `redirect`
 

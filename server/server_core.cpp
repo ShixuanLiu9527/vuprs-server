@@ -10,6 +10,7 @@
 #include "algo/bf/bf_array.h"
 #include "algo/bf/fir.h"
 #include "algo/bf/scan_taper.h"
+#include "fpga/fpga_data_conversion.h"
 #include "logger/check.h"
 #include "logger/log_manager.h"
 #include "misc/string_parse.h"
@@ -80,6 +81,56 @@ namespace
         if (params[key].is_number_unsigned() || params[key].is_number_integer())
         {
             *value = params[key].get<uint64_t>();
+            return true;
+        }
+        return false;
+    }
+
+    bool ParseNoBfChannel(const nlohmann::json &value, int *channel_index)
+    {
+        if (channel_index == nullptr)
+            return false;
+        if (value.is_string())
+        {
+            const std::string text = value.get<std::string>();
+            const int named_index = beamedge::FindValueInVec(beamedge::ADC_CHANNEL_ADDR_MAP, text);
+            if (named_index >= 0)
+            {
+                *channel_index = named_index;
+                return true;
+            }
+            if (text.empty() ||
+                !std::all_of(text.begin(), text.end(),
+                             [](unsigned char c) { return std::isdigit(c) != 0; }))
+                return false;
+            try
+            {
+                size_t parsed = 0;
+                const unsigned long index = std::stoul(text, &parsed);
+                if (parsed != text.size() || index >= ADC_CHANNEL_NUMBER)
+                    return false;
+                *channel_index = static_cast<int>(index);
+                return true;
+            }
+            catch (...)
+            {
+                return false;
+            }
+        }
+        if (value.is_number_unsigned())
+        {
+            const uint64_t index = value.get<uint64_t>();
+            if (index >= ADC_CHANNEL_NUMBER)
+                return false;
+            *channel_index = static_cast<int>(index);
+            return true;
+        }
+        if (value.is_number_integer())
+        {
+            const int64_t index = value.get<int64_t>();
+            if (index < 0 || index >= static_cast<int64_t>(ADC_CHANNEL_NUMBER))
+                return false;
+            *channel_index = static_cast<int>(index);
             return true;
         }
         return false;
@@ -681,10 +732,11 @@ void beamedge::ServerCore::SetPublisher(const std::shared_ptr<net::FramePublishe
     this->publisher_ = publisher;
 }
 
-void beamedge::ServerCore::UpdateBeamformerName(const std::string &name)
+void beamedge::ServerCore::UpdateBeamformerState(const std::string &name, int no_bf_channel)
 {
     std::lock_guard<std::mutex> lock(this->mut_status_);
     this->beamformer_name_ = name;
+    this->no_bf_channel_ = no_bf_channel;
 }
 
 void beamedge::ServerCore::OnBfResult(BeamformerResultMeta &&meta)
@@ -937,6 +989,20 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         if (!params.contains("beamformer") || !params["beamformer"].is_string())
             return Error(ControlError::INVALID_PARAMS, "missing beamformer");
         const std::string name = params["beamformer"].get<std::string>();
+        if (name != "mvdr" && name != "cbf" && name != "dcrcb" && name != "no_bf")
+            return Error(ControlError::INVALID_PARAMS, "invalid beamformer");
+        int no_bf_channel = 0;
+        if (name == "no_bf")
+        {
+            /* Omitted channel defaults to A1 (index 0). */
+            if (params.contains("channel") &&
+                !ParseNoBfChannel(params["channel"], &no_bf_channel))
+                return Error(ControlError::INVALID_PARAMS, "invalid channel");
+        }
+        else if (params.contains("channel"))
+        {
+            return Error(ControlError::INVALID_PARAMS, "channel is only valid for no_bf");
+        }
         std::unique_ptr<BeamFormingAlgo> algorithm;
         if (name == "mvdr")
             algorithm = std::make_unique<BF_MVDR>();
@@ -944,10 +1010,8 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
             algorithm = std::make_unique<BF_CBF>();
         else if (name == "dcrcb")
             algorithm = std::make_unique<BF_DCRCB>();
-        else if (name == "no_bf")
-            algorithm = std::make_unique<BF_None>();
         else
-            return Error(ControlError::INVALID_PARAMS, "invalid beamformer");
+            algorithm = std::make_unique<BF_None>(no_bf_channel);
         HybridBeamformerConfig config;
         {
             std::lock_guard<std::mutex> lock(this->mut_bf_config_); /* LOCK */
@@ -959,11 +1023,17 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
             return Error(ControlError::NOT_READY, "beamformer stop failed");
         if (!this->beamformer_.BindBeamformer(std::move(algorithm)))
             return Error(ControlError::NOT_READY, "beamformer change failed");
-        /* Name reflects the bound algorithm even if run() fails. */
-        this->UpdateBeamformerName(name);
+        /* Name and selected pass-through channel reflect the bound algorithm even if run() fails. */
+        this->UpdateBeamformerState(name, no_bf_channel);
         if (!this->beamformer_.run(config))
             return Error(ControlError::NOT_READY, "beamformer change failed");
-        return Ok();
+        auto result = Ok();
+        if (name == "no_bf")
+        {
+            result.params["channel"] = beamedge::ADC_CHANNEL_ADDR_MAP[no_bf_channel];
+            result.params["channel_index"] = std::to_string(no_bf_channel);
+        }
+        return result;
     }
     if (cmd == "change_scan_taper")
     {
@@ -1206,6 +1276,8 @@ beamedge::net::ControlResult beamedge::ServerCore::Execute(const std::string &cm
         {
             std::lock_guard<std::mutex> lock(this->mut_status_); /* LOCK */
             result.params["beamformer"] = this->beamformer_name_;
+            result.params["no_bf_channel"] = beamedge::ADC_CHANNEL_ADDR_MAP[this->no_bf_channel_];
+            result.params["no_bf_channel_index"] = std::to_string(this->no_bf_channel_);
         }
         HybridBeamformerConfig config;
         {

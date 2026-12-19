@@ -22,7 +22,7 @@ Related project: [beamedge](https://github.com/ShixuanLiu9527/beamedge.git)
 
 - **FPGA data acquisition** - AXI-Lite register access and AXI-Stream/DDR transfers over XDMA.
 - **Broadband beamforming**
-  - pluggable `CBF`, `MVDR` and `DCRCB` algorithms behind a persistent `BeamFormingEngine`, plus a `no_bf` pass-through that bypasses the weight solve and outputs raw channel 0;
+  - pluggable `CBF`, `MVDR` and `DCRCB` algorithms behind a persistent `BeamFormingEngine`, plus a `no_bf` pass-through that bypasses the weight solve and outputs a selectable raw ADC channel (default `A1`/channel 0);
   - the engine owns the array, signal history, covariance matrices, scan state and FIR filter bank;
   - switching algorithms keeps the covariance matrix warm, so a new algorithm starts from a converged estimate instead of restarting the snapshot count;
   - array geometry is loaded from JSON and normalized to ADC channel order (`A1`-`A8`, `B1`-`B8`).

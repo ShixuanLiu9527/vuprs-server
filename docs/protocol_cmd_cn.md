@@ -110,6 +110,7 @@
 - 布尔类标志使用字符串 `"0"` 和 `"1"`, 例如 `running`, `scan_enabled`, `inference_ready`.
 - `array_config` 和 `fir_config` 是嵌套 JSON 对象, 其叶子数值遵循对应配置文件格式.
 - 对于 `size` (`model_update_begin`, `UPDATE_HELLO`) 和 `length` (`set_fir_config`), 服务端也接受无符号 JSON 整数; 所有数值字段的规范写法仍为字符串.
+- `change_beamformer` 的 `channel` 接受 ADC 通道名 (`A1`-`A8`, `B1`-`B8`) 或 0 起始索引 (`0`-`15`, 字符串或 JSON 整数).
 - 命令参数表中未提及的字段会被忽略; 请求中省略的可选字段保持当前配置值.
 
 ### 4.3 错误码
@@ -152,7 +153,7 @@
 | `start` | `{}` | 按当前配置启动波束形成器 |
 | `stop` | `{}` | 停止波束形成器并复位硬件 |
 | `reset` | `{}` | 停止后按当前配置重启 |
-| `change_beamformer` | `{"beamformer":"mvdr"}` | 切换算法: `mvdr`, `cbf`, `dcrcb`, `no_bf` |
+| `change_beamformer` | `{"beamformer":"mvdr"}` | 切换算法: `mvdr`, `cbf`, `dcrcb`, `no_bf`; `no_bf` 可带 `channel` 选择直通通道 |
 | `change_scan_taper` | `{"taper":"chebyshev","sidelobe_level_db":"30"}` | 选择 CBF 扫描幅度加权: `none`, `chebyshev` |
 | `redirect` | `{"alt":"44.32","az":"-121.34"}` | 修改指向 |
 | `validate_config` | 部分算法参数 | 校验候选算法参数但不应用 |
@@ -240,6 +241,8 @@
 | :--- | :--- |
 | `running` | 波束形成器运行中为 `"1"`, 否则 `"0"` |
 | `beamformer` | 当前算法名: `mvdr`, `cbf`, `dcrcb` 或 `no_bf` |
+| `no_bf_channel` | 当前选择的 `no_bf` 直通 ADC 通道名 (`A1`-`A8`, `B1`-`B8`), 初始为 `A1` |
+| `no_bf_channel_index` | 当前选择的 `no_bf` 直通通道索引 (`0`-`15`), 初始为 `0` |
 | `fs` | 当前配置的采样率 |
 | `scan_points` | 当前配置的扫描网格 `points` |
 | `scan_alt_min` | 当前配置的扫描最低仰角 (度) |
@@ -297,11 +300,12 @@
 
 | 参数 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `beamformer` | string | 是 | `mvdr`, `cbf`, `dcrcb` 或 `no_bf`; `no_bf` 跳过权重求解, 直接输出通道 0 原始采样 |
+| `beamformer` | string | 是 | `mvdr`, `cbf`, `dcrcb` 或 `no_bf`; `no_bf` 跳过权重求解, 由 FIR 直接输出所选 ADC 通道原始采样 |
+| `channel` | string 或 integer | 否 | 仅 `no_bf` 有效: ADC 通道 id (`0`-`15`, `A1`=0, ..., `B8`=15) 或通道名 `A1`-`A8`/`B1`-`B8`; 省略时默认 `A1` (通道 0). 其他算法携带该字段返回错误 `3` |
 
-响应 `params`: 无.
+响应 `params`: `no_bf` 时返回 `channel` (通道名) 和 `channel_index` (`"0"`-`"15"`); 其他算法为空对象 `{}`.
 
-停止波束形成器, 绑定所选算法, 更新上报的 `beamformer` 名称, 然后按当前配置重启. 切换算法时保留协方差矩阵. 错误: `3` 算法缺失或非法; `4` 停止/切换/启动失败.
+停止波束形成器, 绑定所选算法, 更新上报的 `beamformer` 名称和 `no_bf` 直通通道, 然后按当前配置重启. 切换算法时保留协方差矩阵. 错误: `3` 算法缺失或非法, `channel` 非法或用于非 `no_bf` 算法; `4` 停止/切换/启动失败.
 
 ##### `redirect`
 

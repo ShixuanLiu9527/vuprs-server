@@ -86,12 +86,17 @@ namespace beamedge
 
         /** @brief True when the FIR bank bypasses beamforming and outputs one raw channel. */
         virtual bool BypassBeamforming() const { return false; }
+
+        /** @brief Selected raw ADC channel index for pass-through; valid only when BypassBeamforming() is true. */
+        virtual int BypassChannelIndex() const { return -1; }
     };
 
-    /** @brief Pass-through strategy: no weight solve, raw channel 0 on FIR bank 0. */
+    /** @brief Pass-through strategy: no weight solve, outputs the selected raw ADC channel on its FIR bank. */
     class BF_None : public BeamFormingAlgo
     {
     public:
+        explicit BF_None(int channel_index = 0) : channel_index_(channel_index) {}
+
         void Prepare(int, int) override {}
 
         void CalculateOneFrequency(int, int, const BeamFormingArray &,
@@ -101,6 +106,10 @@ namespace beamedge
                                    Eigen::MatrixXcd *) override {}
 
         bool BypassBeamforming() const override { return true; }
+        int BypassChannelIndex() const override { return this->channel_index_; }
+
+    private:
+        int channel_index_;
     };
 
     class BF_DCRCB : public BeamFormingAlgo

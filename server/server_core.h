@@ -103,7 +103,7 @@ namespace beamedge
         void OnBfResult(BeamformerResultMeta &&meta);
         void OnScanResult(ScanResult &&result);
         void OnInferenceResult(InferenceResultMeta &&meta);
-        void UpdateBeamformerName(const std::string &name);
+        void UpdateBeamformerState(const std::string &name, int no_bf_channel);
 
         bool config_done_ = false;
         std::shared_ptr<spdlog::logger> server_logger_;
@@ -123,6 +123,7 @@ namespace beamedge
 
         std::mutex mut_status_;
         std::string beamformer_name_ = "dcrcb";
+        int no_bf_channel_ = 0;
 
         std::shared_ptr<update::UpdateManager> update_manager_;
         std::string server_version_ = "unknown";
